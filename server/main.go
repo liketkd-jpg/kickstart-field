@@ -31,7 +31,7 @@ import (
 //go:embed assets
 var assets embed.FS
 
-var version = "1.8.34" // 빌드할 때 -ldflags "-X main.version=…" 로 바꿀 수 있음
+var version = "1.8.35" // 빌드할 때 -ldflags "-X main.version=…" 로 바꿀 수 있음
 
 type appInfo struct {
 	Key   string `json:"key"`
@@ -429,6 +429,9 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 	case p == "/fitrun.js":
 		serveAsset(w, "assets/fitrun.js", "application/javascript; charset=utf-8")
 		return
+	case p == "/cloudmv.js":
+		serveAsset(w, "assets/cloudmv.js", "application/javascript; charset=utf-8")
+		return
 	case p == "/ksen.js":
 		serveAsset(w, "assets/ksen.js", "application/javascript; charset=utf-8")
 		return
@@ -594,6 +597,7 @@ func serveApp(w http.ResponseWriter, r *http.Request, key string) {
 		out.WriteString(`<script src="/skin.js"></script>`)       // 컷오프 전광판 왕실·불꽃 디자인 (종목별)
 		out.WriteString(`<script src="/together.js"></script>`)   // 같이 경기하기 (본부에서 묶은 부문)
 		out.WriteString(`<script src="/chain.js"></script>`)      // 홈페이지 「모든 종목 보내기」 차례 안내
+		out.WriteString(`<script src="/cloudmv.js"></script>`)    // v1.8.35 인터넷으로 코트 옮기기 (공유기가 끊겼을 때)
 	}
 	out.WriteString(`</head><body>`)
 	out.WriteString(html)

@@ -1177,6 +1177,9 @@ tr.mu-over td{background:rgba(201,162,77,.18)!important}
 }
 .cbr .cbrk.md,.cbrk.md{font-family:"Noto Sans KR",sans-serif;font-weight:900;display:grid;place-items:center;border-radius:50%;width:1.9em;height:1.9em;margin:auto;color:#1a1405;font-size:1.05em}.cbrk.m1{background:radial-gradient(circle at 35% 30%,#FFF6D2,#E2B54A 55%,#9C7120)}.cbrk.m2{background:radial-gradient(circle at 35% 30%,#fff,#C2C8D2 55%,#7C8594)}.cbrk.m3{background:radial-gradient(circle at 35% 30%,#FFE2C4,#C9864A 55%,#7E4A20)}
 html body .chip.kout{background:#E5484D!important;color:#fff!important;border-color:#E5484D!important;font-weight:800}.ksout{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(229,72,77,.14);border:1.5px solid #E5484D;border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:800;color:#FFB4B4}.ksout .btn{min-height:44px}
+
+.dsum{display:inline-flex;gap:6px;margin-left:8px;vertical-align:middle;flex-wrap:wrap}.dsum b{font-size:12px;padding:2px 8px;border-radius:999px;font-weight:800}.dsum .w{background:#2a3350;color:#fff}.dsum .d{background:#1f5f3c;color:#bff5d4}.dsum .l{background:#6b3d00;color:#ffd9a0}
+select#runDiv.rd-done{border-color:#3CC57E!important;box-shadow:0 0 0 2px rgba(60,197,126,.35)}select#runDiv.rd-later{border-color:#E8B04A!important;box-shadow:0 0 0 2px rgba(232,176,74,.35)}
 </style>
 
 <header class="bar">
@@ -2140,9 +2143,17 @@ const PTYPE=()=>ui.ptype||'all';
 const divsOfType=()=>PTYPE()==='all'?S.divs:S.divs.filter(d=>(d.type||'recognized')===PTYPE());
 function ptypeSeg(){const n=t=>S.divs.filter(d=>(d.type||'recognized')===t).length,have=TYPE_LIST.filter(([k])=>n(k));if(have.length<2)return '';
   return `<span class="seg ptseg">${[['all','전체'],...have].map(([k,l])=>`<button type="button" class="${PTYPE()===k?'on':''}" data-act="ptype" data-v="${k}">${l}</button>`).join('')}</span>`;}
-function divOptions(sel){
-  const groups=new Map();divsOfType().forEach(d=>{const g=divGroup(d);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(d);});
-  return [...groups].map(([g,ds])=>`<optgroup label="${esc(g)} (${ds.length})">${ds.map(d=>`<option value="${d.id}" ${d.id===sel?'selected':''}>${esc(d.name)} · ${(d.order||[]).length}${d.event&&d.event!=='ind'?'팀':'명'}</option>`).join('')}</optgroup>`).join('');
+/* v1.8.35 부문 목록: 남은 조는 위에 원래 순서대로 · 끝난 조는 초록 ✓로 아래에 끝난 차례대로 · 미룬 조는 주황 「늦음」 · 하는 중은 ▶ */
+function divStat(d){try{if(flowEnded(d))return 'done';}catch(e){}if(isLater(d))return 'later';return callsOf(d).some(callDone)?'run':'wait';}
+function divCounts(ds){const n={done:0,later:0,run:0,wait:0};ds.forEach(d=>n[divStat(d)]++);return n;}
+function divSumHtml(ds){const n=divCounts(ds);return `<span class="dsum"><b class="w">남은 조 ${n.wait+n.run+n.later}</b><b class="d">✓ 끝 ${n.done}</b>${n.later?`<b class="l">⏸ 늦음 ${n.later}</b>`:''}</span>`;}
+const DIVOPT_ST={done:'color:#0f6b3a;background:#dff5e7',later:'color:#8a4b00;background:#ffe9c7;font-weight:700',run:'color:#0b3d91;background:#e3edff;font-weight:700',wait:''};
+const DIVOPT_PRE={done:'✓ ',later:'⏸ 늦음 · ',run:'▶ 하는 중 · ',wait:''};
+const divEndAt=d=>Math.max(0,...callsOf(d).flatMap(c=>c.entries.map(e=>(S.results[e.perfId]||{}).at||0)));
+function divOptions(sel){const all=divsOfType(),opt=d=>{const s=divStat(d);return `<option value="${d.id}" ${d.id===sel?'selected':''} style="${DIVOPT_ST[s]}">${DIVOPT_PRE[s]}${esc(d.name)} · ${(d.order||[]).length}${d.event&&d.event!=='ind'?'팀':'명'}</option>`;};
+  const left=all.filter(d=>divStat(d)!=='done'),done=all.filter(d=>divStat(d)==='done').sort((a,b)=>divEndAt(a)-divEndAt(b));
+  return (left.length?`<optgroup label="⏳ 남은 조 (${left.length}) · 원래 순서">${left.map(opt).join('')}</optgroup>`:'')
+    +(done.length?`<optgroup label="✓ 끝난 조 (${done.length}) · 끝난 차례">${done.map(opt).join('')}</optgroup>`:'');
 }
 function divLabel(d){return `${esc(d.name)} <span class="muted small">· ${SHEETS[d.type].label} · ${EVENTS[d.event||'ind']} · ${(d.order||[]).length}${d.event&&d.event!=='ind'?'팀':'명'}${pCount(d)>1?' · 품새 2개':''}</span>`;}
 function stageChips(d){
@@ -2311,7 +2322,7 @@ function aRun(){
   if(!ui.div||!S.divs.find(d=>d.id===ui.div))ui.div=(cur&&S.divs.find(d=>d.id===cur.divId)?cur.divId:S.divs[0].id);
   const div=S.divs.find(d=>d.id===ui.div),calls=callsOf(div);
   const left=`<div class="panel">
-    <label class="field"><span class="label">부문</span>${ptypeSeg()}<select id="runDiv" data-on="runDiv">${divOptions(ui.div)}</select></label>
+    <label class="field"><span class="label">부문 ${divSumHtml(divsOfType())}</span>${ptypeSeg()}<select id="runDiv" data-on="runDiv" class="rd-${divStat(S.divs.find(x=>x.id===ui.div)||{})}">${divOptions(ui.div)}</select></label>
     <span class="small muted">${div.format==='tournament'?'토너먼트 · 청·홍이 함께 연기하고 높은 점수가 승리':'컷오프 · 점수 순위로 결정'}${pCount(div)>1?' · 품새 2개 평균':''}</span>
     ${stageChips(div)}${advanceBox(div)}
     <div class="stack" style="gap:6px">${calls.length?calls.map(c=>{
@@ -2334,7 +2345,7 @@ function aBoard(){
   const doneN=calls.filter(callDone).length;
   /* 왼쪽: 진행 순서 */
   const left=`<div class="col">
-    <div class="panel bp"><label class="field"><span class="label">부문</span>${ptypeSeg()}<select id="runDiv" data-on="runDiv">${divOptions(ui.div)}</select></label>
+    <div class="panel bp"><label class="field"><span class="label">부문 ${divSumHtml(divsOfType())}</span>${ptypeSeg()}<select id="runDiv" data-on="runDiv" class="rd-${divStat(S.divs.find(x=>x.id===ui.div)||{})}">${divOptions(ui.div)}</select></label>
       <div class="row between"><span class="small muted">${div.format==='tournament'?'토너먼트':'컷오프'} · 경기 ${doneN}/${calls.length} 완료</span>${stageChips(div)}</div>
       ${isTeamType(div.type)?'':`<div class="seg" title="이 부문의 품새 수">${[1,2].map(v=>`<button class="${pCount(div)===v?'on':''}" data-act="${divHasResults(div)?'armed':'divPoomsae'}" data-do="divPoomsae" data-id="${div.id}" data-v="${v}">품새 ${v}개</button>`).join('')}</div>`}
       ${advanceBox(div)}
