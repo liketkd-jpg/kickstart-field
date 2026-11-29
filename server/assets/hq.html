@@ -2091,6 +2091,20 @@ button.pl-kpi{cursor:pointer}button.pl-kpi:hover{border-color:var(--gold)}
 .pl-card.dragging{opacity:.25}
 .pl-lunch{flex:none;text-align:center;font-size:12px;font-weight:800;color:#F2C14E;background:repeating-linear-gradient(135deg,rgba(242,193,78,.12) 0 6px,transparent 6px 12px);border:1px dashed rgba(242,193,78,.4);border-radius:8px;padding:3px}
 .pl-ph{flex:none;height:5px;border-radius:3px;background:var(--gold)}
+.pl-card.sel{box-shadow:0 0 0 3px #FFD27A inset!important}.pl-ghn{position:absolute;top:-10px;right:-10px;background:#FFD27A;color:#1A1306;border-radius:999px;padding:2px 8px;font-size:12px}
+.rl-box{margin:0 16px 8px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02)}
+.rl-fold{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;color:inherit;font-weight:900;font-size:15px;padding:9px 12px;cursor:pointer;text-align:left}.rl-fold small{color:var(--muted);font-weight:700;font-size:12px}
+.rl-chev{display:inline-block;transition:transform .25s}.rl-fold.on .rl-chev{transform:rotate(90deg)}
+.rl-body{padding:4px 12px 12px;display:flex;flex-direction:column;gap:8px;animation:aIn .3s ease both}
+.rl-row{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px;background:rgba(0,0,0,.15)}.rl-row.def{border-color:rgba(214,182,124,.5)}
+.rl-x{min-width:38px;height:34px;border-radius:8px;background:#D6B67C;color:#1A1306;display:inline-flex;align-items:center;justify-content:center;font-weight:900;flex:none;padding:0 6px}
+.rl-line{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rl-lb{width:62px;flex:none;font-size:12px;color:var(--muted);font-weight:800}
+.pl-och{display:inline-flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:32px;padding:2px;border-radius:9px}
+.pl-och.no{border:1px dashed rgba(255,255,255,.25);padding:2px 8px;min-width:80px}.pl-och.no em{font-style:normal;font-size:11.5px;color:var(--muted);font-weight:800}.pl-och.tgt{background:rgba(255,210,122,.12);box-shadow:0 0 0 2px #FFD27A inset}
+.pl-chip{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:#0E1118;font-weight:900;font-size:13px;user-select:none;cursor:grab;touch-action:none}
+.pl-chip i{font-style:normal;color:#FFD27A;font-size:11.5px}.pl-chip:hover{border-color:#FFD27A}.pl-och.no .pl-chip{opacity:.55;text-decoration:line-through}
+.pl-chip.drag{position:relative;z-index:30;cursor:grabbing;box-shadow:0 8px 20px #000b;border-color:#FFD27A;pointer-events:none;opacity:1!important;text-decoration:none!important}
+.pl-chip.insb{box-shadow:-5px 0 0 -1px #fff}.pl-chip.insa{box-shadow:5px 0 0 -1px #fff}
 .pl-ghost{position:fixed;z-index:80;pointer-events:none;opacity:.95;box-shadow:0 14px 30px -10px rgba(0,0,0,.6);transform:rotate(1.5deg)}
 .pl-board.dense .pl-card{padding:5px 6px;font-size:11.5px}.pl-board.dense .pl-card .n{font-size:12.5px}.pl-board.dense .pl-lh b{font-size:15px}
 .pl-empty{grid-column:1/-1;align-self:start;margin-top:30px;padding:34px;text-align:center;color:var(--muted);border:1px dashed var(--line2);border-radius:16px;background:rgba(255,255,255,.02);font-weight:700;line-height:1.8}
@@ -2585,6 +2599,7 @@ function draw(){
         <span class="pl-kpi" title="${esc(P.src||'명단')} · ${evs.map(e=>esc(e)+' '+evCount(e)).join(' · ')}"><small>인원</small><b>${P.roster.reduce((a,x)=>a+(isTeam(x.ev)?(+x.cnt||1):1),0)}명</b></span>${HOMEDRAW()?'<span class="pl-kpi" title="홈페이지에서 추첨한 순서 그대로 코트로 보내고, 코트에서는 다시 추첨하지 못합니다"><small>대진</small><b>🎲 홈페이지 추첨</b></span>':''}</span>`:''}
     </div>
     ${has?noteHtml():''}
+    ${has?rulesHtml(TL):''}
     ${has?`<div class="pl-live-slot">${liveHtml(TL)}</div>`:''}
     ${!has?`<div class="pl-board"><div class="pl-empty">아직 명단이 없습니다.<br>「🧪 가상 데이터」로 800명 가상 명단을 넣어 시험하거나,<br>「📥 명단 엑셀」로 접수 명단(종목·부별·조·성별·이름·도장 칸)을 넣어 주세요.</div></div>`:
     VIEW.mode==='tower'?towerHtml(TL,tgt):VIEW.mode==='time'?timelineHtml(TL,O,tgt,late,early):
@@ -2594,7 +2609,7 @@ function draw(){
           ${g?`<div class="pl-pgbar" title="${g.done}/${g.total}경기"><i style="width:${(g.f*100).toFixed(1)}%"></i></div><small class="pl-pgt">진행 ${g.done}/${g.total}${g.f>=1?' · 끝':g.late>10?` · ${g.late}분 늦음`:g.late<-10?` · ${-g.late}분 빠름`:' · 계획대로'}</small>`:''}
           <select data-f="cev" data-i="${i}" title="이 코트가 맡을 종목"><option value="">자동 (남는 종목)</option>${evs.map(e=>`<option ${P.courtEv[i]===e?'selected':''}>${esc(e)}</option>`).join('')}</select>
           <span class="pl-meta">${x.items.length}부문 · ${x.people}명${x.evs.length>1?' · 종목 섞임':''}</span></div>
-          <div class="pl-list">${x.items.map((it,k)=>`${x.marks.filter(m=>m.at===k).map(m=>`<div class="pl-lunch">${m.b.ic} ${m.b.l} ${hm(m.b.s)}~${hm(m.b.e)}</div>`).join('')}<div class="pl-card ${O.by[it.g.id]?'ovl':''} ${g?(k<g.ci?'pg-done':k===g.ci?'pg-cur':''):''}" data-id="${esc(it.g.id)}" style="--c:${evColor(it.g.ev)};${g&&k===g.ci?`--p:${(g.part*100).toFixed(1)}%`:''}" title="${esc(it.g.ev)} ${esc(it.g.div)} ${esc(it.g.grp)} ${esc(it.g.sex)} · ${Math.round(dur(it.g))}분${O.by[it.g.id]?` · ⚠ 선수 겹침 ${O.by[it.g.id]}건`:''}">
+          <div class="pl-list">${x.items.map((it,k)=>`${x.marks.filter(m=>m.at===k).map(m=>`<div class="pl-lunch">${m.b.ic} ${m.b.l} ${hm(m.b.s)}~${hm(m.b.e)}</div>`).join('')}<div class="pl-card ${O.by[it.g.id]?'ovl':''} ${TLSEL.has(it.g.id)?'sel':''} ${g?(k<g.ci?'pg-done':k===g.ci?'pg-cur':''):''}" data-id="${esc(it.g.id)}" style="--c:${evColor(it.g.ev)};${g&&k===g.ci?`--p:${(g.part*100).toFixed(1)}%`:''}" title="${esc(it.g.ev)} ${esc(it.g.div)} ${esc(it.g.grp)} ${esc(it.g.sex)} · ${Math.round(dur(it.g))}분${O.by[it.g.id]?` · ⚠ 선수 겹침 ${O.by[it.g.id]}건`:''}">
             <div class="row between"><span class="t">${hm(it.s)}~${hm(it.e)}</span>${O.by[it.g.id]?`<span class="pl-ov">⚠ ${O.by[it.g.id]}</span>`:''}</div><div class="n">${esc(it.g.div)} ${esc(it.g.grp)}${it.g.sex?' '+esc(it.g.sex):''}</div>
             <div class="m">${it.g.gev?`<b style="color:var(--c,#fff)">${esc(gevL(it.g))}</b>`:esc(it.g.ev)} · ${isTeam(it.g.ev)?it.g.units+'팀':it.g.people+'명'} · ${Math.round(dur(it.g))}분</div></div>`).join('')}</div></div>`;}).join('')}</div>`}`;
   if(SEND.open&&has)r.insertAdjacentHTML('beforeend',sendHtml(TL));
@@ -2608,7 +2623,7 @@ function draw(){
 /* 대회 중: 실제 진행 줄만 10초마다 새로 */
 setInterval(()=>{if(!OPEN||(D&&D.on))return;const TL=timeline();const slot=document.querySelector('#ksplan .pl-live-slot');if(slot){const h=liveHtml(TL);if(slot.innerHTML!==h)slot.innerHTML=h;}
   {const tw=document.querySelector('#ksplan .pl-tower');if(tw){const w=document.createElement('div');w.innerHTML=towerHtml(TL,toMin(P.target));const n=w.firstElementChild;if(n&&n.outerHTML!==tw.outerHTML)tw.replaceWith(n);}}
-  if(VIEW.mode==='card'&&document.querySelector('#ksplan .pl-board')&&liveProg(TL).some(Boolean)){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('#ksplan')&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))&&!SEND.open)draw();}
+  if(VIEW.mode==='card'&&!TLMQ&&!RLD&&document.querySelector('#ksplan .pl-board')&&liveProg(TL).some(Boolean)){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('#ksplan')&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))&&!SEND.open)draw();}
   const tl=document.querySelector('#ksplan .pl-tl');if(tl&&TLLAST){const w=document.createElement('div');w.innerHTML=timelineHtml(TL,...TLLAST);const n=w.firstElementChild;if(n&&n.outerHTML!==tl.outerHTML&&!TLDRAG&&!TLMQ){const sl=tl.scrollLeft,stp=tl.scrollTop;tl.replaceWith(n);n.scrollLeft=sl;n.scrollTop=stp;}}},5000);
 
 /* ---------- 조작 ---------- */
@@ -2617,6 +2632,11 @@ function bind(r){
     if(a==='close')close();
     else if(a==='undo')undo();else if(a==='redo')redo();
     else if(a==='xlsx')exportX();
+    else if(a==='rulesT'){RLOPEN=!RLOPEN;draw();}
+    else if(a==='rlB'){commit(()=>{RLs().bFirst=b.dataset.v==='1';});}
+    else if(a==='rlG'){commit(()=>{RLs().gevFirst=b.dataset.v==='1';});}
+    else if(a==='rlReset'){const x=b.dataset.x;commit(()=>{const R=RLs();['lvBy','lvNo','gevBy','gevNo'].forEach(k=>{if(R[k])delete R[k][x];});});}
+    else if(a==='rlApply'){if(P.homeLanes&&!confirm('지금 운영표를 이 규칙대로 다시 줄 세웁니다. 홈페이지 편성과 달라질 수 있습니다 (↩ 홈페이지 편성으로 되돌리기 가능). 계속할까요?'))return;const mv=commit(()=>rlApply());toast(`규칙대로 다시 줄 세웠습니다${mv?` · 「없음」 부문 ${mv}개를 다른 코트로 옮겼습니다`:''} · 잘못했으면 ↶`);}
     else if(a==='homeRevert'){if(P.homeLanes){commit(()=>{P.courts=P.homeCourts||P.homeLanes.length;P.lanes=clone(P.homeLanes);while(P.courtEv.length<P.courts)P.courtEv.push('');});toast('홈페이지 대회 편성으로 되돌렸습니다 · 📡 코트로 보내기를 다시 눌러 주세요');}}
     else if(a==='auto'){if(P.homeLanes&&!confirm('홈페이지에서 정한 대회 편성(코트·순서)을 버리고 본부가 새로 자동 배정할까요?'))return;commit(()=>plan(recommendEv()));toast('종목별 코트 수와 순서를 새로 추천했습니다');}
     else if(a==='autoSched'){let w='';commit(()=>{w=autoSched();});toast(w||'자동 일정표를 짰습니다 (↶ 되돌리기 가능)');}
@@ -2674,7 +2694,8 @@ function bind(r){
     if(!D)return;
     if(!D.on){if(Math.hypot(e.clientX-D.x,e.clientY-D.y)<6)return;D.on=true;const rc=D.el.getBoundingClientRect();
       D.gh=D.el.cloneNode(true);D.gh.classList.add('pl-ghost');D.gh.style.width=rc.width+'px';D.dx=D.x-rc.left;D.dy=D.y-rc.top;document.body.appendChild(D.gh);
-      D.el.classList.add('dragging');D.ph=document.createElement('div');D.ph.className='pl-ph';}
+      D.el.classList.add('dragging');D.ph=document.createElement('div');D.ph.className='pl-ph';
+      if(TLSEL.has(D.id)&&TLSEL.size>1){r.querySelectorAll('.pl-card.sel').forEach(c=>c.classList.add('dragging'));const bd=document.createElement('b');bd.className='pl-ghn';bd.textContent=TLSEL.size+'개';D.gh.appendChild(bd);}}
     e.preventDefault();D.gh.style.left=(e.clientX-D.dx)+'px';D.gh.style.top=(e.clientY-D.dy)+'px';
     const under=document.elementFromPoint(e.clientX,e.clientY),lane=under&&under.closest('#ksplan .pl-lane');
     r.querySelectorAll('.pl-lane.over').forEach(l=>{if(l!==lane)l.classList.remove('over');});
@@ -2682,7 +2703,7 @@ function bind(r){
     const list=lane.querySelector('.pl-list'),cards=[...list.querySelectorAll('.pl-card:not(.dragging)')];
     let idx=cards.findIndex(c=>{const b=c.getBoundingClientRect();return e.clientY<b.top+b.height/2;});if(idx<0)idx=cards.length;
     if(idx<cards.length)list.insertBefore(D.ph,cards[idx]);else list.appendChild(D.ph);
-    D.to={lane:Number(lane.dataset.i),idx};
+    D.to={lane:Number(lane.dataset.i),idx,before:(cards.slice(idx).find(c=>!TLSEL.has(c.dataset.id)||!TLSEL.has(D.id))||{dataset:{}}).dataset.id||null};
     const lb=list.getBoundingClientRect();if(e.clientY<lb.top+30)list.scrollTop-=12;else if(e.clientY>lb.bottom-30)list.scrollTop+=12;
   },{passive:false});
   const end=()=>{if(!D)return;const d=D;D=null;
@@ -2691,8 +2712,13 @@ function bind(r){
       /* 끌지 않고 눌렀으면: 첫 번째는 고르기, 두 번째(다른 코트)는 바꾸기 */
       if(SW.pick==null||SW.pick===d.sw){SW.pick=SW.pick===d.sw?null:d.sw;draw();if(SW.pick!=null)toast(`${L8[d.sw]}코트를 골랐습니다 · 바꿀 코트의 ⇄를 누르세요`);}
       else{const a=SW.pick;SW.pick=null;swapCourts(a,d.sw);}return;}
-    if(!d.on)return;d.gh.remove();d.ph.remove();d.el.classList.remove('dragging');r.querySelectorAll('.pl-lane.over').forEach(l=>l.classList.remove('over'));
-    if(!d.to)return;const from=P.lanes.findIndex(l=>l.includes(d.id));if(from<0)return;
+    if(!d.on){if(d.id){if(TLSEL.has(d.id))TLSEL.delete(d.id);else TLSEL.add(d.id);draw();}return;}
+    d.gh.remove();d.ph.remove();r.querySelectorAll('.pl-card.dragging').forEach(c=>c.classList.remove('dragging'));r.querySelectorAll('.pl-lane.over').forEach(l=>l.classList.remove('over'));
+    if(!d.to)return;
+    if(TLSEL.has(d.id)&&TLSEL.size>1){const ids=[];P.lanes.forEach(l=>l.forEach(id=>{if(TLSEL.has(id)&&G[id])ids.push(id);}));
+      commit(()=>{const L=P.lanes.map(l=>l.filter(id=>G[id]&&!ids.includes(id)));const tl=L[d.to.lane],bi=d.to.before?tl.indexOf(d.to.before):-1;tl.splice(bi<0?tl.length:bi,0,...ids);P.lanes=L;});
+      toast(`${ids.length}개 → ${L8[d.to.lane]||d.to.lane+1}코트 · 잘못 옮겼으면 ↶`);return;}
+    const from=P.lanes.findIndex(l=>l.includes(d.id));if(from<0)return;
     const cur=P.lanes[from].filter(id=>G[id]).indexOf(d.id);if(from===d.to.lane&&cur===d.to.idx)return;
     commit(()=>{const L=P.lanes.map(l=>l.filter(id=>G[id]&&id!==d.id));L[d.to.lane].splice(d.to.idx,0,d.id);P.lanes=L;});
     const g=G[d.id];toast(`${g.kind?KL[g.kind]+' ':''}${g.div} ${g.grp} ${g.sex} (${g.ev}) → ${L8[d.to.lane]||d.to.lane+1}코트 ${d.to.idx+1}번째`);};
@@ -3000,7 +3026,61 @@ function planHome(meta){const ids=Object.keys(G),cOf={},nOf={};let mx=0;
     if(meta.gap!=null)P.gap=Number(meta.gap)||0;if(meta.per&&typeof meta.per==='object')P.per={...P.per,...meta.per};
     if(Array.isArray(meta.courtEv))P.courtEv=meta.courtEv.slice(0,n).map(x=>events().includes(x)?x:'');}
   while((P.courtEv||[]).length<n)P.courtEv.push('');
+  if(meta&&meta.rules&&typeof meta.rules==='object')P.rules=clone(meta.rules);
   P.homeLanes=clone(P.lanes);P.homeCourts=n;P.homeAt=Date.now();}
+/* v1.8.34 📋 코트별 순서 규칙 — 홈페이지 편성 화면과 같은 방식 (부 순서·격파 세부 종목 단추 끌기 · 「없음」 칸)
+   「✅ 이 규칙대로 다시 줄 세우기」를 누를 때만 지금 운영표에 적용 (그 전에는 아무것도 바뀌지 않음) */
+let RLOPEN=false,RLD=null;
+const RL_LV0=['유치','실버','초등','중등','고등','대학','일반'];
+const lvKeyH=d=>{d=String(d||'');return /유치|유아|미취학/.test(d)?'유치':/실버|장년|시니어/.test(d)?'실버':/초/.test(d)?'초등':/중/.test(d)?'중등':/고/.test(d)?'고등':/대학/.test(d)?'대학':/일반|성인|마스터/.test(d)?'일반':'';};
+const RLs=()=>P.rules||(P.rules={lvOrder:RL_LV0.slice(),lvBy:{},lvNo:{},gevOrder:[],gevBy:{},gevNo:{},gevFirst:false,bFirst:true});
+const rlLvP=()=>RL_LV0.filter(w=>Object.values(G).some(g=>lvKeyH(g.div)===w));
+const rlGvA=()=>GEV.map(x=>x[1]).filter(l=>Object.values(G).some(g=>g.gev&&gevL(g)===l));
+const rlNo=(k,x)=>(x&&RLs()[k]&&RLs()[k][x])||[];
+const rlLvOf=x=>{const R=RLs(),b=((x&&R.lvBy&&R.lvBy[x])||R.lvOrder||RL_LV0).slice();RL_LV0.forEach(w=>{if(!b.includes(w))b.push(w);});return b;};
+const rlGvOf=x=>{const R=RLs(),all=rlGvA(),b=((x&&R.gevBy&&R.gevBy[x])||R.gevOrder||[]).filter(g=>all.includes(g));return [...b,...all.filter(g=>!b.includes(g))];};
+const rlElig=(x,g)=>!rlNo('lvNo',x).includes(lvKeyH(g.div))&&!(g.gev&&rlNo('gevNo',x).includes(gevL(g)));
+function rulesHtml(TL){const R=RLs(),lvP=rlLvP(),gvA=rlGvA(),own=x=>!!((R.lvBy&&R.lvBy[x])||(R.gevBy&&R.gevBy[x])||rlNo('lvNo',x).length||rlNo('gevNo',x).length);
+  const chips=(view,no,kind,x,lab)=>{const inc=view.filter(w=>!no.includes(w)),exc=view.filter(w=>no.includes(w)),ch=(w,i)=>`<span class="pl-chip" data-ow="${esc(w)}">${i!=null?`<i>${i+1}</i>`:''}${esc(lab(w))}</span>`;
+    return `<div class="pl-och" data-ok="${kind}" data-ox="${x}" data-z="in">${inc.map(ch).join('')}</div>${x?`<div class="pl-och no" data-ok="${kind}" data-ox="${x}" data-z="no"><em>없음</em>${exc.map(w=>ch(w,null)).join('')}</div>`:''}`;};
+  const gS=l=>String(l).replace(' 격파','').replace('체공 도약','체공').replace('수직축 회전','수직').replace('수평축 회전','수평');
+  const lv=x=>chips(rlLvOf(x).filter(w=>lvP.includes(w)),rlNo('lvNo',x),'lvs',x,w=>w+'부'),gv=x=>chips(rlGvOf(x),rlNo('gevNo',x),'gvs',x,gS);
+  const body=`<div class="rl-body">
+    <div class="rl-row def"><b class="rl-x">기본</b><div style="display:flex;flex-direction:column;gap:6px;flex:1"><div class="rl-line"><span class="rl-lb">부 순서</span>${lv('')}</div>${gvA.length?`<div class="rl-line"><span class="rl-lb">격파 세부</span>${gv('')}</div>`:''}
+      <div class="rl-line"><span class="pl-seg"><button class="${R.bFirst!==false?'on':''}" data-p="rlB" data-v="1">B조 먼저</button><button class="${R.bFirst===false?'on':''}" data-p="rlB" data-v="0">A조 먼저</button></span>
+      ${gvA.length?`<span class="pl-seg"><button class="${R.gevFirst?'':'on'}" data-p="rlG" data-v="0">부 먼저</button><button class="${R.gevFirst?'on':''}" data-p="rlG" data-v="1">세부 종목 먼저</button></span>`:''}
+      <span class="small muted">단추를 마우스로 집어 끌면 순서가 바뀝니다 · 코트 줄의 「없음」 칸에 놓으면 그 코트에서 빠지고 같은 종목의 다른 코트로 갑니다</span></div></div></div>
+    ${TL.map((x,i)=>{const c=L8[i]||String(i+1),hasG=x.items.some(it=>it.g.gev)&&gvA.length;return `<div class="rl-row"><b class="rl-x">${esc(c)}</b><div style="display:flex;flex-direction:column;gap:6px;flex:1">
+      <div class="rl-line"><span class="rl-lb">부 순서</span>${lv(c)}${own(c)?`<span class="chip" style="color:#FFB074;border-color:#FFB074">이 코트만 따로</span><button class="btn sm" data-p="rlReset" data-x="${esc(c)}">↺ 기본대로</button>`:'<span class="small muted">기본대로</span>'}<span class="small muted">· ${esc(x.evs.join('·')||'비어 있음')}</span></div>
+      ${hasG?`<div class="rl-line"><span class="rl-lb">격파 세부</span>${gv(c)}</div>`:''}</div></div>`;}).join('')}
+    <div class="rl-line"><button class="btn primary" data-p="rlApply">✅ 이 규칙대로 다시 줄 세우기</button><span class="small muted">누를 때만 지금 운영표에 적용됩니다 · 코트마다 그 코트의 순서로 다시 줄 세우고, 「없음」인 부문은 같은 종목의 다른 코트로 옮깁니다 · 잘못하면 ↶</span></div></div>`;
+  return `<div class="rl-box"><button class="rl-fold ${RLOPEN?'on':''}" data-p="rulesT"><span class="rl-chev">▸</span>📋 코트별 순서 규칙 <small>부 순서 · 격파 세부 종목 · 없음 — ${RLOPEN?'누르면 접힙니다':'누르면 펼쳐집니다'}</small></button>${RLOPEN?body:''}</div>`;}
+function rlApply(){const n=P.lanes.length,ldur=i=>P.lanes[i].reduce((a,id)=>a+(G[id]?dur(G[id]):0),0);let moved=0;
+  P.lanes.forEach((l,i)=>{const x=L8[i];l.slice().forEach(id=>{const g=G[id];if(!g||rlElig(x,g))return;
+    const cand=P.lanes.map((_,j)=>j).filter(j=>j!==i&&rlElig(L8[j],g)&&(P.courtEv[j]===g.ev||P.lanes[j].some(o=>G[o]&&G[o].ev===g.ev)));if(!cand.length)return;
+    const j=cand.reduce((a,b)=>ldur(b)<ldur(a)?b:a,cand[0]);P.lanes[i]=P.lanes[i].filter(o=>o!==id);P.lanes[j].push(id);moved++;});});
+  const R=RLs();P.lanes=P.lanes.map((l,i)=>{const x=L8[i],lo=rlLvOf(x),go=rlGvOf(x),evs=[];l.forEach(id=>{const g=G[id];if(g&&!evs.includes(g.ev))evs.push(g.ev);});
+    const lr=g=>{const k=lo.indexOf(lvKeyH(g.div));return (k<0?99:k)*100+divRank(g.div);},gr=g=>g.gev?go.indexOf(gevL(g)):-1,br=g=>R.bFirst===false?-grpRank(g.grp):grpRank(g.grp);
+    return l.filter(id=>G[id]).sort((a,b)=>{const A=G[a],B=G[b],lv=lr(A)-lr(B),gv=gr(A)-gr(B);return evs.indexOf(A.ev)-evs.indexOf(B.ev)||(R.gevFirst?(gv||lv):(lv||gv))||br(A)-br(B)||cmpG(A,B);});});
+  return moved;}
+function rlOrdTarget(e,d){const r=document.elementFromPoint(e.clientX,e.clientY);let z=r&&r.closest&&r.closest('#ksplan .pl-och');if(z&&(z.dataset.ok!==d.kind||z.dataset.ox!==d.x))z=null;
+  if(!z)z=[...document.querySelectorAll(`#ksplan .pl-och[data-ok="${d.kind}"][data-ox="${d.x}"]`)].find(q=>{const R=q.getBoundingClientRect();return e.clientY>R.top-14&&e.clientY<R.bottom+14&&e.clientX>R.left-30&&e.clientX<R.right+(q.dataset.z==='in'?40:160);})||null;if(!z)return null;
+  const cs=[...z.querySelectorAll('.pl-chip')].filter(c=>c!==d.el);let before=null;for(const c of cs){const R=c.getBoundingClientRect();if(e.clientY<R.top-4){before=c;break;}if(e.clientY<=R.bottom+4&&e.clientX<R.left+R.width/2){before=c;break;}}
+  return {z,before,last:cs[cs.length-1]};}
+document.addEventListener('pointerdown',e=>{const c=e.target.closest&&e.target.closest('#ksplan .pl-chip[data-ow]');if(!c||e.button>0)return;const z=c.closest('.pl-och');e.preventDefault();
+  RLD={el:c,w:c.dataset.ow,kind:z.dataset.ok,x:z.dataset.ox,x0:e.clientX,y0:e.clientY,moved:false};try{c.setPointerCapture(e.pointerId);}catch(x){}});
+document.addEventListener('pointermove',e=>{const d=RLD;if(!d)return;const dx=e.clientX-d.x0,dy=e.clientY-d.y0;if(!d.moved&&Math.hypot(dx,dy)<5)return;d.moved=true;d.el.classList.add('drag');d.el.style.transform=`translate(${dx}px,${dy}px)`;
+  document.querySelectorAll('#ksplan .pl-och.tgt').forEach(z=>z.classList.remove('tgt'));document.querySelectorAll('#ksplan .pl-chip.insb,#ksplan .pl-chip.insa').forEach(c=>c.classList.remove('insb','insa'));
+  const T=rlOrdTarget(e,d);if(!T)return;T.z.classList.add('tgt');if(T.before)T.before.classList.add('insb');else if(T.last)T.last.classList.add('insa');});
+document.addEventListener('pointerup',e=>{const d=RLD;if(!d)return;RLD=null;if(!d.moved){d.el.style.transform='';return;}const T=rlOrdTarget(e,d);if(!T){draw();return;}
+  const rows=[...document.querySelectorAll(`#ksplan .pl-och[data-ok="${d.kind}"][data-ox="${d.x}"]`)],get=z=>z?[...z.querySelectorAll('.pl-chip')].map(c=>c.dataset.ow).filter(w=>w!==d.w):[];
+  const inc=get(rows.find(z=>z.dataset.z==='in')),exc=get(rows.find(z=>z.dataset.z==='no')),tg=T.z.dataset.z==='no'?exc:inc,bi=T.before?tg.indexOf(T.before.dataset.ow):-1;tg.splice(bi<0?tg.length:bi,0,d.w);
+  if(!inc.length){toast('적어도 하나는 남겨 두어야 합니다');draw();return;}
+  const x=d.x,isLv=d.kind==='lvs',oK=isLv?'lvBy':'gevBy',nK=isLv?'lvNo':'gevNo';
+  commit(()=>{const R=RLs(),full=isLv?[...inc,...exc,...RL_LV0.filter(w=>!inc.includes(w)&&!exc.includes(w))]:[...inc,...exc];
+    if(x){R[oK]=R[oK]||{};R[oK][x]=full;R[nK]=R[nK]||{};if(exc.length)R[nK][x]=exc;else delete R[nK][x];}else if(isLv)R.lvOrder=full;else R.gevOrder=full;});
+  toast(T.z.dataset.z==='no'?`${x}코트에서 ${isLv?d.w+'부':d.w}를 뺐습니다 · 「✅ 이 규칙대로 다시 줄 세우기」를 누르면 적용됩니다`:'순서를 바꿨습니다 · 「✅ 이 규칙대로 다시 줄 세우기」를 누르면 적용됩니다');});
+document.addEventListener('pointercancel',()=>{if(RLD){RLD=null;draw();}});
 /* 비교용: 코트마다 들어 있는 「편성순서」 번호 모음(본부가 부문을 합쳐도 같음) + 묶음 순서가 번호 순서를 지키는지 */
 function homeSig(){return (P.lanes||[]).map(l=>{const S=new Set();l.forEach(id=>{const g=G[id];if(g)g.members.forEach(i=>{const r=P.roster[i];if(r&&r.plN)S.add(r.plN);});});return [...S].sort((a,b)=>a-b);});}
 function homeOrdered(){return (P.lanes||[]).every(l=>{let last=0;return l.every(id=>{const g=G[id];if(!g)return true;let n=1e9;g.members.forEach(i=>{const r=P.roster[i];if(r&&r.plN&&r.plN<n)n=r.plN;});if(n<last)return false;last=n;return true;});});}
@@ -3042,8 +3122,14 @@ document.addEventListener('input',e=>{const r=e.target.closest&&e.target.closest
 document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#ksplan [data-tlzr]'))draw();});
 /* v1.8.32 끄는 동안 가장자리에 가까우면 타임라인이 저절로 흘러감 (가까울수록 빠르게) */
 let TLAS=null,TLAE=null;
-document.addEventListener('pointermove',e=>{if(!e.isTrusted)return;TLAE={clientX:e.clientX,clientY:e.clientY};if(!TLAS&&((TLDRAG&&TLDRAG.moved)||(TLMQ&&TLMQ.moved)))TLAS=requestAnimationFrame(tlAuto);},true);
-function tlAuto(){if(!((TLDRAG&&TLDRAG.moved)||(TLMQ&&TLMQ.moved))){TLAS=null;return;}const tl=document.querySelector('#ksplan .pl-tl'),e=TLAE;
+const tlBusy=()=>(TLDRAG&&TLDRAG.moved)||(TLMQ&&TLMQ.moved)||(D&&D.on&&D.id);
+document.addEventListener('pointermove',e=>{if(!e.isTrusted)return;TLAE={clientX:e.clientX,clientY:e.clientY};if(!TLAS&&tlBusy())TLAS=requestAnimationFrame(tlAuto);},true);
+function tlAuto(){if(!tlBusy()){TLAS=null;return;}const tl=document.querySelector('#ksplan .pl-tl'),e=TLAE;
+  if(e&&VIEW.mode==='card'){const ls=[...document.querySelectorAll('#ksplan .pl-lane .pl-list')].find(l=>{const R=l.getBoundingClientRect();return e.clientX>=R.left&&e.clientX<=R.right;});
+    if(ls){const R=ls.getBoundingClientRect(),sp=d=>Math.ceil((1-Math.max(0,Math.min(60,d))/60)*20)+2;let did=false;
+      if(e.clientY<R.top+60&&ls.scrollTop>0){ls.scrollTop-=sp(e.clientY-R.top);did=true;}else if(e.clientY>R.bottom-60&&ls.scrollTop<ls.scrollHeight-ls.clientHeight-1){ls.scrollTop+=sp(R.bottom-e.clientY);did=true;}
+      if(did)document.dispatchEvent(new PointerEvent('pointermove',{clientX:e.clientX,clientY:e.clientY,bubbles:true}));}
+    TLAS=requestAnimationFrame(tlAuto);return;}
   if(tl&&e){const R=tl.getBoundingClientRect(),lx=R.left+140,sp=d=>Math.ceil((1-Math.max(0,Math.min(70,d))/70)*24)+2;let did=false;
     if(e.clientX<lx+60&&tl.scrollLeft>0){tl.scrollLeft-=sp(e.clientX-lx);did=true;}else if(e.clientX>R.right-70&&tl.scrollLeft<tl.scrollWidth-tl.clientWidth-1){tl.scrollLeft+=sp(R.right-e.clientX);did=true;}
     if(e.clientY<R.top+50&&tl.scrollTop>0){tl.scrollTop-=sp(e.clientY-R.top);did=true;}else if(e.clientY>R.bottom-50&&tl.scrollTop<tl.scrollHeight-tl.clientHeight-1){tl.scrollTop+=sp(R.bottom-e.clientY);did=true;}
@@ -3051,12 +3137,12 @@ function tlAuto(){if(!((TLDRAG&&TLDRAG.moved)||(TLMQ&&TLMQ.moved))){TLAS=null;re
   TLAS=requestAnimationFrame(tlAuto);}
 /* v1.8.30 빈 곳에서 마우스로 끌면 네모 안의 블록을 한꺼번에 고르기 (Shift = 더 고르기) */
 let TLMQ=null;
-document.addEventListener('pointerdown',e=>{if(e.button>0||e.pointerType==='touch')return;const t=e.target.closest&&e.target.closest('#ksplan .pl-tlr[data-lane] .pl-tlt');if(!t||e.target.closest('.pl-blk'))return;
+document.addEventListener('pointerdown',e=>{if(e.button>0||e.pointerType==='touch')return;const t=e.target.closest&&e.target.closest('#ksplan .pl-tlr[data-lane] .pl-tlt, #ksplan .pl-lane .pl-list');if(!t||e.target.closest('.pl-blk,.pl-card,.pl-lunch'))return;
   e.preventDefault();TLMQ={x0:e.clientX,y0:e.clientY,add:e.shiftKey||e.ctrlKey||e.metaKey,base:new Set(TLSEL),moved:false,el:null,cur:null};});
 document.addEventListener('pointermove',e=>{const m=TLMQ;if(!m)return;if(!m.moved&&Math.hypot(e.clientX-m.x0,e.clientY-m.y0)<5)return;m.moved=true;
   if(!m.el){m.el=document.createElement('div');m.el.className='pl-mq';document.body.appendChild(m.el);}
   const l=Math.min(m.x0,e.clientX),t=Math.min(m.y0,e.clientY),w=Math.abs(e.clientX-m.x0),h=Math.abs(e.clientY-m.y0);Object.assign(m.el.style,{left:l+'px',top:t+'px',width:w+'px',height:h+'px'});
-  const S=new Set(m.add?m.base:[]);document.querySelectorAll('#ksplan .pl-blk[data-gid]').forEach(b=>{const r=b.getBoundingClientRect(),hit=r.left<l+w&&r.right>l&&r.top<t+h&&r.bottom>t;if(hit)S.add(b.dataset.gid);b.classList.toggle('sel',S.has(b.dataset.gid));});m.cur=S;
+  const S=new Set(m.add?m.base:[]);document.querySelectorAll('#ksplan .pl-blk[data-gid], #ksplan .pl-card[data-id]').forEach(b=>{const id=b.dataset.gid||b.dataset.id,r=b.getBoundingClientRect(),hit=r.left<l+w&&r.right>l&&r.top<t+h&&r.bottom>t;if(hit)S.add(id);b.classList.toggle('sel',S.has(id));});m.cur=S;
 });
 document.addEventListener('pointerup',e=>{const m=TLMQ;if(!m)return;TLMQ=null;if(m.el)m.el.remove();if(m.moved){TLSEL.clear();(m.cur||[]).forEach(id=>TLSEL.add(id));if(TLSEL.size)toast(`${TLSEL.size}개를 골랐습니다 · 고른 블록 하나를 끌면 모두 함께 옮겨집니다`);}else if(!m.add)TLSEL.clear();tlRedraw();});
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#ksplan .pl-blk[data-gid]');if(!b||e.button>0)return;TLDRAG={id:b.dataset.gid,x:e.clientX,y:e.clientY,moved:false,el:b,ins:null,row:null};try{b.setPointerCapture(e.pointerId);}catch(x){}});

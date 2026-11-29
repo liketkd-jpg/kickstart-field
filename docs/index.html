@@ -4935,7 +4935,8 @@ function plAssign(c){const P=plSaved(c);if(!P)return null;const m={},L=PL_L.slic
   L.forEach(x=>{let n=0;(P.lanes[x]||[]).forEach(k=>{m[k]=[x,++n];});});
   return {m,L,P,next:x=>Object.values(m).filter(v=>v[0]===x).reduce((a,v)=>Math.max(a,v[1]),0)+1,add(k,ev){const x=L.find(y=>(P.courtEv[y]||[]).includes(ev))||L[L.length-1];m[k]=[x,this.next(x)];added++;},get added(){return added;}};}
 function plMeta(P){const L=PL_L.slice(0,P.courts).split(''),per={};Object.keys(PL_PER).forEach(e=>{const v=Number((P.per||{})[e]);if(v>0)per[PL_HQEV[e]]=v;});
-  return {courts:P.courts,start:P.start,open:P.open,lunch:P.lunch,gap:P.gap,per,courtEv:L.map(x=>{const e=P.courtEv[x]||[];return e.length===1?PL_HQEV[e[0]]:'';}),savedAt:P.savedAt};}
+  return {courts:P.courts,start:P.start,open:P.open,lunch:P.lunch,gap:P.gap,per,courtEv:L.map(x=>{const e=P.courtEv[x]||[];return e.length===1?PL_HQEV[e[0]]:'';}),savedAt:P.savedAt,
+    rules:{lvOrder:P.lvOrder||PL_LV0,lvBy:P.lvBy||{},lvNo:P.lvNo||{},gevOrder:P.gevOrder||[],gevBy:P.gevBy||{},gevNo:P.gevNo||{},gevFirst:!!P.gevFirst,bFirst:P.bFirst!==false}};}
 function plExpectSig(P){return PL_L.slice(0,P.courts).split('').map(x=>(P.lanes[x]||[]).map((k,i)=>i+1));}
 
 async function plLoad(c){if(PL.loading)return;PL.loading=true;try{const bs=await plBlocks(c);PL.blocks=bs;PL.bm={};bs.forEach(b=>PL.bm[b.k]=b);PL.cid=c.id;
