@@ -2104,6 +2104,8 @@ button.pl-kpi{cursor:pointer}button.pl-kpi:hover{border-color:var(--gold)}
 .pl-tlz{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;left:0;padding:2px 0 4px}.pl-tlz input{width:180px}.pl-tlz b{color:var(--gold);min-width:36px}.pl-tlz .small{color:var(--muted);font-size:12.5px}
 .pl-blk.hmv{box-shadow:0 0 0 3px #FF5FD2 inset;background-image:repeating-linear-gradient(135deg,rgba(255,95,210,.35) 0 6px,transparent 6px 12px)!important}.pl-leg i.mv{background:repeating-linear-gradient(135deg,#FF5FD2 0 4px,transparent 4px 8px);border:2px solid #FF5FD2}
 .pl-blk{cursor:grab;touch-action:none}.pl-blk.sel{outline:3px solid #FFD27A;outline-offset:-2px;z-index:3}.pl-blk.drag{opacity:.45}
+.pl-blk{overflow:clip!important;padding:0 5px!important;font-size:12.5px!important}.pl-bt{position:sticky;left:130px;display:block;line-height:1.2;max-width:100%}.pl-bt b{display:block;font-weight:900}.pl-bt small{display:block;font-size:10.5px;font-weight:700;opacity:.85}
+.pl-mq{position:fixed;border:2px dashed #FFD27A;background:rgba(255,210,122,.15);z-index:50;pointer-events:none;border-radius:4px}
 .pl-tlr.drop .pl-tlt{box-shadow:inset 0 0 0 2px #FFD27A}.pl-ins{position:absolute;top:2px;bottom:2px;width:0;border-left:3px solid #FFD27A;z-index:6;pointer-events:none}
 .pl-tlr:not(.ax){min-height:56px;flex:1 1 56px;max-height:96px}
 .pl-tlh{display:flex;flex-direction:column;justify-content:center;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(160deg,rgba(214,182,124,.12),rgba(214,182,124,.02))}
@@ -2150,7 +2152,7 @@ button.pl-kpi{cursor:pointer}button.pl-kpi:hover{border-color:var(--gold)}
 .tw-mu{color:#6E8296!important;font-size:13px}.tw-foot{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:4px;font-size:12.5px;color:#8FA6BC}.tw-foot span{display:inline-flex;align-items:center;gap:6px}
 @media (max-width:1100px){.tw-top{grid-template-columns:repeat(3,minmax(0,1fr))}.tw-head{display:none}.tw-row{grid-template-columns:110px 1fr 1fr;row-gap:8px}}
 .pl-tlr.late .pl-tlh{border-color:rgba(255,107,107,.7)}.pl-tlr.late .pl-tlh small{color:#FF8A8A}
-.pl-tlt{position:relative;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);overflow:hidden}
+.pl-tlt{position:relative;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);overflow:hidden;overflow:clip}
 .pl-tlr.ax .pl-tlt{border:0;background:none;height:20px;overflow:visible}
 .pl-tlr.ax i{position:absolute;top:2px;transform:translateX(-50%);font-style:normal;font-size:11px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}.pl-tlr.ax i.h{color:var(--gold)}
 .pl-tlt em{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.04)}.pl-tlt em.h{background:rgba(214,182,124,.12)}
@@ -2502,7 +2504,7 @@ function timelineHtml(TL,O,tgt,lateEnd,earlyEnd){TLLAST=[O,tgt,lateEnd,earlyEnd]
       return `<div class="pl-tlr ${isLate?'late':''} ${g?'pg-'+lv:''}" data-lane="${i}"><span class="pl-tlh"><b>${L8[i]||i+1}코트</b><small>${x.items.length?`~${hm(x.end)} · ${x.people}명`:'비어 있음'}</small>${g?`<small class="pl-pgt">진행 ${g.done}/${g.total}${g.f>=1?' · 끝':g.late>10?` · ${g.late}분 늦음`:g.late<-10?` · ${-g.late}분 빠름`:' · 계획대로'}</small>`:''}</span><div class="pl-tlt">
         ${ticks.map(v=>`<em style="left:${X(v)}" class="${v%60?'':'h'}"></em>`).join('')}
         ${B.map(b=>`<u style="left:${X(b.s)};width:${W(b.e-b.s)}" title="${b.l} ${hm(b.s)}~${hm(b.e)}"><span>${b.ic}</span></u>`).join('')}
-        ${x.items.map((it,k)=>`<a class="pl-blk ${O.by[it.g.id]?'ovl':''} ${MV.has(it.g.id)?'hmv':''} ${TLSEL.has(it.g.id)?'sel':''} ${g?(k<g.ci?'pg-done':k===g.ci?'pg-cur':''):''}" data-gid="${esc(it.g.id)}" style="left:${X(it.s)};width:${W(Math.max(1,it.e-it.s))};--c:${evColor(it.g.ev)};${g&&k===g.ci?`--p:${(g.part*100).toFixed(1)}%`:''}" title="${hm(it.s)}~${hm(it.e)} · ${esc(it.g.ev)} ${esc(it.g.div)} ${esc(it.g.grp)} ${esc(it.g.sex)} · ${isTeam(it.g.ev)?it.g.units+'팀':it.g.people+'명'}${it.g.gev?' · '+esc(gevL(it.g)):''}${O.by[it.g.id]?' · ⚠ 선수 겹침':''}">${esc(TLZ>=2?fullDiv(it.g):shortDiv(it.g))}</a>`).join('')}
+        ${x.items.map((it,k)=>`<a class="pl-blk ${O.by[it.g.id]?'ovl':''} ${MV.has(it.g.id)?'hmv':''} ${TLSEL.has(it.g.id)?'sel':''} ${g?(k<g.ci?'pg-done':k===g.ci?'pg-cur':''):''}" data-gid="${esc(it.g.id)}" style="left:${X(it.s)};width:${W(Math.max(1,it.e-it.s))};--c:${evColor(it.g.ev)};${g&&k===g.ci?`--p:${(g.part*100).toFixed(1)}%`:''}" title="${hm(it.s)}~${hm(it.e)} · ${esc(it.g.ev)} ${esc(it.g.div)} ${esc(it.g.grp)} ${esc(it.g.sex)} · ${isTeam(it.g.ev)?it.g.units+'팀':it.g.people+'명'}${it.g.gev?' · '+esc(gevL(it.g)):''}${O.by[it.g.id]?' · ⚠ 선수 겹침':''}"><span class="pl-bt"><b>${esc(TLZ>=3?fullDiv({...it.g,gev:''}):shortDiv({...it.g,gev:''}))}</b><small>${esc(it.g.gev?gevS(it.g):String(it.g.ev).replace('개인 ','').replace('팀 ',''))} · ${hm(it.s)} · ${isTeam(it.g.ev)?it.g.units+'팀':it.g.people+'명'}</small></span></a>`).join('')}
         <s class="pl-tgt" style="left:${X(tgt)}" title="목표 종료 ${hm(tgt)}"></s>${g&&g.f<1?`<s class="pl-pos ${lv}" style="left:${X(g.pos)}" title="${esc(g.court)}코트 지금 여기 · ${g.done}/${g.total}경기"><b>${esc(g.court)}</b></s>`:''}${showNow?`<s class="pl-now" style="left:${X(nm)}" title="지금 ${hm(nm)}"></s>`:''}</div></div>`;}).join('')}
     <div class="pl-tlleg">${events().map(e=>`<span class="pl-leg" style="--c:${evColor(e)}"><i></i>${esc(e)}</span>`).join('')}<span class="pl-leg"><i class="hatch"></i>쉬는 시간</span><span class="pl-leg"><i class="tg"></i>목표 종료 ${hm(tgt)}</span>${showNow?'<span class="pl-leg"><i class="nw"></i>지금</span>':''}<span class="pl-leg"><i class="ov"></i>선수 겹침</span>${MV.size?`<span class="pl-leg"><i class="mv"></i>그날 본부에서 옮긴 것 ${MV.size}개 (↩ 홈페이지 편성으로 되돌리기 가능)</span>`:''}${PG.some(Boolean)?'<span class="pl-leg"><i class="pd"></i>끝난 경기</span><span class="pl-leg"><i class="pp"></i>지금 위치 (초록 계획대로 · 노랑 10분↑ 늦음 · 빨강 25분↑)</span>':''}<span class="small muted">· 순서를 바꾸려면 「🗂 카드」 보기에서 끌어 옮기세요</span></div></div>`;
 }
@@ -2607,7 +2609,7 @@ function draw(){
 setInterval(()=>{if(!OPEN||(D&&D.on))return;const TL=timeline();const slot=document.querySelector('#ksplan .pl-live-slot');if(slot){const h=liveHtml(TL);if(slot.innerHTML!==h)slot.innerHTML=h;}
   {const tw=document.querySelector('#ksplan .pl-tower');if(tw){const w=document.createElement('div');w.innerHTML=towerHtml(TL,toMin(P.target));const n=w.firstElementChild;if(n&&n.outerHTML!==tw.outerHTML)tw.replaceWith(n);}}
   if(VIEW.mode==='card'&&document.querySelector('#ksplan .pl-board')&&liveProg(TL).some(Boolean)){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('#ksplan')&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))&&!SEND.open)draw();}
-  const tl=document.querySelector('#ksplan .pl-tl');if(tl&&TLLAST){const w=document.createElement('div');w.innerHTML=timelineHtml(TL,...TLLAST);const n=w.firstElementChild;if(n&&n.outerHTML!==tl.outerHTML&&!TLDRAG){const sl=tl.scrollLeft,stp=tl.scrollTop;tl.replaceWith(n);n.scrollLeft=sl;n.scrollTop=stp;}}},5000);
+  const tl=document.querySelector('#ksplan .pl-tl');if(tl&&TLLAST){const w=document.createElement('div');w.innerHTML=timelineHtml(TL,...TLLAST);const n=w.firstElementChild;if(n&&n.outerHTML!==tl.outerHTML&&!TLDRAG&&!TLMQ){const sl=tl.scrollLeft,stp=tl.scrollTop;tl.replaceWith(n);n.scrollLeft=sl;n.scrollTop=stp;}}},5000);
 
 /* ---------- 조작 ---------- */
 function bind(r){
@@ -3038,6 +3040,16 @@ document.addEventListener('click',e=>{const z=e.target.closest&&e.target.closest
   if(e.target.closest&&e.target.closest('#ksplan .pl-blk'))e.preventDefault();});
 document.addEventListener('input',e=>{const r=e.target.closest&&e.target.closest('#ksplan [data-tlzr]');if(!r)return;TLZ=Number(r.value)||1;try{localStorage.setItem('ks_tlz',TLZ);}catch(x){}const tl=document.querySelector('#ksplan .pl-tl');if(tl){tl.style.setProperty('--z',TLZ);const b=tl.querySelector('.pl-tlz b');if(b)b.textContent=TLZ+'배';}});
 document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#ksplan [data-tlzr]'))draw();});
+/* v1.8.30 빈 곳에서 마우스로 끌면 네모 안의 블록을 한꺼번에 고르기 (Shift = 더 고르기) */
+let TLMQ=null;
+document.addEventListener('pointerdown',e=>{if(e.button>0||e.pointerType==='touch')return;const t=e.target.closest&&e.target.closest('#ksplan .pl-tlr[data-lane] .pl-tlt');if(!t||e.target.closest('.pl-blk'))return;
+  e.preventDefault();TLMQ={x0:e.clientX,y0:e.clientY,add:e.shiftKey||e.ctrlKey||e.metaKey,base:new Set(TLSEL),moved:false,el:null,cur:null};});
+document.addEventListener('pointermove',e=>{const m=TLMQ;if(!m)return;if(!m.moved&&Math.hypot(e.clientX-m.x0,e.clientY-m.y0)<5)return;m.moved=true;
+  if(!m.el){m.el=document.createElement('div');m.el.className='pl-mq';document.body.appendChild(m.el);}
+  const l=Math.min(m.x0,e.clientX),t=Math.min(m.y0,e.clientY),w=Math.abs(e.clientX-m.x0),h=Math.abs(e.clientY-m.y0);Object.assign(m.el.style,{left:l+'px',top:t+'px',width:w+'px',height:h+'px'});
+  const S=new Set(m.add?m.base:[]);document.querySelectorAll('#ksplan .pl-blk[data-gid]').forEach(b=>{const r=b.getBoundingClientRect(),hit=r.left<l+w&&r.right>l&&r.top<t+h&&r.bottom>t;if(hit)S.add(b.dataset.gid);b.classList.toggle('sel',S.has(b.dataset.gid));});m.cur=S;
+  const tl=document.querySelector('#ksplan .pl-tl'),R=tl&&tl.getBoundingClientRect();if(R){if(e.clientX>R.right-30)tl.scrollLeft+=12;else if(e.clientX<R.left+150)tl.scrollLeft-=12;}});
+document.addEventListener('pointerup',e=>{const m=TLMQ;if(!m)return;TLMQ=null;if(m.el)m.el.remove();if(m.moved){TLSEL.clear();(m.cur||[]).forEach(id=>TLSEL.add(id));if(TLSEL.size)toast(`${TLSEL.size}개를 골랐습니다 · 고른 블록 하나를 끌면 모두 함께 옮겨집니다`);}else if(!m.add)TLSEL.clear();tlRedraw();});
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#ksplan .pl-blk[data-gid]');if(!b||e.button>0)return;TLDRAG={id:b.dataset.gid,x:e.clientX,y:e.clientY,moved:false,el:b,ins:null,row:null};try{b.setPointerCapture(e.pointerId);}catch(x){}});
 document.addEventListener('pointermove',e=>{const D=TLDRAG;if(!D)return;if(!D.moved&&Math.hypot(e.clientX-D.x,e.clientY-D.y)<6)return;D.moved=true;e.preventDefault();
   const ids=TLSEL.has(D.id)?[...TLSEL]:[D.id];document.querySelectorAll('#ksplan .pl-blk[data-gid]').forEach(x=>x.classList.toggle('drag',ids.includes(x.dataset.gid)));
