@@ -1027,7 +1027,7 @@ const isOwner=u=>!!u&&u.role==='admin';
 const ROLE_N={admin:'대표',manager:'관리자',staff:'직원',coach:'지도자'};
 /* 권한 세 단계: 대표 > 관리자 > 직원 (지도자는 0). 관리자 화면 칸마다 필요한 단계 */
 const RANK={coach:0,staff:1,manager:2,admin:3};
-const TAB_MIN={status:'staff',dojang:'staff',members:'manager',results:'manager',board:'manager',setup:'manager',lic:'admin',acct:'admin',quote:'admin',draw:'manager'};
+const TAB_MIN={status:'staff',dojang:'staff',members:'manager',results:'manager',board:'manager',setup:'manager',lic:'admin',acct:'admin',quote:'admin',draw:'manager',plan:'manager'};
 const canTab=(u,k)=>!!u&&(RANK[u.role]||0)>=RANK[TAB_MIN[k]||'admin'];
 function need(role,fn){const u=me();if(!u)return `<div class="auth"><div class="card"><h2>로그인이 필요합니다</h2><p class="mute">선수 등록과 대회 접수는 지도자 계정으로 로그인한 뒤 할 수 있습니다.</p><div class="row"><a class="btn gold" href="#login">로그인</a><a class="btn" href="#signup">지도자 회원가입</a></div></div></div>`;
   if(role==='enter'?!(u.role==='coach'||isOps(u)):role==='admin'?!isOps(u):u.role!==role)return `<div class="empty">${role==='admin'?'대회 본부(대표·관리자·직원) 계정만 볼 수 있는 화면입니다.':'지도자 계정으로 로그인해 주세요.'}</div>`;return fn();}
@@ -2963,7 +2963,7 @@ async function hdPdf(c,ori){const land=(ori||HD.ori)==='l';await loadDraw(c.id);
     try{const snap=HD.res[c.id]?hdSnapOf(c,HD.res[c.id],HD.rec[c.id]):hdSnapPub(c);if(snap)doc.setProperties({title:`${c.name} 대진 책자`,subject:'KICKSTART UP 대진 (이 파일로 대진을 되살릴 수 있습니다)',keywords:'KSDRAW1:'+btoa(unescape(encodeURIComponent(JSON.stringify(snap)))),creator:'KICKSTART UP '+HD_VER});if(HD.res[c.id])hdAutoSave(c);}catch(e){console.warn(e);}
     doc.save(`${c.name}_대진책자_${land?'가로':'세로'}.pdf`.replace(/[\\/:*?"<>|]/g,'_'));toast(`대진 책자 PDF ${pages.length}쪽을 내려받았습니다${old?" · ⚠ 예전 추첨 기준":""}`);}finally{F.remove();}}
 /* ---------- 관리자 ---------- */
-const ATABS_ALL=[['status','접수 현황 · 명단'],['dojang','도장별 참가비'],['members','회원 관리'],['results','결과 · 상장'],['board','📢 공지 · 팝업'],['setup','대회 고치기 · 숨기기 · 요강'],['lic','허가 코드'],['acct','💰 회계'],['quote','🧾 견적서'],['draw','🎲 대진 추첨']];
+const ATABS_ALL=[['status','접수 현황 · 명단'],['dojang','도장별 참가비'],['members','회원 관리'],['results','결과 · 상장'],['board','📢 공지 · 팝업'],['setup','대회 고치기 · 숨기기 · 요강'],['lic','허가 코드'],['acct','💰 회계'],['quote','🧾 견적서'],['draw','🎲 대진 추첨'],['plan','🏟 대회 편성']];
 const OWNER_TABS=['setup','lic','acct','quote'];
 let ATABS=ATABS_ALL;
 function vAdmin(){ATABS=ATABS_ALL.filter(([k])=>canTab(me(),k));if(!ATABS.some(([k])=>k===UI.atab))UI.atab='status';const C=D().comps;if(!UI.adminComp||!C.find(c=>c.id===UI.adminComp))UI.adminComp=C[0]&&C[0].id;
@@ -2980,6 +2980,7 @@ function vAdmin(){ATABS=ATABS_ALL.filter(([k])=>canTab(me(),k));if(!ATABS.some((
   else if(tab==='dojang')body=vDojang(c,E);
   else if(tab==='setup')body=vSetup(c);
   else if(tab==='draw')body=vHomeDraw(c);
+  else if(tab==='plan')body=vPlan(c);
   else if(tab==='results')body=vAdminResults(c);
   else body=vStatus(c,E);
   return `<div class="stack"><div class="row between"><div><span class="eyebrow">Admin</span><h1>대회 관리 · 명단 내보내기</h1>${me().role==='staff'?'<span class="small mute">직원 계정 · 접수 현황 확인과 입금 확인을 합니다</span>':me().role==='manager'?'<span class="small mute">관리자 계정 · 대회 만들기·고치기·숨기기, 명단 보내기, 결과·상장, 공지·팝업을 합니다 (허가 코드·회계·권한 바꾸기는 대표만)</span>':''}</div>${isMgr(me())?'<button class="btn" type="button" data-a="newComp">+ 새 대회 만들기</button>':''}</div>
@@ -4458,7 +4459,11 @@ async function hqSheets(c){try{M.drawData[c.id]=null;await loadDraw(c.id);}catch
     teamSplit(s,hdApplyRows(c,s,exportRows(c,s))).forEach(([nm,rows])=>{if(rows.length<2)return;
     const H=rows[0],di=H.indexOf('추첨'),miss=di<0?rows.length-1:rows.slice(1).filter(r=>!r[di]).length;if(miss)noDraw.push(`${nm} ${miss}건`);
     sheets.push({name:nm,rows});info.push(`${nm} ${rows.length-1}건`);});});
-  return {sheets,info,noDraw};}
+  /* v1.8.27 🏟 저장한 대회 편성 → 줄마다 「편성코트」「편성순서」 (본부는 이대로 코트·순서를 정함) */
+  const A=plAssign(c);let plan=null;
+  if(A){sheets.forEach(sh=>{const H=sh.rows[0];sh.rows=[[...H,'편성코트','편성순서'],...sh.rows.slice(1).map(r=>{const k=plKey(sh.name,H,r);if(!A.m[k])A.add(k,plEvOf(sh.name,H,r));const v=A.m[k];return [...r,v[0],v[1]];})];});
+    const ex=A.L.map(x=>[...new Set(Object.values(A.m).filter(v=>v[0]===x).map(v=>v[1]))].sort((a,b)=>a-b));plan={meta:plMeta(A.P),added:A.added,expect:ex};}
+  return {sheets,info,noDraw,plan};}
 /* v1.7.21 인원 맞추기 · 다시 보내기 알림
    hqCounts: 본부 운영표 종목 이름(품새·자유 품새·개인 격파·팀 태권체조·팀 종합경연·겨루기)으로 센 홈페이지 접수 줄 수
    hqFp: 접수·선수(이름·소속)를 줄인 지문 → 본부로 보낸 뒤 바뀌었는지 */
@@ -4469,6 +4474,7 @@ function hqCounts(sheets){const o={};const add=(k,n)=>{if(n)o[k]=(o[k]||0)+n;};
 function hqFp(c){const E=D().entries.filter(e=>e.compId===c.id&&e.status!=='cancel').sort((a,b)=>String(a.id).localeCompare(String(b.id)));
   let t='';E.forEach(e=>{t+=e.id+'|'+JSON.stringify(e.f||{})+'|'+e.athleteIds.map(id=>{const a=D().athletes.find(x=>x.id===id)||{};return id+':'+(a.name||'')+':'+(a.org||'')+':'+(a.gender||'');}).join(',')+'\n';});
   (D().draws||[]).filter(d=>d.comp_id===c.id).map(d=>d.sport+'@'+d.updated_at).sort().forEach(x=>t+=x);
+  t+='plan@'+(((c.fee||{}).plan||{}).savedAt||'');
   let h=5381;for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;return E.length+'-'+h.toString(36);}
 function hqSentGet(c){try{return JSON.parse(localStorage.getItem('ks_hqsent_'+c.id)||'null');}catch(e){return null;}}
 function hqSentNote(c){const S=hqSentGet(c);if(!S)return '<span class="small mute">이 기기에서 아직 「본부로 보내기」를 하지 않았습니다</span>';
@@ -4477,14 +4483,20 @@ function hqSentNote(c){const S=hqSentGet(c);if(!S)return '<span class="small mut
 /* v1.7.6 🏢 본부로 보내기: 본부 노트북에서 홈페이지를 열고 누르면, 같은 노트북의 본부 프로그램(대회 운영표)이 열리며 명단이 바로 들어감 (현장 프로그램 1.7.4 이상) */
 async function hqSend(c){const base=fieldBase().replace(/\/+$/,'');let org='';try{org=new URL(base).origin;}catch(e){return toast('현장 프로그램 주소가 이상합니다 · 「접수 현황」 탭의 「현장 프로그램 주소」를 확인해 주세요');}
   const w=window.open(base+'/hq/#admin','ks_hq');if(!w)return toast('새 창이 막혔습니다 · 주소창 오른쪽의 팝업 허용을 눌러 주세요');
-  const {sheets,info,noDraw}=await hqSheets(c);if(!sheets.length)toast('아직 보낼 접수가 없어 📋 경기 규칙만 보냅니다');
+  const {sheets,info,noDraw,plan}=await hqSheets(c);if(!sheets.length)toast('아직 보낼 접수가 없어 📋 경기 규칙만 보냅니다');
   let drawsAt='';try{const {data}=await sb.from('draws').select('sport,updated_at').eq('comp_id',c.id);(data||[]).forEach(d=>{if(String(d.updated_at||'')>drawsAt)drawsAt=String(d.updated_at);});}catch(e){}
   const fp=hqFp(c),counts=hqCounts(sheets),total=sheets.reduce((t,x)=>t+x.rows.length-1,0);
-  const id='h'+Date.now().toString(36),msg={type:'ks-hq-roster',id,name:c.name,sheets,rules:grFull(c),home:{comp:c.id,name:c.name,counts,total,fp,drawsAt,url:SUPA_URL,key:SUPA_KEY}};let got=false,done=false,tries=0;
+  const id='h'+Date.now().toString(36),msg={type:'ks-hq-roster',id,name:c.name,sheets,rules:grFull(c),home:{comp:c.id,name:c.name,counts,total,fp,drawsAt,url:SUPA_URL,key:SUPA_KEY,...(plan?{plan:plan.meta}:{})}};let got=false,done=false,tries=0;
   toast(`본부 프로그램을 열고 명단(${info.join(' · ')})을 보내는 중입니다…`,8000);
   const on=ev=>{const d=ev.data;if(!d||d.type!=='ks-hq-roster-ack'||d.id!==id)return;got=true;if(d.state==='got')return;done=true;window.removeEventListener('message',on);
     if(d.state==='ok'&&d.only)toast(d.rules?'📋 경기 규칙을 본부에 저장했습니다 · 본부가 모든 코트 노트북에 보냅니다 (명단은 접수가 들어오면 다시 보내 주세요)':'본부가 경기 규칙을 저장하지 못했습니다',10000);
-    if(d.state==='ok'&&!d.only){try{localStorage.setItem('ks_hqsent_'+c.id,JSON.stringify({fp,at:Date.now(),n:total}));}catch(e){}render();}
+    if(d.state==='ok'&&!d.only){try{localStorage.setItem('ks_hqsent_'+c.id,JSON.stringify({fp,at:Date.now(),n:total}));}catch(e){}
+      /* v1.8.27 본부가 만든 코트·순서가 홈페이지 편성과 같은지 */
+      if(plan){const ok=!!d.plan&&d.ordered!==false&&JSON.stringify(d.sig)===JSON.stringify(plan.expect);let why='';
+        if(!d.plan)why='본부 프로그램이 1.8.27보다 예전 버전이라 편성을 읽지 못했습니다';else if(d.ordered===false)why='본부 운영표의 코트 안 순서가 다릅니다';else if(!ok){const bad=(plan.expect||[]).map((l,i)=>JSON.stringify(l)===JSON.stringify((d.sig||[])[i])?'':PL_L[i]+'코트').filter(Boolean);why=(bad.join('·')||'코트 수')+'가 다릅니다';}
+        try{localStorage.setItem('ks_plchk_'+c.id,JSON.stringify({ok,at:Date.now(),why}));}catch(e){}
+        setTimeout(()=>toast(ok?`🏟 본부 운영표가 홈페이지 대회 편성과 같습니다${plan.added?` · ⚠ 편성 안 된 묶음 ${plan.added}개는 그 종목 코트 맨 끝에 붙였습니다`:''} · 본부 창에서 「📡 코트로 보내기」`:`✕ 본부 운영표가 편성과 다릅니다 (${why})`,12000),6000);}
+      render();}
     if(d.state==='ok'&&d.only);else if(d.state==='ok')toast(`본부 대회 운영표에 명단 ${d.n}줄이 들어갔습니다${d.rules?' · 📋 경기 규칙도 본부에 저장됨':''}${d.home?' · 🎲 홈페이지 추첨 순서 그대로':' · ⚠ 추첨 번호 없는 줄이 있습니다'} · 본부 창에서 「📡 코트로 보내기」를 눌러 주세요${noDraw.length?' · ⚠ 추첨 안 된 접수: '+noDraw.join(' · '):''}`,12000);
     else if(d.state==='no')toast('본부 창에서 「취소」를 눌러 명단을 바꾸지 않았습니다');else toast('본부가 명단을 읽지 못했습니다: '+(d.err||''),10000);};
   window.addEventListener('message',on);
@@ -4835,6 +4847,196 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=id=
     run(async()=>{const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});if(error){formErr(f,msgOf(error));return;}
       f.innerHTML=`<b>${esc(em)}</b><span class="mute small">로 비밀번호 재설정 메일을 보냈습니다. 메일의 링크를 누르면 새 비밀번호를 정하는 화면이 열립니다. 메일이 오지 않으면 대회 본부에 임시 비밀번호를 요청해 주세요.</span>`;});}
 });
+/* ===== v1.8.27 🏟 대회 편성 — 홈페이지가 원본 (comps.fee.plan)
+   ① 코트 수·시작·개회식·점심 ② 코트별 종목 ③ 부별 순서 → 「초안 만들기」(누를 때 한 번만) → ④ 고르기·한꺼번에 옮기기·순서 번호·끌어서 옮기기
+   「저장하고 잠그기」 한 것만 원본. 「🏢 본부로 보내기」 때 줄마다 「편성코트」「편성순서」가 함께 가고, 본부는 자동 배정 없이 그대로 씀 */
+const PL_EVS=['공인 품새','자유 품새','태권체조','팀 경연','격파','겨루기'];
+const PL_PER={'공인 품새':1.2,'자유 품새':1.5,'태권체조':4,'팀 경연':8,'격파':1.2,'겨루기':5};
+const PL_HQEV={'공인 품새':'품새','자유 품새':'자유 품새','태권체조':'팀 태권체조','팀 경연':'팀 종합경연','격파':'개인 격파','겨루기':'겨루기'};
+const PL_LV0=['유치','실버','초등','중등','고등','대학','일반'];
+const PL_L='ABCDEFGH',PL_CC={A:'#7BB6FF',B:'#8FE3B0',C:'#C7A6FF',D:'#FFB074',E:'#F28B9B',F:'#7FD6E0',G:'#E6D36B',H:'#B9C0CC'};
+const PL={cid:null,blocks:null,bm:{},draft:null,unlock:false,dirty:false,sel:new Set(),f:{c:'',ev:'',q:''},bulk:{c:'A',pos:'end',at:1},drag:null,arm:null,loading:false};
+const plSaved=c=>(c&&c.fee&&c.fee.plan&&c.fee.plan.lanes)?c.fee.plan:null;
+const plClone=o=>JSON.parse(JSON.stringify(o));
+const plCol=(H,r,k)=>{const i=H.indexOf(k);return i<0?'':String(r[i]??'').trim();};
+function plEvOf(sheet,H,r){if(sheet==='품새')return /자유/.test(plCol(H,r,'공인/자유'))?'자유 품새':'공인 품새';
+  if(sheet==='태권체조'||sheet==='팀 경연'||sheet==='겨루기')return sheet;return '격파';}
+function plKey(sheet,H,r){const ev=plEvOf(sheet,H,r),hd=plCol(H,r,'추첨부문'),team=sheet==='태권체조'||sheet==='팀 경연';
+  if(hd)return ev+'|'+hd;
+  return [ev,ev==='격파'?plCol(H,r,'종목'):'',plCol(H,r,'부별'),plCol(H,r,'실력조'),plCol(H,r,'체급'),team?'':plCol(H,r,'성별')].join('|');}
+async function plBlocks(c){const {sheets}=await hqSheets(c);const M=new Map();
+  sheets.forEach(({name,rows})=>{const H=rows[0]||[],team=name==='태권체조'||name==='팀 경연';
+    rows.slice(1).forEach(r=>{const k=plKey(name,H,r);let b=M.get(k);
+      if(!b){const ev=plEvOf(name,H,r),hd=plCol(H,r,'추첨부문'),cls=plCol(H,r,'실력조');
+        b={k,ev,label:hd||[ev==='격파'?plCol(H,r,'종목'):ev,plCol(H,r,'부별'),cls,plCol(H,r,'체급'),team?'':plCol(H,r,'성별')].filter(Boolean).join(' '),
+          lv:(hd||'')+' '+plCol(H,r,'부별')+' '+plCol(H,r,'학년'),grp:cls||((/([AB])\s*조/.exec(hd)||[])[1]||''),units:0,people:0};M.set(k,b);}
+      b.units++;const tm=plCol(H,r,'팀원');b.people+=team&&tm?tm.split(/[,，·]/).filter(x=>x.trim()).length:1;});});
+  return [...M.values()];}
+const plMin=s=>{const m=/(\d+):(\d+)/.exec(s||'');return m?+m[1]*60+ +m[2]:570;};
+const plHM=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.round(m)%60).padStart(2,'0');
+const plDur=(P,b)=>b.units*(Number((P.per||{})[b.ev])||PL_PER[b.ev]||1.5);
+function plLvRank(P,b){const t=String(b.lv||b.label),L=P.lvOrder||PL_LV0;let i=L.findIndex(w=>t.includes(w));if(i<0)i=L.length;
+  const sub=/저학년/.test(t)?1:/중학년/.test(t)?2:/고학년/.test(t)?3:0,gm=/(\d)\s*학년/.exec(t);return i*100+sub*10+(gm?+gm[1]:0);}
+const plGrpRank=(P,b)=>P.bFirst===false?0:/B/i.test(b.grp)?0:/A/i.test(b.grp)?1:2;
+function plPlace(P,keys){const B=[P.open,P.lunch].filter(x=>x&&x.on).map(x=>({s:plMin(x.s),e:plMin(x.e)})).filter(x=>x.e>x.s).sort((a,b)=>a.s-b.s);
+  let t=plMin(P.start);const out=[];keys.forEach(k=>{const b=PL.bm[k];if(!b)return;const d=plDur(P,b);
+    for(let i=0;i<4;i++){const x=B.find(x=>t<x.e&&t+d>x.s);if(!x)break;t=x.e;}out.push({k,s:t,e:t+d});t+=d+(Number(P.gap)||0);});
+  return {items:out,end:out.length?out[out.length-1].e:plMin(P.start)};}
+const plLetters=P=>PL_L.slice(0,P.courts).split('');
+function plNew(blocks){const evs=PL_EVS.filter(e=>blocks.some(b=>b.ev===e)),n=5,L=PL_L.slice(0,n).split(''),P={v:1,courts:n,start:'09:30',open:{on:true,s:'10:30',e:'11:00'},lunch:{on:true,s:'12:30',e:'13:10'},gap:1,per:{},lvOrder:PL_LV0.slice(),bFirst:true,courtEv:{},lanes:{}};
+  /* 처음 한 번만 쓰는 추천: 걸리는 시간만큼 코트 수를 나눠 줌 (의뢰 단체 요청대로 ② 에서 바로 고치면 됨) */
+  const tot={};evs.forEach(e=>tot[e]=blocks.filter(b=>b.ev===e).reduce((s,b)=>s+plDur(P,b),0));const T=evs.reduce((s,e)=>s+tot[e],0)||1;
+  const k={};evs.forEach(e=>k[e]=Math.max(0,Math.round(tot[e]/T*n)));let sum=()=>evs.reduce((s,e)=>s+k[e],0);
+  while(sum()>n){const e=evs.filter(e=>k[e]>0).sort((a,b)=>tot[a]/k[a]-tot[b]/k[b])[0];k[e]--;}
+  while(sum()<n&&evs.length){const e=evs.slice().sort((a,b)=>tot[b]/(k[b]||.5)-tot[a]/(k[a]||.5))[0];k[e]++;}
+  let i=0;evs.filter(e=>k[e]>0).forEach(e=>{for(let j=0;j<k[e]&&i<n;j++)P.courtEv[L[i++]]=[e];});
+  evs.filter(e=>!k[e]).forEach(e=>{const x=L[Math.max(0,n-1)];(P.courtEv[x]=P.courtEv[x]||[]).push(e);});
+  L.forEach(x=>{P.courtEv[x]=P.courtEv[x]||[];P.lanes[x]=[];});return P;}
+function plDraft(P,blocks){const L=plLetters(P),lanes={};L.forEach(x=>lanes[x]=[]);
+  const sortB=(a,b)=>plLvRank(P,a)-plLvRank(P,b)||plGrpRank(P,a)-plGrpRank(P,b)||String(a.label).localeCompare(String(b.label),'ko');
+  const evOrder=[];L.forEach(x=>(P.courtEv[x]||[]).forEach(e=>{if(!evOrder.includes(e))evOrder.push(e);}));PL_EVS.forEach(e=>{if(!evOrder.includes(e))evOrder.push(e);});
+  const left=[];
+  evOrder.forEach(e=>{const bs=blocks.filter(b=>b.ev===e).sort(sortB);if(!bs.length)return;const cs=L.filter(x=>(P.courtEv[x]||[]).includes(e));
+    if(!cs.length){left.push(...bs);return;}const T=bs.reduce((s,b)=>s+plDur(P,b),0)||1;let acc=0;
+    bs.forEach(b=>{const d=plDur(P,b),j=Math.min(cs.length-1,Math.floor((acc+d/2)/(T/cs.length)));lanes[cs[j]].push(b.k);acc+=d;});});
+  left.forEach(b=>{const x=L.reduce((a,y)=>plPlace(P,lanes[y]).end<plPlace(P,lanes[a]).end?y:a,L[0]);lanes[x].push(b.k);});
+  L.forEach(x=>{const eo=P.courtEv[x]||[],pos=k=>{const i=eo.indexOf((PL.bm[k]||{}).ev);return i<0?99:i;};
+    lanes[x]=lanes[x].map((k,i)=>[k,i]).sort((a,b)=>pos(a[0])-pos(b[0])||a[1]-b[1]).map(z=>z[0]);});
+  return {lanes,left:left.length};}
+/* 편성에 없는 묶음(새 접수) · 없어진 묶음 */
+function plDiff(P){const inP=new Set();Object.values(P.lanes||{}).forEach(l=>l.forEach(k=>inP.add(k)));
+  return {fresh:(PL.blocks||[]).filter(b=>!inP.has(b.k)),gone:[...inP].filter(k=>!PL.bm[k])};}
+/* 「🏢 본부로 보내기」 때 쓰는 줄별 코트·순서 (저장한 편성만) */
+function plAssign(c){const P=plSaved(c);if(!P)return null;const m={},L=PL_L.slice(0,P.courts).split('');let added=0;
+  L.forEach(x=>{let n=0;(P.lanes[x]||[]).forEach(k=>{m[k]=[x,++n];});});
+  return {m,L,P,next:x=>Object.values(m).filter(v=>v[0]===x).reduce((a,v)=>Math.max(a,v[1]),0)+1,add(k,ev){const x=L.find(y=>(P.courtEv[y]||[]).includes(ev))||L[L.length-1];m[k]=[x,this.next(x)];added++;},get added(){return added;}};}
+function plMeta(P){const L=PL_L.slice(0,P.courts).split(''),per={};Object.keys(PL_PER).forEach(e=>{const v=Number((P.per||{})[e]);if(v>0)per[PL_HQEV[e]]=v;});
+  return {courts:P.courts,start:P.start,open:P.open,lunch:P.lunch,gap:P.gap,per,courtEv:L.map(x=>{const e=P.courtEv[x]||[];return e.length===1?PL_HQEV[e[0]]:'';}),savedAt:P.savedAt};}
+function plExpectSig(P){return PL_L.slice(0,P.courts).split('').map(x=>(P.lanes[x]||[]).map((k,i)=>i+1));}
+
+async function plLoad(c){if(PL.loading)return;PL.loading=true;try{const bs=await plBlocks(c);PL.blocks=bs;PL.bm={};bs.forEach(b=>PL.bm[b.k]=b);PL.cid=c.id;
+    const S=plSaved(c);PL.draft=S?plClone(S):plNew(bs);PL.unlock=!S;PL.dirty=false;PL.sel=new Set();}
+  catch(e){toast('편성용 명단을 읽지 못했습니다: '+(e.message||e));}finally{PL.loading=false;render();}}
+function plEditable(){return !!PL.draft&&(PL.unlock||!PL.draft.locked);}
+function plTouch(){PL.dirty=true;render();}
+function plMove(keys,x,pos,at){const P=PL.draft;keys=keys.filter(k=>PL.bm[k]);plLetters(P).forEach(y=>{P.lanes[y]=(P.lanes[y]||[]).filter(k=>!keys.includes(k));});
+  const l=P.lanes[x]=P.lanes[x]||[];const i=pos==='front'?0:pos==='at'?Math.max(0,Math.min(l.length,(Number(at)||1)-1)):l.length;l.splice(i,0,...keys);}
+const plCourtOf=(P,k)=>plLetters(P).find(x=>(P.lanes[x]||[]).includes(k))||'';
+
+function vPlan(c){if(PL.cid!==c.id||!PL.draft){if(!PL.loading)setTimeout(()=>plLoad(c),0);return '<div class="card">🏟 대회 편성용 명단을 읽는 중입니다…</div>';}
+  const P=PL.draft,S=plSaved(c),ed=plEditable(),L=plLetters(P),dis=ed?'':'disabled',DF=plDiff(P);
+  const TL={};L.forEach(x=>TL[x]=plPlace(P,P.lanes[x]||[]));const tAt={};L.forEach(x=>TL[x].items.forEach(it=>tAt[it.k]={...it,x}));
+  const evIn=PL_EVS.filter(e=>(PL.blocks||[]).some(b=>b.ev===e));
+  const st=S?(PL.dirty?`<span class="chip" style="color:var(--warn);border-color:var(--warn)">고친 것 저장 안 됨</span>`:`<span class="chip" style="color:var(--ok);border-color:var(--ok)">저장됨 · ${esc(fmtAt(S.savedAt))}${S.locked&&!PL.unlock?' · 🔒 잠김':''}</span>`)
+    :`<span class="chip" style="color:var(--warn);border-color:var(--warn)">아직 저장한 편성이 없습니다</span>`;
+  const hq=(()=>{try{return JSON.parse(localStorage.getItem('ks_plchk_'+c.id)||'null');}catch(e){return null;}})();
+  const head=`<div class="card stack" style="gap:10px"><div class="row between" style="flex-wrap:wrap;gap:10px"><div><h2 style="margin:0">🏟 대회 편성 · 코트와 순서</h2>
+      <span class="small mute">의뢰 단체 요청대로 정하고 「저장하고 잠그기」를 누르면, 이 순서가 원본입니다 · 본부로 몇 번을 보내도 그대로 갑니다</span></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${st}
+      ${ed?`<button class="btn gold" type="button" data-pl="save">💾 저장하고 잠그기</button>${S?'<button class="btn" type="button" data-pl="revert">↩ 저장본으로 되돌리기</button>':''}`:`<button class="btn" type="button" data-pl="unlock">🔓 잠금 풀고 고치기</button>`}
+      <button class="btn" type="button" data-pl="reload" title="접수가 바뀌었을 때">🔄 명단 다시 읽기</button></div></div>
+    ${!S&&!Object.values(P.lanes||{}).some(l=>l.length)?`<div class="notice" style="border-color:var(--gold)"><b>처음 순서:</b> ① 코트 수 → ② 코트마다 종목 → ③ 부별 순서를 정하고 「⚙ 초안 만들기」 → ④에서 고친 뒤 「💾 저장하고 잠그기」</div>`:DF.fresh.length?`<div class="notice" style="border-color:var(--warn)"><b>⚠ 편성에 없는 묶음 ${DF.fresh.length}개</b> (새 접수·부문 변경) — 아래 표 맨 위 「편성 안 됨」에서 코트를 골라 넣고 저장해 주세요. 그대로 본부로 보내면 그 종목 코트 맨 끝에 붙습니다.</div>`:''}
+    ${DF.gone.length?`<div class="notice"><b>없어진 묶음 ${DF.gone.length}개</b>는 저장할 때 편성에서 빠집니다 (접수 취소·부문 변경)</div>`:''}
+    ${hq?`<div class="notice" style="border-color:${hq.ok?'var(--ok)':'var(--bad)'}">${hq.ok?`<b>✓ 본부 운영표가 이 편성과 같습니다</b> (${esc(fmtAt(new Date(hq.at).toISOString()))} 보냄)`:`<b>✕ 본부 운영표가 이 편성과 다릅니다</b> (${esc(hq.why||'')}) — 「🏢 본부로 보내기」를 다시 해 주세요`}</div>`:''}</div>`;
+  const step1=`<div class="card stack" style="gap:10px"><h3 style="margin:0"><span style="color:var(--gold)">1</span> 코트 수 · 시간</h3>
+    <div class="seg" style="flex-wrap:wrap;border-radius:14px">${[1,2,3,4,5,6,7,8].map(n=>`<button type="button" class="${P.courts===n?'on':''}" data-pl="courts" data-n="${n}" style="padding:7px 13px" ${dis}>${n}</button>`).join('')}</div>
+    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <label class="f"><span>시작</span><input type="time" value="${esc(P.start)}" data-plc="start" ${dis}></label>
+      ${[['open','개회식'],['lunch','점심']].map(([k,l])=>`<label class="f"><span><input type="checkbox" ${P[k]&&P[k].on?'checked':''} data-plc="${k}On" ${dis}> ${l}</span><span class="row" style="gap:4px"><input type="time" value="${esc((P[k]||{}).s||'')}" data-plc="${k}S" ${dis}>~<input type="time" value="${esc((P[k]||{}).e||'')}" data-plc="${k}E" ${dis}></span></label>`).join('')}
+      <label class="f"><span>경기 사이 (분)</span><input type="number" min="0" max="10" value="${esc(P.gap)}" data-plc="gap" style="width:80px" ${dis}></label></div>
+    <details><summary class="small mute">한 경기 예상 시간 (분) — 끝나는 시각 계산용</summary><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${evIn.map(e=>`<label class="f"><span>${e} 1${/체조|경연/.test(e)?'팀':'명'}</span><input type="number" step="0.1" min="0.2" value="${esc((P.per||{})[e]||PL_PER[e])}" data-plc="per" data-e="${esc(e)}" style="width:80px" ${dis}></label>`).join('')}</div></details></div>`;
+  const step2=`<div class="card stack" style="gap:8px"><h3 style="margin:0"><span style="color:var(--gold)">2</span> 코트별 종목 <span class="small mute">(한 코트에 여러 종목이면 누른 차례대로 진행)</span></h3>
+    ${L.map(x=>`<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><b style="width:34px;height:34px;border-radius:8px;background:${PL_CC[x]};color:#0E1320;display:inline-flex;align-items:center;justify-content:center">${x}</b>
+      ${evIn.map(e=>{const i=(P.courtEv[x]||[]).indexOf(e);return `<button type="button" class="btn sm ${i>=0?'gold':''}" data-pl="cev" data-x="${x}" data-e="${esc(e)}" ${dis}>${i>=0?(i+1)+'. ':''}${e}</button>`;}).join('')}</div>`).join('')}
+    ${evIn.filter(e=>!L.some(x=>(P.courtEv[x]||[]).includes(e))).map(e=>`<span class="small" style="color:var(--warn)">⚠ ${e}을(를) 맡은 코트가 없습니다 — 초안에서 가장 일찍 끝나는 코트에 들어갑니다</span>`).join('')}</div>`;
+  const ak=PL.arm==='draft';
+  const step3=`<div class="card stack" style="gap:8px"><h3 style="margin:0"><span style="color:var(--gold)">3</span> 코트 안 부별 순서</h3>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${(P.lvOrder||PL_LV0).map((w,i,a)=>`<span class="chip" style="font-size:14px;padding:4px 6px;gap:4px"><button type="button" class="btn sm" data-pl="lv" data-i="${i}" data-d="-1" ${i&&ed?'':'disabled'} aria-label="${w} 앞으로">◀</button><b style="color:var(--gold)">${i+1}</b> ${w}부<button type="button" class="btn sm" data-pl="lv" data-i="${i}" data-d="1" ${i<a.length-1&&ed?'':'disabled'} aria-label="${w} 뒤로">▶</button></span>`).join('')}</div>
+    <label class="check"><input type="checkbox" ${P.bFirst!==false?'checked':''} data-plc="bFirst" ${dis}> 같은 부 안에서는 B조 먼저, A조 다음</label>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn ${ak?'danger':'gold'}" data-pl="draft" ${dis}>${ak?'한 번 더 누르면 지금 순서를 지우고 새로 만듭니다':'⚙ ①②③ 규칙으로 초안 만들기'}</button>
+      <span class="small mute">초안은 이 단추를 누를 때 한 번만 만듭니다 · 그 뒤로는 저절로 바뀌지 않습니다</span></div></div>`;
+  /* ④ 표 */
+  const q=PL.f.q.replace(/\s/g,'').toLowerCase();
+  const rows=[];DF.fresh.forEach(b=>rows.push({b,x:'',n:0}));L.forEach(x=>(P.lanes[x]||[]).forEach((k,i)=>{if(PL.bm[k])rows.push({b:PL.bm[k],x,n:i+1});}));
+  const vis=rows.filter(r=>(!PL.f.c||r.x===PL.f.c||(PL.f.c==='-'&&!r.x))&&(!PL.f.ev||r.b.ev===PL.f.ev)&&(!q||String(r.b.label).replace(/\s/g,'').toLowerCase().includes(q)));
+  const nSel=[...PL.sel].filter(k=>PL.bm[k]).length;
+  const bulk=nSel&&ed?`<div class="notice row" style="gap:8px;flex-wrap:wrap;align-items:center;border-color:var(--gold)"><b style="color:var(--gold)">${nSel}개 골랐습니다 →</b>
+      <select data-plc="bc" style="width:auto">${L.map(x=>`<option value="${x}" ${PL.bulk.c===x?'selected':''}>${x}코트로</option>`).join('')}</select>
+      <select data-plc="bp" style="width:auto"><option value="front" ${PL.bulk.pos==='front'?'selected':''}>맨 앞</option><option value="end" ${PL.bulk.pos==='end'?'selected':''}>맨 뒤</option><option value="at" ${PL.bulk.pos==='at'?'selected':''}>○번째 자리</option></select>
+      ${PL.bulk.pos==='at'?`<input type="number" min="1" value="${esc(PL.bulk.at)}" data-plc="ba" style="width:70px" aria-label="몇 번째">`:''}
+      <button type="button" class="btn gold sm" data-pl="bulk">한꺼번에 옮기기</button><button type="button" class="btn sm" data-pl="selNone">고르기 풀기</button>
+      <span class="small mute">고른 차례(위에서 아래)대로 붙습니다</span></div>`:'';
+  const tr=r=>{const b=r.b,t=tAt[b.k],on=PL.sel.has(b.k);return `<tr data-plk="${esc(b.k)}" ${ed&&r.x?'draggable="true"':''} style="border-top:1px solid var(--line);${on?'background:#22263A':''}">
+      <td style="padding:6px;color:var(--dim);cursor:${ed&&r.x?'grab':'default'}" title="끌어서 옮기기">${ed&&r.x?'⋮⋮':''}</td>
+      <td style="padding:6px"><input type="checkbox" ${on?'checked':''} data-plc="sel" data-k="${esc(b.k)}" aria-label="고르기" ${dis}></td>
+      <td style="padding:6px">${r.x?`<input type="number" min="1" value="${r.n}" data-plc="n" data-k="${esc(b.k)}" style="width:58px;text-align:center;font-weight:900;color:var(--gold)" aria-label="순서 번호" ${dis}>`:'<span class="small" style="color:var(--warn)">편성 안 됨</span>'}</td>
+      <td style="padding:6px"><select data-plc="court" data-k="${esc(b.k)}" ${dis} style="width:auto;font-weight:900;color:${PL_CC[r.x]||'var(--warn)'}">${r.x?'':'<option value="">고르기</option>'}${L.map(x=>`<option value="${x}" ${r.x===x?'selected':''}>${x}</option>`).join('')}</select></td>
+      <td style="padding:6px">${esc(b.ev)}</td><td style="padding:6px" data-notr>${esc(b.label)}</td>
+      <td style="padding:6px;color:var(--mute)">${b.units}${/체조|경연/.test(b.ev)?'팀':'명'}</td>
+      <td style="padding:6px;font-weight:800">${t?plHM(t.s):''}</td></tr>`;};
+  const step4=`<div class="card stack" style="gap:10px"><div class="row between" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0"><span style="color:var(--gold)">4</span> 세부 고치기 · 묶음 ${rows.length}개</h3>
+      <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><select data-plc="fc" style="width:auto"><option value="">코트 전체</option>${DF.fresh.length?`<option value="-" ${PL.f.c==='-'?'selected':''}>편성 안 됨</option>`:''}${L.map(x=>`<option value="${x}" ${PL.f.c===x?'selected':''}>${x}코트</option>`).join('')}</select>
+        <select data-plc="fev" style="width:auto"><option value="">종목 전체</option>${evIn.map(e=>`<option ${PL.f.ev===e?'selected':''}>${e}</option>`).join('')}</select>
+        <input type="search" placeholder="부문 찾기 (예: 중등 체공)" value="${esc(PL.f.q)}" data-plq="1" style="width:200px">
+        ${ed?`<button type="button" class="btn sm" data-pl="selVis">보이는 것 모두 고르기</button>`:''}</div></div>
+    ${bulk}
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:820px;font-size:14px"><thead><tr style="color:var(--mute);font-size:12px;text-align:left">
+      <th></th><th>고름</th><th>순서</th><th>코트</th><th>종목</th><th>부문</th><th>인원</th><th>예상 시각</th></tr></thead>
+      <tbody id="plBody">${vis.map(tr).join('')||'<tr><td colspan="8" class="small mute" style="padding:12px">찾은 묶음이 없습니다</td></tr>'}</tbody></table></div>
+    <span class="small mute">순서 번호를 고치면 그 코트 안에서 그 자리로 · 코트를 바꾸면 그 코트 맨 뒤로 · ⋮⋮ 를 끌어 다른 줄 위에 놓으면 그 줄 앞으로 옮겨집니다</span></div>`;
+  const ends=L.map(x=>TL[x].end),mx=Math.max(...ends,plMin(P.start)+1),avg=ends.reduce((a,b)=>a+b,0)/(ends.length||1),s0=plMin(P.start);
+  const bars=`<div class="card stack" style="gap:8px"><h3 style="margin:0">코트별 예상 시간</h3>${L.map((x,i)=>{const late=ends[i]>avg+40&&L.length>1;return `<div class="row" style="gap:10px;align-items:center;flex-wrap:nowrap">
+      <b style="width:30px;height:30px;border-radius:7px;background:${PL_CC[x]};color:#0E1320;display:inline-flex;align-items:center;justify-content:center;flex:none">${x}</b>
+      <div style="flex:1;height:18px;border-radius:6px;background:var(--panel2);overflow:hidden"><div style="width:${Math.round((ends[i]-s0)/(mx-s0)*100)}%;height:100%;background:${PL_CC[x]};opacity:.85"></div></div>
+      <span style="width:250px;flex:none;font-weight:800;color:${late?'var(--bad)':'var(--text)'}">${(P.lanes[x]||[]).length}묶음 · 끝 약 ${plHM(ends[i])}${late?' · 늦음':''}</span></div>`;}).join('')}
+    <span class="small mute">예상일 뿐입니다 · 개회식·점심에 걸리는 묶음은 그 뒤로 넘어갑니다</span></div>`;
+  return `<div class="stack" id="plRoot">${head}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">${step1}${step2}${step3}</div>${step4}${bars}</div>`;}
+
+async function plSave(c){const cc=D().comps.find(x=>x.id===c.id);if(!cc)return;const P=PL.draft,D0=plDiff(P);
+  plLetters(P).forEach(x=>{P.lanes[x]=(P.lanes[x]||[]).filter(k=>PL.bm[k]);});Object.keys(P.lanes).forEach(x=>{if(!plLetters(P).includes(x))delete P.lanes[x];});
+  Object.keys(P.courtEv).forEach(x=>{if(!plLetters(P).includes(x))delete P.courtEv[x];});
+  const plan={...plClone(P),v:1,locked:true,savedAt:new Date().toISOString(),savedBy:(me()||{}).name||''};
+  const fee={...cc.fee,plan};await q(sb.from('comps').update({fee}).eq('id',cc.id));cc.fee=fee;PL.draft=plClone(plan);PL.unlock=false;PL.dirty=false;
+  try{localStorage.removeItem('ks_plchk_'+c.id);}catch(e){}
+  toast(`대회 편성을 저장하고 잠갔습니다${D0.fresh.length?` · ⚠ 편성 안 된 묶음 ${D0.fresh.length}개가 남아 있습니다`:''} · 본부 노트북에서 「🏢 본부로 보내기」를 눌러 주세요`,9000);render();}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pl]');if(!b||b.disabled)return;const a=b.dataset.pl,c=D().comps.find(x=>x.id===UI.adminComp);if(!c||!PL.draft)return;const P=PL.draft;
+  if(a!=='draft')PL.arm=null;
+  if(a==='reload'){PL.cid=null;PL.draft=null;render();return;}
+  if(a==='unlock'){PL.unlock=true;render();return;}
+  if(a==='revert'){const S=plSaved(c);if(S){PL.draft=plClone(S);PL.dirty=false;PL.unlock=false;render();}return;}
+  if(a==='save'){run(()=>plSave(c));return;}
+  if(!plEditable())return;
+  if(a==='courts'){const n=Number(b.dataset.n);const old=plLetters(P);P.courts=n;const L=plLetters(P);
+    old.filter(x=>!L.includes(x)).forEach(x=>{delete P.lanes[x];delete P.courtEv[x];});L.forEach(x=>{P.lanes[x]=P.lanes[x]||[];P.courtEv[x]=P.courtEv[x]||[];});plTouch();return;}
+  if(a==='cev'){const x=b.dataset.x,ev=b.dataset.e,l=P.courtEv[x]=P.courtEv[x]||[],i=l.indexOf(ev);if(i>=0)l.splice(i,1);else l.push(ev);plTouch();return;}
+  if(a==='lv'){const i=Number(b.dataset.i),d=Number(b.dataset.d),l=P.lvOrder=(P.lvOrder||PL_LV0).slice(),j=i+d;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];plTouch();return;}
+  if(a==='draft'){const has=Object.values(P.lanes).some(l=>l.length);if(has&&PL.arm!=='draft'){PL.arm='draft';render();setTimeout(()=>{if(PL.arm==='draft'){PL.arm=null;render();}},5000);return;}
+    PL.arm=null;const r=plDraft(P,PL.blocks||[]);P.lanes=r.lanes;PL.sel=new Set();plTouch();toast(`초안을 만들었습니다 · 묶음 ${(PL.blocks||[]).length}개${r.left?` · ⚠ 맡은 코트가 없는 묶음 ${r.left}개는 일찍 끝나는 코트에 넣었습니다`:''} · ④에서 고친 뒤 「저장하고 잠그기」`,8000);return;}
+  if(a==='selNone'){PL.sel=new Set();render();return;}
+  if(a==='selVis'){document.querySelectorAll('#plBody tr[data-plk]').forEach(t=>PL.sel.add(t.dataset.plk));render();return;}
+  if(a==='bulk'){const order=[];const L=plLetters(P);(plDiff(P).fresh).forEach(x=>{if(PL.sel.has(x.k))order.push(x.k);});L.forEach(x=>(P.lanes[x]||[]).forEach(k=>{if(PL.sel.has(k))order.push(k);}));
+    plMove(order,PL.bulk.c,PL.bulk.pos,PL.bulk.at);PL.sel=new Set();plTouch();toast(`${order.length}개를 ${PL.bulk.c}코트로 옮겼습니다`);return;}});
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.plc||!PL.draft)return;const k=t.dataset.plc,P=PL.draft;
+  if(k==='fc'){PL.f.c=t.value;render();return;}if(k==='fev'){PL.f.ev=t.value;render();return;}
+  if(k==='bc'){PL.bulk.c=t.value;return;}if(k==='bp'){PL.bulk.pos=t.value;render();return;}if(k==='ba'){PL.bulk.at=Number(t.value)||1;return;}
+  if(k==='sel'){if(t.checked)PL.sel.add(t.dataset.k);else PL.sel.delete(t.dataset.k);render();return;}
+  if(!plEditable())return;
+  if(k==='start'){P.start=t.value||'09:30';}
+  else if(/^(open|lunch)(On|S|E)$/.test(k)){const m=/^(open|lunch)(On|S|E)$/.exec(k),o=P[m[1]]=P[m[1]]||{on:false,s:'',e:''};if(m[2]==='On')o.on=t.checked;else o[m[2].toLowerCase()]=t.value;}
+  else if(k==='gap')P.gap=Math.max(0,Number(t.value)||0);
+  else if(k==='per'){P.per=P.per||{};const v=Number(t.value);if(v>0)P.per[t.dataset.e]=v;else delete P.per[t.dataset.e];}
+  else if(k==='bFirst')P.bFirst=t.checked;
+  else if(k==='court'){if(t.value)plMove([t.dataset.k],t.value,'end');}
+  else if(k==='n'){const x=plCourtOf(P,t.dataset.k);if(x)plMove([t.dataset.k],x,'at',t.value);}
+  else return;plTouch();});
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.plq)return;PL.f.q=t.value;clearTimeout(PL.qt);PL.qt=setTimeout(()=>{render();const el=document.querySelector('[data-plq]');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},250);});
+document.addEventListener('dragstart',e=>{const r=e.target.closest&&e.target.closest('tr[data-plk]');if(!r||!plEditable())return;PL.drag=r.dataset.plk;try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',PL.drag);}catch(x){}});
+document.addEventListener('dragover',e=>{const r=e.target.closest&&e.target.closest('tr[data-plk]');if(!r||!PL.drag)return;e.preventDefault();});
+document.addEventListener('drop',e=>{const r=e.target.closest&&e.target.closest('tr[data-plk]');if(!r||!PL.drag||!PL.draft)return;e.preventDefault();const P=PL.draft,to=r.dataset.plk,from=PL.drag;PL.drag=null;if(to===from)return;
+  const x=plCourtOf(P,to);if(!x)return;const keys=PL.sel.has(from)?[...PL.sel]:[from];const rest=(P.lanes[x]||[]).filter(k=>!keys.includes(k));const i=rest.indexOf(to);
+  plLetters(P).forEach(y=>{P.lanes[y]=(P.lanes[y]||[]).filter(k=>!keys.includes(k));});P.lanes[x]=[...rest.slice(0,i),...keys,...rest.slice(i)];plTouch();});
+document.addEventListener('dragend',()=>{PL.drag=null;});
+
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.contact){UI.contact=null;render();}});
 applyDir();render();trTree(document.body);reload();
 </script>

@@ -2384,7 +2384,7 @@ function rowsFromSheet(rows,opt){const std=(opt&&opt.std)||'';
     const mem=col(o,/^(팀원|선수명단)$/),tn=col(o,/^(팀명|팀|팀이름)$/),kind=/복식|단체|페어/.test(kindRaw)?kindRaw:'';
     const g0=col(o,/^(조|실력|조구분|등급|레벨|실력조)$/),gm=/^([A-Za-z])\s*조?$/.exec(g0),s0=col(o,/^성별$/);
     const r={ev,div,grp:dv.merge?'':(gm?gm[1].toUpperCase()+'조':g0),sex:/^(남|M$|male)/i.test(s0)?'남':/^(여|F$|W$|female)/i.test(s0)?'여':s0,
-      name:name0,dojang:col(o,/^(도장|소속|도장명|단체|소속도장)$/),cnt:Number(col(o,/^(인원|팀인원|인원수)$/))||0,drawNo:Number(col(o,/^(추첨|추첨번호)$/))||0,hdDiv:col(o,/^(추첨부문)$/),...(mem&&kind?{mem}:{})};
+      name:name0,dojang:col(o,/^(도장|소속|도장명|단체|소속도장)$/),cnt:Number(col(o,/^(인원|팀인원|인원수)$/))||0,drawNo:Number(col(o,/^(추첨|추첨번호)$/))||0,hdDiv:col(o,/^(추첨부문)$/),plC:col(o,/^(편성코트)$/).toUpperCase(),plN:Number(col(o,/^(편성순서)$/))||0,...(mem&&kind?{mem}:{})};
     if(/^실버|^유치부 통합/.test(r.div))r.sex=''; /* v1.5.5 실버부는 남녀 통합 */
     /* v1.7.32 품새 복식전·단체전 부 (대한태권도협회 품새 경기규칙 제6조): 공인 = 초등 저학년(1~3)·고학년(4~6) · 중등부 · 고등부 · 대학부 · 자유 = 초등 고학년 · 중등 · 고등 · 일반 */
     if(kind&&!isTeam(ev)&&!/격파/.test(ev)&&!r.hdDiv){const d=r.div,g=+((/(\d)/.exec(gr)||/(\d)/.exec(d)||[])[1]||0);
@@ -2504,6 +2504,8 @@ async function homePoll(){clearTimeout(homeT);homeT=setTimeout(homePoll,60000);c
 function sendState(){const S=P.sent;if(!P.roster.length)return null;
   if(!S)return {k:'never'};if(P.home&&P.home.at>S.at)return {k:'home'};if(S.sig&&S.sig!==planSig())return {k:'plan'};return {k:'ok'};}
 function noteHtml(){const n=[],st=sendState(),fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;};
+  if(P.homeLanes&&P.roster.length)n.push(homeSame()?`<div class="alert pl-note" style="border-color:#3CC57E"><b>🏟 홈페이지 대회 편성 그대로입니다</b> (코트 ${P.homeCourts} · 받은 때 ${fmt(P.homeAt)})</div>`
+    :`<div class="alert warn pl-note"><b>⚠ 홈페이지 대회 편성과 다릅니다</b> — 여기서 코트나 순서를 바꿨습니다 (그날 바꾼 것이면 괜찮습니다) <button class="btn sm" data-p="homeRevert">↩ 홈페이지 편성으로 되돌리기</button></div>`);
   if(HOMECHG)n.push(`<div class="alert warn pl-note"><b>⚠ 홈페이지 대진표가 바뀌었습니다</b> (홈페이지 ${fmt(HOMECHG.at)} · 본부가 받은 때 ${fmt(P.home.at)}) — 홈페이지에서 <b>🏢 본부로 보내기</b>를 다시 하고, 여기서 <b>📡 코트로 보내기</b>를 해 주세요</div>`);
   if(st&&st.k==='home')n.push(`<div class="alert warn pl-note"><b>⚠ 새 명단이 있습니다</b> — 홈페이지에서 받은 명단(${fmt(P.home.at)})을 아직 코트로 보내지 않았습니다 · <b>📡 코트로 보내기</b>를 눌러 주세요</div>`);
   else if(st&&st.k==='plan')n.push(`<div class="alert warn pl-note"><b>⚠ 코트로 보낸 뒤 운영표가 바뀌었습니다</b> (보낸 때 ${fmt(P.sent.at)}) — 바뀐 코트가 있으면 <b>📡 코트로 보내기</b>를 다시 해 주세요</div>`);
@@ -2598,7 +2600,8 @@ function bind(r){
     if(a==='close')close();
     else if(a==='undo')undo();else if(a==='redo')redo();
     else if(a==='xlsx')exportX();
-    else if(a==='auto'){commit(()=>plan(recommendEv()));toast('종목별 코트 수와 순서를 새로 추천했습니다');}
+    else if(a==='homeRevert'){if(P.homeLanes){commit(()=>{P.courts=P.homeCourts||P.homeLanes.length;P.lanes=clone(P.homeLanes);while(P.courtEv.length<P.courts)P.courtEv.push('');});toast('홈페이지 대회 편성으로 되돌렸습니다 · 📡 코트로 보내기를 다시 눌러 주세요');}}
+    else if(a==='auto'){if(P.homeLanes&&!confirm('홈페이지에서 정한 대회 편성(코트·순서)을 버리고 본부가 새로 자동 배정할까요?'))return;commit(()=>plan(recommendEv()));toast('종목별 코트 수와 순서를 새로 추천했습니다');}
     else if(a==='autoSched'){let w='';commit(()=>{w=autoSched();});toast(w||'자동 일정표를 짰습니다 (↶ 되돌리기 가능)');}
     else if(a==='assoc'){ASSOC.open=true;draw();}else if(a==='assocX'){ASSOC.open=false;ASSOC.rep=null;draw();}
     else if(a==='assocBlank')exportAssoc(false);else if(a==='assocNow')exportAssoc(true);else if(a==='assocReveal')assocReveal();
@@ -2632,6 +2635,7 @@ function bind(r){
     if(el.dataset.p==='gev'){SEND.gev=el.value;return;}
     if(el.dataset.p==='simChk'){SEND.sim=el.checked;draw();return;}
     const f=el.dataset.f;if(!f)return;
+    if((f==='courts'||f==='cev')&&P.homeLanes&&P.roster.length&&!confirm('홈페이지에서 정한 대회 편성(코트·순서)이 자동 배정으로 바뀝니다. 계속할까요?\n(↩ 홈페이지 편성으로 되돌리기로 다시 돌아올 수 있습니다)')){draw();return;}
     if(f==='courts'){const n=Number(el.value)||5;commit(()=>{P.courts=n;if(P.roster.length)plan(recommendEv());});if(P.roster.length)toast(`${n}코트로 다시 추천했습니다 (↶ 되돌리기 가능)`);}
     else if(f==='cev'){const i=Number(el.dataset.i);const w=commit(()=>{const ce=P.courtEv.slice();ce[i]=el.value;return plan(ce);});toast(w||`${L8[i]||i+1}코트를 「${el.value||'자동'}」(으)로 정하고 다시 짰습니다`);}
     else if(f==='per'){const v=Number(el.value);if(v>0)commit(()=>{P.per={...P.per,[el.dataset.e]:v};});}
@@ -2966,10 +2970,30 @@ function tileState(){if(!P.roster.length)return ['명단 없음 · 열어서 짜
   const late=Math.max(...TL.map(x=>x.end));return [`${P.courts}코트 · 예상 종료 ${hm(late)}`,late>toMin(P.target)?'warn':'ok'];}
 function refreshTile(){const t=document.querySelector('.hqs-tile[data-k="plan"] .hqs-st');if(t){const [s]=tileState();t.textContent=s;}}
 /* 명단 넣기 (엑셀 파일 · 홈페이지 「🏢 본부로 보내기」 공통) */
-async function importObjs(rows,src){
+/* v1.8.27 홈페이지 「🏟 대회 편성」이 원본: 줄마다 「편성코트」「편성순서」가 있으면 자동 배정(plan)을 하지 않고 그 코트·순서 그대로 */
+function planHome(meta){const ids=Object.keys(G),cOf={},nOf={};let mx=0;
+  ids.forEach(id=>{const g=G[id];let c='',n=1e9;g.members.forEach(i=>{const r=P.roster[i];if(!r)return;if(r.plC&&!c)c=r.plC;if(r.plN&&r.plN<n)n=r.plN;});
+    const ci=L8.indexOf(c);cOf[id]=ci;nOf[id]=n;if(ci>mx)mx=ci;});
+  const n=Math.max(1,Math.min(8,Math.max(Number(meta&&meta.courts)||0,mx+1)));P.courts=n;
+  const lanes=Array.from({length:n},()=>[]);
+  ids.forEach(id=>{let ci=cOf[id];if(ci<0||ci>=n){ci=lanes.reduce((a,l,i)=>l.length<lanes[a].length?i:a,0);nOf[id]=1e9;}lanes[ci].push(id);});
+  lanes.forEach(l=>l.sort((a,b)=>nOf[a]-nOf[b]||cmpG(G[a],G[b])));
+  P.lanes=lanes;P.lateOn=false;
+  if(meta){if(meta.start)P.start=meta.start;['open','lunch'].forEach(k=>{const x=meta[k];if(x){P[k+'On']=!!x.on;if(x.s)P[k+'S']=x.s;if(x.e)P[k+'E']=x.e;}});
+    if(meta.gap!=null)P.gap=Number(meta.gap)||0;if(meta.per&&typeof meta.per==='object')P.per={...P.per,...meta.per};
+    if(Array.isArray(meta.courtEv))P.courtEv=meta.courtEv.slice(0,n).map(x=>events().includes(x)?x:'');}
+  while((P.courtEv||[]).length<n)P.courtEv.push('');
+  P.homeLanes=clone(P.lanes);P.homeCourts=n;P.homeAt=Date.now();}
+/* 비교용: 코트마다 들어 있는 「편성순서」 번호 모음(본부가 부문을 합쳐도 같음) + 묶음 순서가 번호 순서를 지키는지 */
+function homeSig(){return (P.lanes||[]).map(l=>{const S=new Set();l.forEach(id=>{const g=G[id];if(g)g.members.forEach(i=>{const r=P.roster[i];if(r&&r.plN)S.add(r.plN);});});return [...S].sort((a,b)=>a-b);});}
+function homeOrdered(){return (P.lanes||[]).every(l=>{let last=0;return l.every(id=>{const g=G[id];if(!g)return true;let n=1e9;g.members.forEach(i=>{const r=P.roster[i];if(r&&r.plN&&r.plN<n)n=r.plN;});if(n<last)return false;last=n;return true;});});}
+const homeSame=()=>!!P.homeLanes&&JSON.stringify(P.homeLanes)===JSON.stringify(P.lanes);
+async function importObjs(rows,src,meta){
   let std='';try{const j=await (await fetch('/api/rules',{cache:'no-store'})).json();const R=j&&j.rules?(typeof j.rules==='string'?JSON.parse(j.rules):j.rules):null;std=(R&&R.common&&R.common.std)||'';}catch(e){}
   const ro=rowsFromSheet(rows,{std});if(!ro.length)throw new Error('「종목」 칸이 있는 줄을 찾지 못했습니다 (종목·부별·조·성별·이름·도장 칸이 필요합니다)');
-  commit(()=>{P.roster=ro;P.src=src+` (${ro.length}줄)`;rebuild();plan(recommendEv());});
+  const hp=ro.some(r=>r.plC);
+  commit(()=>{P.roster=ro;P.src=src+` (${ro.length}줄)`;rebuild();if(hp)planHome(meta);else{P.homeLanes=null;plan(recommendEv());}});
+  if(hp){toast(`명단 ${ro.length}줄을 불러왔습니다 · 🏟 홈페이지 대회 편성(코트·순서) 그대로 · 📡 코트로 보내기를 눌러 주세요`,10000);return {n:ro.length,home:ro.every(r=>r.drawNo>0),plan:true,sig:homeSig(),ordered:homeOrdered()};}
   toast(`명단 ${ro.length}줄을 불러와 자동으로 배정했습니다${ro.every(r=>r.drawNo>0)?' · 🎲 홈페이지 추첨 순서 그대로':ro.some(r=>r.drawNo>0)?' · ⚠ 추첨 번호가 없는 줄이 있어 홈페이지 추첨 잠금은 하지 않습니다':''}`);
   return {n:ro.length,home:ro.every(r=>r.drawNo>0)};}
 /* v1.7.4 홈페이지 「🏢 본부로 보내기」: 같은 노트북에서 홈페이지가 이 창을 열고 명단을 건넴 (postMessage) → 운영표 명단을 바꿈 */
@@ -2983,9 +3007,9 @@ window.addEventListener('message',async ev=>{const d=ev.data;if(!d||d.type!=='ks
     let rulesOk=false;if(d.rules&&typeof d.rules==='object'){try{const rr=await fetch('/api/rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...d.rules,at:Date.now()})});rulesOk=rr.ok;if(rulesOk)toast('홈페이지에서 정한 종목별 경기 규칙을 받았습니다 · 모든 코트 노트북에 보냅니다',6000);}catch(e){}}
     if(!n){reply({state:'ok',only:true,rules:rulesOk,n:0});return;}   /* 접수 없이 경기 규칙만 */
     if(P.roster.length&&!confirm(`홈페이지에서 「${d.name||'대회'}」 명단 ${n}건이 왔습니다.\n\n지금 대회 운영표 명단(${P.roster.length}줄)을 이 명단으로 바꿀까요?\n(바꾼 뒤 「📡 코트로 보내기」를 눌러야 코트에 갑니다)`)){reply({state:'no',rules:rulesOk});toast('홈페이지 명단을 넣지 않았습니다'+(rulesOk?' · 경기 규칙은 받았습니다':''));return;}
-    open();const r=await importObjs(rows,`홈페이지 · ${d.name||'대회'}`);if(d.home&&typeof d.home==='object'){P.home={...d.home,at:Date.now(),rows:n};HOMECHG=null;save();draw();setTimeout(homePoll,3000);}reply({state:'ok',rules:rulesOk,...r});}
+    open();const r=await importObjs(rows,`홈페이지 · ${d.name||'대회'}`,d.home&&d.home.plan);if(d.home&&typeof d.home==='object'){P.home={...d.home,at:Date.now(),rows:n};HOMECHG=null;save();draw();setTimeout(homePoll,3000);}reply({state:'ok',rules:rulesOk,...r});}
   catch(x){reply({state:'err',err:x.message||String(x)});toast(x.message||'홈페이지 명단을 읽지 못했습니다');}});
-window.KSPLAN={open,close,tileState,homePoll:()=>homePoll(),sched:()=>P.roster.length&&P.lanes.some(l=>l.length)?daySched():null,get state(){return clone(P);},get simOn(){return !!SEND.simOn;}};
+window.KSPLAN={open,close,tileState,homeSig:()=>homeSig(),homeOrdered:()=>homeOrdered(),homeSame:()=>homeSame(),groups:()=>G,homePoll:()=>homePoll(),sched:()=>P.roster.length&&P.lanes.some(l=>l.length)?daySched():null,get state(){return clone(P);},get simOn(){return !!SEND.simOn;}};
 
 (async function(){
   try{const d=JSON.parse(localStorage.getItem('ks_hqplan')||'null');if(d){P={...clone(DEF),...d};rebuild();}}catch(e){}
