@@ -4969,7 +4969,7 @@ function vPlan(c){if(PL.cid!==c.id||!PL.draft){if(!PL.loading)setTimeout(()=>plL
     <div class="row" style="gap:8px;flex-wrap:wrap">${st}
       ${ed?`<button class="btn" type="button" data-pl="undo" ${PL.hi>0?'':'disabled'} title="Ctrl+Z">↶ 되돌리기${PL.hi>0?' '+PL.hi:''}</button><button class="btn" type="button" data-pl="redo" ${PL.hist&&PL.hi<PL.hist.length-1?'':'disabled'} title="Ctrl+Y">↷ 다시 하기</button><button class="btn gold" type="button" data-pl="save">💾 저장하고 잠그기</button>${S?'<button class="btn" type="button" data-pl="revert">↩ 저장본으로 되돌리기</button>':''}`:`<button class="btn" type="button" data-pl="unlock">🔓 잠금 풀고 고치기</button>`}
       <button class="btn" type="button" data-pl="reload" title="접수가 바뀌었을 때">🔄 명단 다시 읽기</button></div></div>
-    ${!S&&!Object.values(P.lanes||{}).some(l=>l.length)?`<div class="notice" style="border-color:var(--gold)"><b>처음 순서:</b> ① 코트 수 → ② 코트마다 종목 → ③ 부별 순서를 정하고 「⚙ 초안 만들기」 → ④에서 고친 뒤 「💾 저장하고 잠그기」</div>`:DF.fresh.length?`<div class="notice" style="border-color:var(--warn)"><b>⚠ 편성에 없는 묶음 ${DF.fresh.length}개</b> (새 접수·부문 변경) — 아래 표 맨 위 「편성 안 됨」에서 코트를 골라 넣고 저장해 주세요. 그대로 본부로 보내면 그 종목 코트 맨 끝에 붙습니다.</div>`:''}
+    ${!S&&!Object.values(P.lanes||{}).some(l=>l.length)?`<div class="notice" style="border-color:var(--gold)"><b>처음 순서:</b> ① 코트 수 → ② 코트마다 종목 → ③ 부별 순서를 정하고 「⚙ 초안 만들기」 → ④에서 고친 뒤 「💾 저장하고 잠그기」</div>`:DF.fresh.length?`<div class="notice" style="border-color:var(--warn)"><b>⚠ 편성에 없는 묶음 ${DF.fresh.length}개</b> (새 접수·부문 변경) — 아래 「④ 세부 고치기」를 눌러 펼친 뒤 표 맨 위 「편성 안 됨」에서 코트를 골라 넣고 저장해 주세요. 그대로 본부로 보내면 그 종목 코트 맨 끝에 붙습니다.</div>`:''}
     ${DF.gone.length?`<div class="notice"><b>없어진 묶음 ${DF.gone.length}개</b>는 저장할 때 편성에서 빠집니다 (접수 취소·부문 변경)</div>`:''}
     ${hq?`<div class="notice" style="border-color:${hq.ok?'var(--ok)':'var(--bad)'}">${hq.ok?`<b>✓ 본부 운영표가 이 편성과 같습니다</b> (${esc(fmtAt(new Date(hq.at).toISOString()))} 보냄)`:`<b>✕ 본부 운영표가 이 편성과 다릅니다</b> (${esc(hq.why||'')}) — 「🏢 본부로 보내기」를 다시 해 주세요`}</div>`:''}</div>`;
   const step1=`<div class="card stack" style="gap:10px"><h3 style="margin:0"><span style="color:var(--gold)">1</span> 코트 수 · 시간</h3>
@@ -5031,16 +5031,18 @@ function vPlan(c){if(PL.cid!==c.id||!PL.draft){if(!PL.loading)setTimeout(()=>plL
       <td style="padding:6px">${esc(b.ev)}</td><td style="padding:6px" data-notr>${esc(b.label)}</td>
       <td style="padding:6px;color:var(--mute)">${b.units}${/체조|경연/.test(b.ev)?'팀':'명'}</td>
       <td style="padding:6px;font-weight:800">${t?plHM(t.s):''}</td></tr>`;};
-  const step4=`<div class="card stack" style="gap:10px"><div class="row between" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0"><span style="color:var(--gold)">4</span> 세부 고치기 · 묶음 ${rows.length}개</h3>
-      <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><select data-plc="fc" style="width:auto"><option value="">코트 전체</option>${DF.fresh.length?`<option value="-" ${PL.f.c==='-'?'selected':''}>편성 안 됨</option>`:''}${L.map(x=>`<option value="${x}" ${PL.f.c===x?'selected':''}>${x}코트</option>`).join('')}</select>
+  /* v1.8.33 ④ 세부 고치기: 휴대폰 앱처럼 제목을 누르면 펼치고 다시 누르면 접힘 (처음에는 접힌 상태) */
+  const o4=!!PL.t4open;
+  const step4=`<div class="card stack" style="gap:10px"><div class="row between" style="flex-wrap:wrap;gap:8px"><button type="button" class="pl-fold ${o4?'on':''}" data-pl="t4" aria-expanded="${o4}"><span class="pl-chev">▸</span><span style="color:var(--gold)">4</span> 세부 고치기 · 묶음 ${rows.length}개${DF.fresh.length?` <span class="chip" style="color:var(--warn);border-color:var(--warn)">편성 안 됨 ${DF.fresh.length}</span>`:''}${nSel?` <span class="chip" style="color:var(--gold);border-color:var(--gold)">${nSel}개 고름</span>`:''}<small>${o4?'누르면 접힙니다':'누르면 표가 펼쳐집니다'}</small></button>
+      ${o4?`<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><select data-plc="fc" style="width:auto"><option value="">코트 전체</option>${DF.fresh.length?`<option value="-" ${PL.f.c==='-'?'selected':''}>편성 안 됨</option>`:''}${L.map(x=>`<option value="${x}" ${PL.f.c===x?'selected':''}>${x}코트</option>`).join('')}</select>
         <select data-plc="fev" style="width:auto"><option value="">종목 전체</option>${evIn.map(e=>`<option ${PL.f.ev===e?'selected':''}>${e}</option>`).join('')}</select>
         <input type="search" placeholder="부문 찾기 (예: 중등 체공)" value="${esc(PL.f.q)}" data-plq="1" style="width:200px">
-        ${ed?`<button type="button" class="btn sm" data-pl="selVis">보이는 것 모두 고르기</button>`:''}</div></div>
-    ${bulk}
+        ${ed?`<button type="button" class="btn sm" data-pl="selVis">보이는 것 모두 고르기</button>`:''}</div>`:''}</div>
+    ${o4?`<div class="stack pl-vin" style="gap:10px">${bulk}
     <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:820px;font-size:14px"><thead><tr style="color:var(--mute);font-size:12px;text-align:left">
       <th></th><th>고름</th><th>순서</th><th>코트</th><th>종목</th><th>부문</th><th>인원</th><th>예상 시각</th></tr></thead>
       <tbody id="plBody">${vis.map(tr).join('')||'<tr><td colspan="8" class="small mute" style="padding:12px">찾은 묶음이 없습니다</td></tr>'}</tbody></table></div>
-    <span class="small mute">순서 번호를 고치면 그 코트 안에서 그 자리로 · 코트를 바꾸면 그 코트 맨 뒤로 · ⋮⋮ 를 끌어 다른 줄 위에 놓으면 그 줄 앞으로 옮겨집니다</span></div>`;
+    <span class="small mute">순서 번호를 고치면 그 코트 안에서 그 자리로 · 코트를 바꾸면 그 코트 맨 뒤로 · ⋮⋮ 를 끌어 다른 줄 위에 놓으면 그 줄 앞으로 옮겨집니다</span></div>`:''}</div>`;
   const ends=L.map(x=>TL[x].end),mx=Math.max(...ends,plMin(P.start)+1),avg=ends.reduce((a,b)=>a+b,0)/(ends.length||1),s0=plMin(P.start);
   const bars=`<div class="card stack" style="gap:8px"><h3 style="margin:0">코트별 예상 시간</h3>${L.map((x,i)=>{const late=ends[i]>avg+40&&L.length>1;return `<div class="row" style="gap:10px;align-items:center;flex-wrap:nowrap">
       <b style="width:30px;height:30px;border-radius:7px;background:${PL_CC[x]};color:#0E1320;display:inline-flex;align-items:center;justify-content:center;flex:none">${x}</b>
@@ -5098,6 +5100,9 @@ const PL_CSS=`<style>
 .pl-chip i{font-style:normal;color:var(--gold);font-size:12px}.pl-chip.ed{cursor:grab;touch-action:none}.pl-chip.ed:hover{border-color:var(--gold)}
 .pl-och.no .pl-chip{opacity:.55;text-decoration:line-through}.pl-chip.drag{position:relative;z-index:30;cursor:grabbing;box-shadow:0 8px 20px #000b;border-color:var(--gold);pointer-events:none;opacity:1!important;text-decoration:none!important}
 .pl-chip.insb{box-shadow:-5px 0 0 -1px #fff}.pl-chip.insa{box-shadow:5px 0 0 -1px #fff}
+.pl-fold{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:none;border:0;color:var(--text);font-size:19px;font-weight:900;cursor:pointer;padding:4px 2px;text-align:left}
+.pl-fold small{font-size:12px;color:var(--dim);font-weight:700}.pl-fold:hover .pl-chev{color:var(--gold)}
+.pl-chev{display:inline-block;transition:transform .25s cubic-bezier(.2,.9,.25,1);color:var(--mute)}.pl-fold.on .pl-chev{transform:rotate(90deg)}
 .pltl-mq{position:absolute;border:2px dashed var(--gold);background:rgba(216,180,110,.15);z-index:8;pointer-events:none;border-radius:4px}
 .pl-none select{color:var(--dim);border-style:dashed}
 .pltl-b.ed{touch-action:none;cursor:grab}.pltl-b.sel{outline:3px solid #fff;outline-offset:-1px;z-index:2}
@@ -5240,6 +5245,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(a==='save'){run(()=>plSave(c));return;}
   if(a==='z'){plZoom((PL.z||1)+Number(b.dataset.d));return;}
   if(a==='infoX'){PL.info=null;render();return;}
+  if(a==='t4'){PL.t4open=!PL.t4open;render();return;}
   if(a==='view'){const v=b.dataset.v==='tl'?'tl':'card';if(PL.view===v||(!PL.view&&v==='card'))return;PL.view=v;PL.vanim=true;PL.swap=null;try{localStorage.setItem('ks_plview',v);}catch(x){}render();return;}
   if(a==='selNone'){PL.sel=new Set();render();return;}
   if(!plEditable())return;
