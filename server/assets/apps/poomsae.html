@@ -1292,7 +1292,9 @@ const tieOrder=t=>(SHEETS[t]&&SHEETS[t].tie)||(t==='freestyle'?['a','b']:['b','a
 /* 명단의 "공인/자유" 칸 글자로 종목을 알아냅니다 */
 function typeOf(v){const x=String(v||'');if(/종합|팀\s*대항/.test(x))return 'team100';if(/체조/.test(x))return 'gym';if(/자유|프리|free/i.test(x))return 'freestyle';return 'recognized';}
 /* 10초당 감점(한마당): 넘거나 모자란 시간을 10초 단위로 올림 */
-function timeDedV(type,t){const sh=SHEETS[type]||{};if(sh.timeFlat)return sh.timeFlat;if(!sh.timePer10||!t)return 0.3;const e=elapsed(t);if(e<=0)return sh.timePer10;let diff=0;
+/* v1.8.28 대회 규정 양식(태권체조·팀 경연) 시간 초과 감점: 「한 번만 / 5초마다 / 10초마다」 · 몇 점 (기본 한 번 5점) — 대회 설정에서 고름 */
+function tdOpt(type){let s={};try{s=SET()||{};}catch(e){}const p=Number(s['tdPts_'+type]);return {m:s['tdMode_'+type]||'once',p:p>0?p:5};}
+function timeDedV(type,t){const sh=SHEETS[type]||{};if(sh.timeFlat){const o=tdOpt(type);if(o.m==='once'||!t)return o.p;const e=elapsed(t),stp=o.m==='per10'?10:5;const diff=t.max&&e>t.max?e-t.max:0;return r1(Math.max(1,Math.ceil((diff-1e-6)/stp))*o.p);}if(!sh.timePer10||!t)return 0.3;const e=elapsed(t);if(e<=0)return sh.timePer10;let diff=0;
   if(t.max&&e>t.max)diff=e-t.max;else if(t.min&&e<t.min)diff=t.min-e;return r1(Math.max(1,Math.ceil((diff-1e-6)/10))*sh.timePer10);}
 const optTxt=o=>o%1?fmt1(o):String(o);
 /* v1.8.4 점수 단추는 모두 작은 숫자가 왼쪽 → 큰 숫자가 오른쪽 */
@@ -2043,6 +2045,7 @@ function aSettings(){
       <input type="number" id="freeMax" min="10" max="600" step="5" value="${s.freeMax}" style="width:86px" data-on="setNumIn" data-k="freeMax" aria-label="자유 품새 최대 시간(초)"><span>초 이내</span></div></div>
     <div class="field"><span class="label">태권체조·팀 경연 채점 양식</span>
       <div class="row">${['gym','team100'].map(t=>`<span class="small"><b>${t==='gym'?'태권체조':'팀 경연'}</b></span><div class="seg"><button class="${sheetStd(t)==='hm'?'on':''}" data-act="sheetStd" data-t="${t}" data-v="hm">한마당</button><button class="${sheetStd(t)==='wt'?'on':''}" data-act="sheetStd" data-t="${t}" data-v="wt">대회 규정</button></div>`).join('')}</div>
+      ${['gym','team100'].map(t=>{const o=tdOpt(t);return `<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="small"><b>${t==='gym'?'태권체조':'팀 경연'}</b> 시간 초과 감점 (대회 규정 양식)</span><div class="seg">${[['once','한 번만'],['per5','5초마다'],['per10','10초마다']].map(([v,l])=>`<button class="${o.m===v?'on':''}" data-act="setKV" data-k="tdMode_${t}" data-v="${v}">${l}</button>`).join('')}</div><input type="number" min="0.1" max="50" step="0.1" value="${o.p}" style="width:70px" data-on="setPtsIn" data-k="tdPts_${t}" aria-label="${t==='gym'?'태권체조':'팀 경연'} 시간 초과 감점 점수"><span class="small">점</span></div>`;}).join('')}
       <span class="small muted"><b>대회 규정</b>(세계태권도문화예술협회): 태권체조 지정 기술 체크·2분 넘으면 5점 감점·5~9명 / 팀 경연 100점(난이도 40·완성도 30·격파 구성 30)·송판 미격파 장당 −3·넘어짐 회당 −5·시간 초과 −5·동점이면 난이도 순·8~15명</span></div>
     <div class="field"><span class="label">태권체조 (한마당 제41조 · 1분 50초~2분)</span>
       <div class="row"><input type="number" id="gymMin" min="10" max="900" step="5" value="${s.gymMin}" style="width:86px" data-on="setNumIn" data-k="gymMin" aria-label="태권체조 최소 시간(초)"><span>초 이상</span>
@@ -3473,6 +3476,7 @@ const ACT={
   testVoiceQuiet:()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}catch(e){}render();},
   setVoice:b=>saveSettings({...SET(),voice:b.dataset.v}),
   setGap:b=>saveSettings({...SET(),[b.dataset.k]:Number(b.dataset.v)}),
+  setKV:b=>saveSettings({...SET(),[b.dataset.k]:b.dataset.v}),
   setBigCmd:b=>saveSettings({...SET(),bigCmd:b.dataset.v!=='0'}),
   setPoomsaeAll:async b=>{const v=Number(b.dataset.v);await saveSettings({...SET(),poomsae:v});
     let n=0,skip=0;const list=S.divs.map(d=>{if(pCount(d)===v)return d;if(divHasResults(d)){skip++;return d;}n++;return {...d,poomsae:v};});
@@ -3638,6 +3642,7 @@ const ACT={
 const ON={
   pcat:el=>saveDivs(S.divs.map(d=>d.id===el.dataset.id?{...d,pcat:el.value||null}:d)),
   setName:el=>{clearTimeout(ON._n);ON._n=setTimeout(()=>saveSettings({...SET(),name:el.value.trim()}),500);},
+  setPtsIn:el=>{const v=Math.max(0.1,Math.min(50,Number(el.value)||0));saveSettings({...SET(),[el.dataset.k]:v});},
   setNumIn:el=>{const v=Math.max(10,Math.min(600,Number(el.value)||0));if(v)saveSettings({...SET(),[el.dataset.k]:v});},
   search:el=>{ui.search=el.value;render();},
   runDiv:el=>{ui.div=el.value;render();},
@@ -3648,7 +3653,7 @@ const ON={
   courtStart:el=>{ui.courtOpen=true;saveSettings({...SET(),courtStart:el.value||'09:30'});},
   restoreFile:el=>readBackup(el.files&&el.files[0])
 };
-const ON_CHANGE=new Set(['courtSet','courtStart','pcat','setNumIn','runDiv','resDiv','drawDiv','xlsFile','restoreFile']);
+const ON_CHANGE=new Set(['setPtsIn','courtSet','courtStart','pcat','setNumIn','runDiv','resDiv','drawDiv','xlsFile','restoreFile']);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=ACT[b.dataset.act];if(f)f(b,e);});
 document.addEventListener('input',e=>{const el=e.target.closest('[data-on]');if(!el||ON_CHANGE.has(el.dataset.on))return;ON[el.dataset.on]?.(el);});
 document.addEventListener('change',e=>{const el=e.target.closest('[data-on]');if(!el||!ON_CHANGE.has(el.dataset.on))return;ON[el.dataset.on]?.(el);});
