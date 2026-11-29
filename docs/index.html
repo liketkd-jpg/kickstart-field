@@ -5070,6 +5070,25 @@ const PL_CSS=`<style>
 .pltl-b{position:absolute;top:4px;bottom:4px;border-radius:7px;background:var(--c);color:#0E1320;font-size:13px;font-weight:900;padding:4px 5px;overflow:hidden;overflow:clip;white-space:nowrap;cursor:pointer;box-shadow:inset 0 0 0 1px #0004;user-select:none;line-height:1.2}
 .pltl-bt{position:sticky;left:50px;display:inline-block;max-width:100%}.pltl-bt b{display:block}.pltl-b.inf{box-shadow:0 0 0 2px var(--gold) inset,0 0 12px #D8B46E88}
 .pltl-info{border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:10px 12px;background:var(--panel2);min-height:46px}.pltl-info.empty{border-left-color:var(--line2);display:flex;align-items:center}
+.pl-vseg{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;background:var(--ink);border:1px solid var(--line2);border-radius:999px;padding:3px;isolation:isolate}
+.pl-vseg button{position:relative;z-index:1;border:0;background:none;color:var(--mute);font-weight:900;font-size:14px;padding:7px 16px;border-radius:999px;cursor:pointer;transition:color .25s}
+.pl-vseg button.on{color:var(--goldInk)}.pl-vseg i{position:absolute;z-index:0;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:999px;background:linear-gradient(180deg,var(--gold2),var(--gold));transition:transform .3s cubic-bezier(.2,.9,.25,1)}
+.pl-vin{animation:plVin .38s cubic-bezier(.2,.9,.25,1) both;transform-origin:top center}@keyframes plVin{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.plc-wrap{display:grid;grid-template-columns:repeat(var(--n),minmax(185px,1fr));gap:10px;overflow-x:auto;padding-bottom:4px}
+.plc-col{border:1px solid var(--line);border-top:4px solid var(--cc);border-radius:12px;background:var(--panel2);display:flex;flex-direction:column;min-width:0}
+.plc-col.tgt{box-shadow:0 0 0 2px var(--gold) inset}
+.plc-h{display:flex;gap:8px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line)}
+.plc-x{width:30px;height:30px;border-radius:8px;background:var(--cc);color:#0E1320;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.plc-list{position:relative;display:flex;flex-direction:column;gap:7px;padding:8px;min-height:120px;flex:1}
+.plc-card{position:relative;border:1px solid var(--line2);border-left:5px solid var(--c);border-radius:10px;background:var(--ink);padding:7px 9px;cursor:pointer;user-select:none}
+.plc-card.ed{touch-action:none;cursor:grab}.plc-card:hover{border-color:var(--c)}
+.plc-card.sel{box-shadow:0 0 0 3px #fff inset;background:#1d2130}.plc-card.inf{outline:2px solid var(--gold);outline-offset:1px}
+.plc-card.drag{opacity:.9;z-index:20;pointer-events:none;box-shadow:0 10px 28px #000c;cursor:grabbing}.plc-card.ghost{opacity:.3}
+.plc-t{display:flex;justify-content:space-between;font-size:12px;font-weight:900;color:var(--c)}.plc-t i{font-style:normal;color:var(--dim)}
+.plc-card b{display:block;font-size:14.5px;line-height:1.3;margin:2px 0}.plc-card small{display:block;font-size:12px;color:var(--mute);font-weight:700}
+.plc-brk{border:1px dashed var(--line2);border-radius:8px;padding:5px;text-align:center;font-size:12px;font-weight:800;color:var(--gold);background:repeating-linear-gradient(45deg,#ffffff08 0 6px,transparent 6px 12px)}
+.plc-ins{position:absolute;left:6px;right:6px;height:3px;background:#fff;border-radius:2px;z-index:6;pointer-events:none;box-shadow:0 0 8px #fff}
+.plc-mq{position:fixed;border:2px dashed var(--gold);background:rgba(216,180,110,.15);z-index:60;pointer-events:none;border-radius:4px}
 .pltl-mq{position:absolute;border:2px dashed var(--gold);background:rgba(216,180,110,.15);z-index:8;pointer-events:none;border-radius:4px}
 .pl-none select{color:var(--dim);border-style:dashed}
 .pltl-b.ed{touch-action:none;cursor:grab}.pltl-b.sel{outline:3px solid #fff;outline-offset:-1px;z-index:2}
@@ -5090,23 +5109,42 @@ function plTL(P,L,TL,ed){const s0=plMin(P.start),end=Math.max(s0+60,...L.map(x=>
       <button type="button" class="btn sm" data-pl="infoX" aria-label="닫기">✕</button></div>
       ${ib.who&&ib.who.length?`<div class="small mute" style="margin-top:6px;line-height:1.6">${ib.who.map(esc).join(' · ')}</div>`:''}</div>`
     :`<div class="pltl-info empty small mute">블록을 누르면 여기에 전체 이름 · 시각 · 인원 · 선수 명단이 크게 나옵니다</div>`;
-  return `<div class="card stack" style="gap:8px"><div class="row between" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0"><span style="color:var(--gold)">3</span> 타임라인 미리보기</h3>
+  const cv=PL.view!=='tl',anim=PL.vanim?' pl-vin':'';PL.vanim=false;
+  /* v1.8.31 🗂 카드 보기 — 코트마다 세로 칸, 시간 순서대로 카드를 쌓음 (본부 카드 화면과 같은 모양) */
+  const BRK=[['🎌 개회식',P.open],['🍱 점심',P.lunch]].filter(([,o])=>o&&o.on&&plMin(o.e)>plMin(o.s)).map(([l,o])=>({l,s:plMin(o.s),e:plMin(o.e)}));
+  const col=x=>{const its=TL[x].items,done=new Set(),pp=its.reduce((a,it)=>a+((PL.bm[it.k]||{}).people||0),0);
+    const list=its.map((it,n)=>{const b=PL.bm[it.k];if(!b)return '';let band='';BRK.forEach(r=>{if(!done.has(r.l)&&it.s>=r.e){done.add(r.l);band+=`<div class="plc-brk">${r.l} ${plHM(r.s)}~${plHM(r.e)}</div>`;}});
+      const u=b.units+(/체조|경연/.test(b.ev)?'팀':'명'),nm=(b.gev?String(b.label).split(b.gev).join(' '):String(b.label)).split(' · ').map(w=>w.trim()).filter(Boolean).join(' · ').replace(/\s+/g,' ').replace(b.ev+' ','').replace(/^(공인 품새|자유 품새|태권체조|팀 경연)\s*/,'');
+      return band+`<div class="plc-card ${ed?'ed':''} ${PL.sel.has(it.k)?'sel':''} ${PL.info===it.k?'inf':''}" data-tlk="${esc(it.k)}" style="--c:${PL_EVC[b.ev]||'#B9C0CC'}">
+        <div class="plc-t"><span>${plHM(it.s)}~${plHM(it.e)}</span><i>${n+1}</i></div><b>${esc(nm||b.label)}</b><small>${esc(b.ev==='격파'?(b.gev||'격파'):b.ev)} · ${u} · ${Math.round(it.e-it.s)}분</small></div>`;}).join('');
+    const sw=PL.swap===x;
+    return `<div class="plc-col" data-cc="${x}" style="--cc:${PL_CC[x]}"><div class="plc-h"><b class="plc-x">${x}</b><div style="flex:1;min-width:0"><b>${x}코트</b> <span class="small mute">~${plHM(TL[x].end)}</span>
+        <div class="small mute">${its.length}묶음 · ${pp}명 · ${(P.courtEv[x]||[]).join('·')||'종목 없음'}</div></div>
+        ${ed?`<button type="button" class="btn sm ${sw?'gold':''}" data-pl="swap" data-x="${x}" title="다른 코트와 통째로 맞바꾸기">⇄</button>`:''}</div>
+      <div class="plc-list">${list||'<div class="small mute" style="padding:14px 6px">배정된 경기 없음 · 여기로 끌어 놓을 수 있습니다</div>'}</div></div>`;};
+  const cardBody=`<div class="plc-wrap${anim}" id="plCards" style="--n:${L.length}">${L.map(col).join('')}</div>`;
+  const tlBody=`<div class="pltl-s${anim}" id="plTLs"><div class="pltl-in" style="--z:${z}"><div class="pltl-h"><span class="pltl-c"></span><div class="pltl-l" style="height:24px;border:0">${ticks.map(t=>`<span class="pltl-t" style="left:${pc(t)}">${plHM(t)}</span>`).join('')}</div></div>${L.map(row).join('')}</div></div>`;
+  return `<div class="card stack" style="gap:8px"><div class="row between" style="flex-wrap:wrap;gap:8px"><div class="row" style="gap:10px;align-items:center"><h3 style="margin:0"><span style="color:var(--gold)">3</span> 편성 보기</h3>
+      <span class="pl-vseg"><button type="button" class="${cv?'on':''}" data-pl="view" data-v="card">🗂 카드</button><button type="button" class="${cv?'':'on'}" data-pl="view" data-v="tl">📊 타임라인</button><i style="transform:translateX(${cv?0:100}%)"></i></span></div>
     <div class="pltl-bar">${ed?`<button type="button" class="btn sm" data-pl="undo" ${PL.hi>0?'':'disabled'} title="Ctrl+Z">↶ 되돌리기</button><button type="button" class="btn sm" data-pl="redo" ${PL.hist&&PL.hi<PL.hist.length-1?'':'disabled'} title="Ctrl+Y">↷</button>`:''}
-      <button type="button" class="btn sm" data-pl="z" data-d="-1" aria-label="줄이기">🔍－</button>
+      ${cv?'':`<button type="button" class="btn sm" data-pl="z" data-d="-1" aria-label="줄이기">🔍－</button>
       <input type="range" min="1" max="8" step="0.5" value="${z}" data-plz="1" style="width:140px" aria-label="확대"><button type="button" class="btn sm" data-pl="z" data-d="1" aria-label="늘리기">🔍＋</button>
-      <b style="min-width:40px">${z}×</b>${nSel?`<span class="chip" style="color:var(--gold);border-color:var(--gold)">${nSel}개 고름</span><button type="button" class="btn sm" data-pl="selNone">고르기 풀기</button>`:''}</div></div>
+      <b style="min-width:40px">${z}×</b>`}${nSel?`<span class="chip" style="color:var(--gold);border-color:var(--gold)">${nSel}개 고름</span><button type="button" class="btn sm" data-pl="selNone">고르기 풀기</button>`:''}</div></div>
     ${info}
-    <div class="pltl-s" id="plTLs"><div class="pltl-in" style="--z:${z}"><div class="pltl-h"><span class="pltl-c"></span><div class="pltl-l" style="height:24px;border:0">${ticks.map(t=>`<span class="pltl-t" style="left:${pc(t)}">${plHM(t)}</span>`).join('')}</div></div>${L.map(row).join('')}</div></div>
-    <span class="small mute">${ed?'블록을 누르면 고르기 · <b>빈 곳에서 마우스를 끌면 네모 안의 블록을 한꺼번에 고릅니다</b> (Shift 누르고 끌면 더 고르기) · 고른 블록 하나를 끌면 모두 함께 옮겨집니다 · 잘못 옮기면 ↶ 되돌리기 (Ctrl+Z)':'🔓 잠금을 풀면 끌어서 고칠 수 있습니다'}</span></div>`;}
+    ${PL.swap&&ed?`<div class="notice" style="border-color:var(--gold)"><b>⇄ ${PL.swap}코트</b>와 맞바꿀 코트의 ⇄ 단추를 눌러 주세요 · 같은 단추를 다시 누르면 취소</div>`:''}
+    ${cv?cardBody:tlBody}
+    <span class="small mute">${ed?(cv?'카드를 누르면 고르기 · 카드를 끌어 같은 코트 다른 자리나 다른 코트 칸에 놓으면 옮겨집니다 · <b>빈 곳에서 마우스를 끌면 네모 안의 카드를 한꺼번에 고릅니다</b> (Shift = 더 고르기) · 고른 카드 하나를 끌면 모두 함께 · ⇄ 로 두 코트를 통째로 맞바꾸기 · 잘못하면 ↶ 되돌리기 (Ctrl+Z)'
+      :'블록을 누르면 고르기 · <b>빈 곳에서 마우스를 끌면 네모 안의 블록을 한꺼번에 고릅니다</b> (Shift 누르고 끌면 더 고르기) · 고른 블록 하나를 끌면 모두 함께 옮겨집니다 · 잘못 옮기면 ↶ 되돌리기 (Ctrl+Z)'):'🔓 잠금을 풀면 끌어서 고칠 수 있습니다'}</span></div>`;}
 /* 타임라인 끌기 · 네모 고르기 */
 document.addEventListener('scroll',e=>{if(e.target&&e.target.id==='plTLs')PL.tlx=e.target.scrollLeft;},true);
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.plz)return;plZoom(Number(t.value));});
 function plZoom(z){const o=PL.z||1;z=Math.max(1,Math.min(8,Math.round(z*2)/2));if(z===o)return;const sc=document.getElementById('plTLs');
   if(sc){const mid=sc.scrollLeft+sc.clientWidth/2;PL.tlx=Math.max(0,mid*z/o-sc.clientWidth/2);}PL.z=z;try{localStorage.setItem('ks_plz',z);}catch(e){}render();}
-try{PL.z=Number(localStorage.getItem('ks_plz'))||1;}catch(e){}
+try{PL.z=Number(localStorage.getItem('ks_plz'))||1;PL.view=localStorage.getItem('ks_plview')==='tl'?'tl':'card';}catch(e){}
 function plSelOrdered(P){const o=[];plLetters(P).forEach(x=>(P.lanes[x]||[]).forEach(k=>{if(PL.sel.has(k))o.push(k);}));return o;}
-document.addEventListener('pointerdown',e=>{if(!PL.draft||e.button>0)return;const el=e.target.closest&&e.target.closest('.pltl-b[data-tlk]');
-  if(el){PL.td={k:el.dataset.tlk,el,x0:e.clientX,y0:e.clientY,moved:false,ed:plEditable()};if(PL.td.ed){try{el.setPointerCapture(e.pointerId);}catch(x){}}return;}
+document.addEventListener('pointerdown',e=>{if(!PL.draft||e.button>0)return;const el=e.target.closest&&e.target.closest('.pltl-b[data-tlk],.plc-card[data-tlk]');
+  if(!el){const cl=e.target.closest&&e.target.closest('#plCards .plc-list');if(cl&&e.pointerType!=='touch'){e.preventDefault();PL.cmq={x0:e.clientX,y0:e.clientY,add:e.shiftKey||e.ctrlKey||e.metaKey,base:new Set(PL.sel),moved:false,el:null};return;}}
+  if(el){PL.td={k:el.dataset.tlk,el,card:el.classList.contains('plc-card'),x0:e.clientX,y0:e.clientY,moved:false,ed:plEditable()};if(PL.td.ed){try{el.setPointerCapture(e.pointerId);}catch(x){}}return;}
   const ln=e.target.closest&&e.target.closest('#plTLs .pltl-r .pltl-l');if(!ln||e.pointerType==='touch')return;
   const inn=document.querySelector('#plTLs .pltl-in'),R=inn.getBoundingClientRect();e.preventDefault();
   PL.mq={x0:e.clientX-R.left,y0:e.clientY-R.top,add:e.shiftKey||e.ctrlKey||e.metaKey,base:new Set(PL.sel),moved:false,el:null};});
@@ -5118,7 +5156,21 @@ function plMqMove(e){const m=PL.mq,inn=document.querySelector('#plTLs .pltl-in')
   const S=new Set(m.add?m.base:[]);document.querySelectorAll('#plTLs .pltl-b[data-tlk]').forEach(b=>{const r=b.getBoundingClientRect(),bl=r.left-R.left,bt=r.top-R.top;
     const hit=bl<l+w&&bl+r.width>l&&bt<t+h&&bt+r.height>t;b.classList.toggle('sel',hit||S.has(b.dataset.tlk));if(hit)S.add(b.dataset.tlk);});m.cur=S;
   const sc=document.getElementById('plTLs'),sr=sc.getBoundingClientRect();if(e.clientX>sr.right-30)sc.scrollLeft+=12;else if(e.clientX<sr.left+60)sc.scrollLeft-=12;}
-document.addEventListener('pointermove',e=>{if(PL.mq){plMqMove(e);return;}const d=PL.td;if(!d||!d.ed)return;const dx=e.clientX-d.x0,dy=e.clientY-d.y0;if(!d.moved&&Math.hypot(dx,dy)<6)return;d.moved=true;
+function plCardTarget(e,keys){const r=document.elementFromPoint(e.clientX,e.clientY),c=r&&r.closest&&r.closest('#plCards [data-cc]');if(!c)return null;
+  const cards=[...c.querySelectorAll('.plc-card[data-tlk]')].filter(x=>!keys.includes(x.dataset.tlk));const nx=cards.find(x=>{const R=x.getBoundingClientRect();return R.top+R.height/2>e.clientY;});
+  return {c,x:c.dataset.cc,before:nx?nx.dataset.tlk:null,nx,last:cards[cards.length-1]};}
+const plCardKeys=d=>PL.sel.has(d.k)?plSelOrdered(PL.draft):[d.k];
+document.addEventListener('pointermove',e=>{if(PL.cmq){const m=PL.cmq;if(!m.moved&&Math.hypot(e.clientX-m.x0,e.clientY-m.y0)<5)return;m.moved=true;
+    if(!m.el){m.el=document.createElement('div');m.el.className='plc-mq';document.body.appendChild(m.el);}const l=Math.min(m.x0,e.clientX),t=Math.min(m.y0,e.clientY),w=Math.abs(e.clientX-m.x0),h=Math.abs(e.clientY-m.y0);
+    Object.assign(m.el.style,{left:l+'px',top:t+'px',width:w+'px',height:h+'px'});const S=new Set(m.add?m.base:[]);
+    document.querySelectorAll('#plCards .plc-card[data-tlk]').forEach(b=>{const r=b.getBoundingClientRect(),hit=r.left<l+w&&r.right>l&&r.top<t+h&&r.bottom>t;if(hit)S.add(b.dataset.tlk);b.classList.toggle('sel',S.has(b.dataset.tlk));});m.cur=S;
+    if(e.clientY>innerHeight-50)scrollBy(0,14);else if(e.clientY<70)scrollBy(0,-14);return;}
+  if(PL.mq){plMqMove(e);return;}const d=PL.td;if(!d||!d.ed)return;const dx=e.clientX-d.x0,dy=e.clientY-d.y0;if(!d.moved&&Math.hypot(dx,dy)<6)return;d.moved=true;
+  if(d.card){d.el.classList.add('drag');d.el.style.transform=`translate(${dx}px,${dy}px)`;const keys=plCardKeys(d);if(keys.length>1)document.querySelectorAll('#plCards .plc-card.sel').forEach(b=>{if(b!==d.el)b.classList.add('ghost');});
+    document.querySelectorAll('.plc-col.tgt').forEach(c=>c.classList.remove('tgt'));let ins=document.getElementById('plIns');const T=plCardTarget(e,keys);
+    if(e.clientY>innerHeight-60)scrollBy(0,16);else if(e.clientY<80)scrollBy(0,-16);
+    if(!T){if(ins)ins.remove();return;}T.c.classList.add('tgt');if(!ins){ins=document.createElement('div');ins.id='plIns';ins.className='plc-ins';}const ls=T.c.querySelector('.plc-list');ls.appendChild(ins);
+    const LR=ls.getBoundingClientRect(),ref=T.nx?T.nx.getBoundingClientRect().top-4:T.last?T.last.getBoundingClientRect().bottom+3:LR.top+8;ins.style.top=(ref-LR.top)+'px';return;}
   d.el.classList.add('drag');d.el.style.transform=`translate(${dx}px,${dy}px)`;document.querySelectorAll('.pltl-r.tgt').forEach(r=>r.classList.remove('tgt'));
   if(PL.sel.has(d.k))document.querySelectorAll('#plTLs .pltl-b.sel').forEach(b=>{if(b!==d.el)b.style.opacity='.35';});
   let ins=document.getElementById('plIns');const T=plTarget(e);if(!T){if(ins)ins.remove();return;}T.row.classList.add('tgt');
@@ -5126,13 +5178,17 @@ document.addEventListener('pointermove',e=>{if(PL.mq){plMqMove(e);return;}const 
 function plDropAt(T,dk){const P=PL.draft;dk=dk||(PL.td&&PL.td.k);const keys=PL.sel.has(dk)?plSelOrdered(P):[dk],its=plPlace(P,P.lanes[T.x]||[]).items.filter(it=>!keys.includes(it.k));
   const s0=Number(T.ln.dataset.s0),span=Number(T.ln.dataset.span),j=its.findIndex(it=>(it.s+it.e)/2>T.t);
   const m=j<0?(its.length?its[its.length-1].e:s0):its[j].s;return {keys,before:j<0?null:its[j].k,left:((m-s0)/span*100)+'%'};}
-document.addEventListener('pointerup',e=>{if(PL.mq){const m=PL.mq;PL.mq=null;if(m.el)m.el.remove();if(m.moved){PL.sel=m.cur||new Set(m.add?m.base:[]);if(PL.sel.size)toast(`${PL.sel.size}개를 골랐습니다 · 고른 블록 하나를 끌면 모두 함께 옮겨집니다`,3500);}else if(!m.add){PL.sel=new Set();}render();return;}
+document.addEventListener('pointerup',e=>{if(PL.cmq){const m=PL.cmq;PL.cmq=null;if(m.el)m.el.remove();if(m.moved){PL.sel=m.cur||new Set(m.add?m.base:[]);if(PL.sel.size)toast(`${PL.sel.size}개를 골랐습니다 · 고른 카드 하나를 끌면 모두 함께 옮겨집니다`,3500);}else if(!m.add)PL.sel=new Set();render();return;}
+  if(PL.td&&PL.td.card&&PL.td.moved){const d=PL.td;PL.td=null;const ins=document.getElementById('plIns');if(ins)ins.remove();const keys=plCardKeys(d),T=plCardTarget(e,keys);if(!T||!PL.draft){render();return;}
+    const P=PL.draft;plLetters(P).forEach(y=>{P.lanes[y]=(P.lanes[y]||[]).filter(k=>!keys.includes(k));});const l=P.lanes[T.x]=P.lanes[T.x]||[],i=T.before?l.indexOf(T.before):l.length;
+    l.splice(i<0?l.length:i,0,...keys);PL.info=d.k;toast(`${keys.length}개를 ${T.x}코트 ${(i<0?l.length-keys.length:i)+1}번째로 옮겼습니다 · 잘못 옮겼으면 ↶ 되돌리기`);plTouch();return;}
+  if(PL.mq){const m=PL.mq;PL.mq=null;if(m.el)m.el.remove();if(m.moved){PL.sel=m.cur||new Set(m.add?m.base:[]);if(PL.sel.size)toast(`${PL.sel.size}개를 골랐습니다 · 고른 블록 하나를 끌면 모두 함께 옮겨집니다`,3500);}else if(!m.add){PL.sel=new Set();}render();return;}
   const d=PL.td;if(!d)return;PL.td=null;const ins=document.getElementById('plIns');if(ins)ins.remove();
   if(!d.moved){if(PL.sel.has(d.k)&&PL.info===d.k)PL.sel.delete(d.k);else PL.sel.add(d.k);PL.info=d.k;render();return;}
   const T=plTarget(e);if(!T||!PL.draft){render();return;}const P=PL.draft,at=plDropAt(T,d.k),keys=at.keys;
   plLetters(P).forEach(y=>{P.lanes[y]=(P.lanes[y]||[]).filter(k=>!keys.includes(k));});const l=P.lanes[T.x]=P.lanes[T.x]||[],i=at.before?l.indexOf(at.before):l.length;
   l.splice(i<0?l.length:i,0,...keys);PL.info=d.k;toast(`${keys.length}개를 ${T.x}코트 ${i<0?l.length-keys.length+1:i+1}번째로 옮겼습니다 · 잘못 옮겼으면 ↶ 되돌리기`);plTouch();});
-document.addEventListener('pointercancel',()=>{if(PL.mq){if(PL.mq.el)PL.mq.el.remove();PL.mq=null;}if(PL.td){PL.td=null;render();}});
+document.addEventListener('pointercancel',()=>{if(PL.cmq){if(PL.cmq.el)PL.cmq.el.remove();PL.cmq=null;}if(PL.mq){if(PL.mq.el)PL.mq.el.remove();PL.mq=null;}if(PL.td){PL.td=null;render();}});
 
 async function plSave(c){const cc=D().comps.find(x=>x.id===c.id);if(!cc)return;const P=PL.draft,D0=plDiff(P);
   plLetters(P).forEach(x=>{P.lanes[x]=(P.lanes[x]||[]).filter(k=>PL.bm[k]);});Object.keys(P.lanes).forEach(x=>{if(!plLetters(P).includes(x))delete P.lanes[x];});
@@ -5150,8 +5206,12 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(a==='save'){run(()=>plSave(c));return;}
   if(a==='z'){plZoom((PL.z||1)+Number(b.dataset.d));return;}
   if(a==='infoX'){PL.info=null;render();return;}
+  if(a==='view'){const v=b.dataset.v==='tl'?'tl':'card';if(PL.view===v||(!PL.view&&v==='card'))return;PL.view=v;PL.vanim=true;PL.swap=null;try{localStorage.setItem('ks_plview',v);}catch(x){}render();return;}
   if(a==='selNone'){PL.sel=new Set();render();return;}
   if(!plEditable())return;
+  if(a==='swap'){const x=b.dataset.x;if(!PL.swap||PL.swap===x){PL.swap=PL.swap===x?null:x;render();return;}const y=PL.swap;PL.swap=null;
+    [P.lanes,P.courtEv,P.lvBy||{},P.lvNo||{},P.gevBy||{},P.gevNo||{}].forEach(o=>{const t=o[x];if(o[y]!==undefined)o[x]=o[y];else delete o[x];if(t!==undefined)o[y]=t;else delete o[y];});
+    toast(`${y}코트와 ${x}코트를 통째로 맞바꿨습니다 (종목·순서 포함) · 잘못했으면 ↶ 되돌리기`);plTouch();return;}
   if(a==='gevFirst'){P.gevFirst=b.dataset.v==='1';plTouch();return;}
   if(a==='lvReset'){if(P.lvBy)delete P.lvBy[b.dataset.x];if(P.lvNo)delete P.lvNo[b.dataset.x];plTouch();return;}
   if(a==='gvReset'){if(P.gevBy)delete P.gevBy[b.dataset.x];if(P.gevNo)delete P.gevNo[b.dataset.x];plTouch();return;}
