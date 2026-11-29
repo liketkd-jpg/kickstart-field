@@ -3040,6 +3040,15 @@ document.addEventListener('click',e=>{const z=e.target.closest&&e.target.closest
   if(e.target.closest&&e.target.closest('#ksplan .pl-blk'))e.preventDefault();});
 document.addEventListener('input',e=>{const r=e.target.closest&&e.target.closest('#ksplan [data-tlzr]');if(!r)return;TLZ=Number(r.value)||1;try{localStorage.setItem('ks_tlz',TLZ);}catch(x){}const tl=document.querySelector('#ksplan .pl-tl');if(tl){tl.style.setProperty('--z',TLZ);const b=tl.querySelector('.pl-tlz b');if(b)b.textContent=TLZ+'배';}});
 document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#ksplan [data-tlzr]'))draw();});
+/* v1.8.32 끄는 동안 가장자리에 가까우면 타임라인이 저절로 흘러감 (가까울수록 빠르게) */
+let TLAS=null,TLAE=null;
+document.addEventListener('pointermove',e=>{if(!e.isTrusted)return;TLAE={clientX:e.clientX,clientY:e.clientY};if(!TLAS&&((TLDRAG&&TLDRAG.moved)||(TLMQ&&TLMQ.moved)))TLAS=requestAnimationFrame(tlAuto);},true);
+function tlAuto(){if(!((TLDRAG&&TLDRAG.moved)||(TLMQ&&TLMQ.moved))){TLAS=null;return;}const tl=document.querySelector('#ksplan .pl-tl'),e=TLAE;
+  if(tl&&e){const R=tl.getBoundingClientRect(),lx=R.left+140,sp=d=>Math.ceil((1-Math.max(0,Math.min(70,d))/70)*24)+2;let did=false;
+    if(e.clientX<lx+60&&tl.scrollLeft>0){tl.scrollLeft-=sp(e.clientX-lx);did=true;}else if(e.clientX>R.right-70&&tl.scrollLeft<tl.scrollWidth-tl.clientWidth-1){tl.scrollLeft+=sp(R.right-e.clientX);did=true;}
+    if(e.clientY<R.top+50&&tl.scrollTop>0){tl.scrollTop-=sp(e.clientY-R.top);did=true;}else if(e.clientY>R.bottom-50&&tl.scrollTop<tl.scrollHeight-tl.clientHeight-1){tl.scrollTop+=sp(R.bottom-e.clientY);did=true;}
+    if(did)document.dispatchEvent(new PointerEvent('pointermove',{clientX:e.clientX,clientY:e.clientY,bubbles:true}));}
+  TLAS=requestAnimationFrame(tlAuto);}
 /* v1.8.30 빈 곳에서 마우스로 끌면 네모 안의 블록을 한꺼번에 고르기 (Shift = 더 고르기) */
 let TLMQ=null;
 document.addEventListener('pointerdown',e=>{if(e.button>0||e.pointerType==='touch')return;const t=e.target.closest&&e.target.closest('#ksplan .pl-tlr[data-lane] .pl-tlt');if(!t||e.target.closest('.pl-blk'))return;
@@ -3048,7 +3057,7 @@ document.addEventListener('pointermove',e=>{const m=TLMQ;if(!m)return;if(!m.move
   if(!m.el){m.el=document.createElement('div');m.el.className='pl-mq';document.body.appendChild(m.el);}
   const l=Math.min(m.x0,e.clientX),t=Math.min(m.y0,e.clientY),w=Math.abs(e.clientX-m.x0),h=Math.abs(e.clientY-m.y0);Object.assign(m.el.style,{left:l+'px',top:t+'px',width:w+'px',height:h+'px'});
   const S=new Set(m.add?m.base:[]);document.querySelectorAll('#ksplan .pl-blk[data-gid]').forEach(b=>{const r=b.getBoundingClientRect(),hit=r.left<l+w&&r.right>l&&r.top<t+h&&r.bottom>t;if(hit)S.add(b.dataset.gid);b.classList.toggle('sel',S.has(b.dataset.gid));});m.cur=S;
-  const tl=document.querySelector('#ksplan .pl-tl'),R=tl&&tl.getBoundingClientRect();if(R){if(e.clientX>R.right-30)tl.scrollLeft+=12;else if(e.clientX<R.left+150)tl.scrollLeft-=12;}});
+});
 document.addEventListener('pointerup',e=>{const m=TLMQ;if(!m)return;TLMQ=null;if(m.el)m.el.remove();if(m.moved){TLSEL.clear();(m.cur||[]).forEach(id=>TLSEL.add(id));if(TLSEL.size)toast(`${TLSEL.size}개를 골랐습니다 · 고른 블록 하나를 끌면 모두 함께 옮겨집니다`);}else if(!m.add)TLSEL.clear();tlRedraw();});
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#ksplan .pl-blk[data-gid]');if(!b||e.button>0)return;TLDRAG={id:b.dataset.gid,x:e.clientX,y:e.clientY,moved:false,el:b,ins:null,row:null};try{b.setPointerCapture(e.pointerId);}catch(x){}});
 document.addEventListener('pointermove',e=>{const D=TLDRAG;if(!D)return;if(!D.moved&&Math.hypot(e.clientX-D.x,e.clientY-D.y)<6)return;D.moved=true;e.preventDefault();
