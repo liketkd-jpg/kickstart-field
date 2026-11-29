@@ -2099,7 +2099,12 @@ button.pl-kpi{cursor:pointer}button.pl-kpi:hover{border-color:var(--gold)}
 .pl-leg i.hatch{background:repeating-linear-gradient(135deg,rgba(242,193,78,.5) 0 3px,transparent 3px 6px)}.pl-leg i.tg{width:3px;height:14px;background:var(--gold)}.pl-leg i.nw{width:3px;height:14px;background:#FF5A62}.pl-leg i.ov{background:transparent;box-shadow:inset 0 0 0 2px #FF6B6B}
 /* 타임라인 */
 .pl-tl{flex:1;min-height:0;overflow:auto;padding:8px 16px 14px;display:flex;flex-direction:column;gap:6px}
-.pl-tlr{display:grid;grid-template-columns:118px 1fr;gap:10px;align-items:stretch;min-width:880px}
+.pl-tlr{display:grid;grid-template-columns:118px 1fr;gap:10px;align-items:stretch;min-width:calc(880px * var(--z,1))}
+.pl-tlr>.pl-tlh{position:sticky;left:0;z-index:5;background:#141821}
+.pl-tlz{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;left:0;padding:2px 0 4px}.pl-tlz input{width:180px}.pl-tlz b{color:var(--gold);min-width:36px}.pl-tlz .small{color:var(--muted);font-size:12.5px}
+.pl-blk.hmv{box-shadow:0 0 0 3px #FF5FD2 inset;background-image:repeating-linear-gradient(135deg,rgba(255,95,210,.35) 0 6px,transparent 6px 12px)!important}.pl-leg i.mv{background:repeating-linear-gradient(135deg,#FF5FD2 0 4px,transparent 4px 8px);border:2px solid #FF5FD2}
+.pl-blk{cursor:grab;touch-action:none}.pl-blk.sel{outline:3px solid #FFD27A;outline-offset:-2px;z-index:3}.pl-blk.drag{opacity:.45}
+.pl-tlr.drop .pl-tlt{box-shadow:inset 0 0 0 2px #FFD27A}.pl-ins{position:absolute;top:2px;bottom:2px;width:0;border-left:3px solid #FFD27A;z-index:6;pointer-events:none}
 .pl-tlr:not(.ax){min-height:56px;flex:1 1 56px;max-height:96px}
 .pl-tlh{display:flex;flex-direction:column;justify-content:center;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(160deg,rgba(214,182,124,.12),rgba(214,182,124,.02))}
 .pl-tlh b{color:var(--gold);font-size:16px}.pl-tlh small{color:var(--muted);font-weight:700;font-size:11.5px;font-variant-numeric:tabular-nums}
@@ -2216,11 +2221,16 @@ const KL={복식:'복식전',단체:'단체전'};
 function rebuild(){
   G={};
   /* v1.4.90 홈페이지에서 추첨해 온 명단은 홈페이지가 정한 부문(「추첨부문」 칸) 그대로 묶음 — 관리자가 합친 부문도 그대로 */
-  P.roster.forEach((r,i)=>{const kn=kindOf(r),id=r.hdDiv?'hd|'+r.ev+'|'+kn+'|'+r.hdDiv:[r.ev,r.div,r.grp||'',isTeam(r.ev)?'':(r.sex||''),r.gev||'',kn].join('|');
+  /* v1.8.29 홈페이지 추첨 부문 이름에 격파 세부 종목이 없으면 체공·수직·종합이 한 덩어리(예: 초고부 A 56명)로 합쳐지던 것 → 세부 종목(gev)도 묶음 기준에 넣음 */
+  const AL={};P.roster.forEach((r,i)=>{const kn=kindOf(r),id=r.hdDiv?'hd|'+r.ev+'|'+kn+'|'+(r.gev?r.gev+'|':'')+r.hdDiv:[r.ev,r.div,r.grp||'',isTeam(r.ev)?'':(r.sex||''),r.gev||'',kn].join('|');
     const x=r.hdDiv?hdParse(r.hdDiv):null; /* v1.5.8 홈페이지가 정한 부문 이름(학년별·유품자부 등)을 그대로 경기 이름으로 */
     const sx=isTeam(r.ev)?'':x?(x.sex||(/혼성/.test(r.hdDiv)?'혼성':'')):(r.sex||'');
     const g=G[id]||(G[id]={id,ev:r.ev,kind:kn,div:x&&x.div?x.div:r.div,grp:x?x.grp:(r.grp||''),sex:kn?(sx||'혼성'):sx,gev:r.gev||'',units:0,people:0,members:[]});
-    g.units++;g.people+=isTeam(r.ev)||kn?(+r.cnt||1):1;g.members.push(i);});
+    g.units++;g.people+=isTeam(r.ev)||kn?(+r.cnt||1):1;g.members.push(i);
+    if(r.hdDiv&&r.gev){const old='hd|'+r.ev+'|'+kn+'|'+r.hdDiv;(AL[old]=AL[old]||new Set()).add(id);}});
+  /* 예전 묶음 이름으로 저장된 코트 순서를 새 묶음 이름으로 (세부 종목마다 나뉨) */
+  const mig=l=>Array.isArray(l)?l.flatMap(id=>G[id]?[id]:AL[id]?[...AL[id]].sort((a,b)=>cmpG(G[a],G[b])):[id]):l;
+  if(Object.keys(AL).length){if(Array.isArray(P.lanes))P.lanes=P.lanes.map(mig);if(Array.isArray(P.homeLanes))P.homeLanes=P.homeLanes.map(mig);}
 }
 const perOf=e=>{const v=Number(P.per[e]);return v>0?v:(DEFPER[e]||(isTeam(e)?4:1.5));};
 const dur=g=>g.units*perOf(g.ev);
@@ -2418,7 +2428,10 @@ function root(){let r=$('#ksplan');if(!r){r=document.createElement('div');r.id='
 let VIEW={mode:'tower',set:true};try{VIEW={...VIEW,...JSON.parse(localStorage.getItem('ks_plan_view')||'{}')};}catch(e){}if(!VIEW.v53){VIEW.mode='tower';VIEW.v53=1;}
 const saveView=()=>{try{localStorage.setItem('ks_plan_view',JSON.stringify(VIEW));}catch(e){}};
 const shortEv=e=>({'개인 격파':'격파','팀 태권체조':'체조','팀 종합경연':'경연','종합시범':'시범'})[e]||e;
-const shortDiv=g=>`${String(g.div).replace('초등 ','초').replace('학년','').replace('고등·일반부','고·일').replace('중·고등부','중·고').replace('중등부','중').replace('유치부','유치').replace('초등부','초')}${g.grp?' '+g.grp.replace('조',''):''}${g.sex?' '+g.sex:''}`;
+const gevS=g=>{const x=GEV.find(y=>y[0]===g.gev);return x?x[1].replace(' 격파','').replace('체공 도약','체공').replace('수직축 회전','수직').replace('수평축 회전','수평').replace('종합','종합'):'';};
+const gevL=g=>{const x=GEV.find(y=>y[0]===g.gev);return x?x[1]:'';};
+const fullDiv=g=>`${g.div}${g.grp?' '+g.grp:''}${g.sex?' '+g.sex:''}${g.gev?' · '+gevL(g):''}`;
+const shortDiv=g=>(g.gev?gevS(g)+' ':'')+`${String(g.div).replace('초등 ','초').replace('학년','').replace('고등·일반부','고·일').replace('중·고등부','중·고').replace('중등부','중').replace('유치부','유치').replace('초등부','초')}${g.grp?' '+g.grp.replace('조',''):''}${g.sex?' '+g.sex:''}`;
 /* 쉬는 시간: 꺼져 있으면 이름만 (켜면 시각 칸이 나타남) */
 function brkInputs(k,ic,l){const on=!!P[k+'On'];return `<span class="pl-brk ${on?'on':''}"><label title="${l} ${on?'끄기':'켜기'}"><input type="checkbox" data-f="${k}On" ${on?'checked':''}> ${ic} ${l}</label>${on?`<input type="time" data-f="${k}S" value="${esc(P[k+'S'])}"><span>~</span><input type="time" data-f="${k}E" value="${esc(P[k+'E'])}">`:''}</span>`;}
 /* 대회 날: 코트 노트북의 실제 진행 속도로 다시 계산 (본부 「코트 진행」과 같은 계산) */
@@ -2468,8 +2481,8 @@ function towerHtml(TL,tgt){let L=[],CS=[],SL={};try{L=window.KS_HQLANES?KS_HQLAN
       <div class="tw-k ${nLate?'warn':''}"><small>주의 코트</small><b>${live?nLate:'—'}</b><span>지연·멈춤·끊김</span></div>
       <div class="tw-k ${endM>tgt?'warn':''}"><small>${live?'예상 마지막 종료':'계획 마지막 종료'}</small><b>${hm(endM)}</b><span>목표 ${hm(tgt)} ${endM>tgt?`· ${Math.round(endM-tgt)}분 넘음`:'· 안'}</span></div></div>
     <div class="tw-head"><span>코트</span><span>지금 경기</span><span>다음 부문</span><span>진행</span><span>예상 끝</span><span>상태</span></div>
-    ${rows.map(r=>{const x=r.x,g=r.g;if(!x.items.length&&!r.b)return `<div class="tw-row empty"><span class="tw-c"><i class="led off"></i><b>${esc(r.c)}</b></span><span class="tw-mu">배정된 경기 없음</span><span></span><span></span><span></span><span></span></div>`;
-      const first=x.items[0],last=x.items[x.items.length-1];
+    ${rows.map(r=>{const x=r.x,g=r.g;if(!x.items.length&&(!r.b||!r.now))return `<div class="tw-row empty"><span class="tw-c"><i class="led off"></i><b>${esc(r.c)}</b></span><span class="tw-mu">배정된 경기 없음</span><span></span><span></span><span></span><span></span></div>`;
+      const first=x.items[0]||{g:{},s:x.end||0,e:x.end||0},last=x.items[x.items.length-1]||first;
       const nowH=r.now?`<b>${esc(r.now.div)}</b><span>${esc(r.now.lab)}${r.now.who?` · ${esc(r.now.who)}`:''}</span>`:live?'<span class="tw-mu">호출 대기</span>':`<b>${esc(shortDiv(first.g))}</b><span>첫 부문 · ${hm(first.s)} 시작</span>`;
       const nextH=r.next?`<b>${esc(r.next)}</b>`:live?'<span class="tw-mu">—</span>':`<span>${x.items.length}부문 · ${x.people}명</span>`;
       const pr=g?`<div class="tw-bar ${r.s[0]}"><i style="width:${(g.f*100).toFixed(1)}%"></i></div><span>${g.done}/${g.total} · ${Math.round(g.f*100)}%</span>`:`<div class="tw-bar"><i style="width:0"></i></div><span>${hm(first.s)}~${hm(last.e)}</span>`;
@@ -2477,19 +2490,21 @@ function towerHtml(TL,tgt){let L=[],CS=[],SL={};try{L=window.KS_HQLANES?KS_HQLAN
       return `<div class="tw-row ${r.s[0]}"><span class="tw-c"><i class="led ${r.s[0]}"></i><b>${esc(r.c)}</b><small>${esc((r.apps.length?r.apps:x.evs).join(' · '))}</small></span>
         <span class="tw-now">${nowH}</span><span class="tw-nx">${nextH}</span><span class="tw-pr">${pr}</span><span class="tw-eta">${eta}</span><span class="tw-st"><em class="${r.s[0]}">${esc(r.s[1])}</em></span></div>`;}).join('')}
     <div class="tw-foot"><span><i class="led ok"></i>정상</span><span><i class="led warn"></i>10분↑ 지연</span><span><i class="led bad"></i>25분↑ 지연·멈춤·끊김</span><span><i class="led done"></i>완료</span><span class="tw-mu">5초마다 새로 고침 · 자세한 순서는 🗂 카드, 시간 흐름은 📊 타임라인</span></div></div>`;}
+/* v1.8.29 타임라인: 🔍 돋보기(1~8배)로 길게 늘여 보기 · 블록을 눌러 고르고(여러 개) 끌어서 다른 코트·다른 시각 자리로 옮기기 */
+let TLSPAN={st:0,span:1},TLZ=1;try{TLZ=Math.max(1,Math.min(8,Number(localStorage.getItem('ks_tlz'))||1));}catch(e){}const TLSEL=new Set();
 function timelineHtml(TL,O,tgt,lateEnd,earlyEnd){TLLAST=[O,tgt,lateEnd,earlyEnd];const PG=liveProg(TL);
-  const st=toMin(P.start),B=breaks(),end=Math.max(tgt,...TL.map(x=>x.end),...B.map(b=>b.e),st+60)+15,span=end-st;
+  const st=toMin(P.start),B=breaks(),end=Math.max(tgt,...TL.map(x=>x.end),...B.map(b=>b.e),st+60)+15,span=end-st;TLSPAN={st,span};
   const X=v=>((v-st)/span*100).toFixed(3)+'%',W=d=>(d/span*100).toFixed(3)+'%',ticks=[];for(let v=Math.ceil(st/30)*30;v<=end;v+=30)ticks.push(v);
-  const nd=new Date(),nm=nd.getHours()*60+nd.getMinutes(),showNow=nm>st&&nm<end;
-  return `<div class="pl-tl"><div class="pl-tlr ax"><span class="pl-tlh"></span><div class="pl-tlt">${ticks.map(v=>`<i style="left:${X(v)}" class="${v%60?'':'h'}">${hm(v)}</i>`).join('')}</div></div>
+  const nd=new Date(),nm=nd.getHours()*60+nd.getMinutes(),showNow=nm>st&&nm<end,MV=homeMoved();
+  return `<div class="pl-tl" style="--z:${TLZ}"><div class="pl-tlz"><span>🔍</span><button class="btn sm" data-tlz="-1" aria-label="줄이기">−</button><input type="range" min="1" max="8" step="0.5" value="${TLZ}" data-tlzr aria-label="타임라인 확대"><button class="btn sm" data-tlz="1" aria-label="늘이기">＋</button><b>${TLZ}배</b><span class="small">${TLSEL.size?`${TLSEL.size}개 골랐습니다 · 끌어서 옮기세요 · <a href="#" data-tlsel="0">고르기 풀기</a>`:'블록을 누르면 골라지고, 끌어서 다른 코트·다른 시각으로 옮깁니다'}</span></div><div class="pl-tlr ax"><span class="pl-tlh"></span><div class="pl-tlt">${ticks.map(v=>`<i style="left:${X(v)}" class="${v%60?'':'h'}">${hm(v)}</i>`).join('')}</div></div>
     ${TL.map((x,i)=>{const isLate=x.items.length&&TL.filter(y=>y.items.length).length>1&&(x.end>tgt||(x.end===lateEnd&&lateEnd-earlyEnd>=30));
       const g=PG[i],lv=g?(g.late>25?'bad':g.late>10?'warn':'ok'):'';
-      return `<div class="pl-tlr ${isLate?'late':''} ${g?'pg-'+lv:''}"><span class="pl-tlh"><b>${L8[i]||i+1}코트</b><small>${x.items.length?`~${hm(x.end)} · ${x.people}명`:'비어 있음'}</small>${g?`<small class="pl-pgt">진행 ${g.done}/${g.total}${g.f>=1?' · 끝':g.late>10?` · ${g.late}분 늦음`:g.late<-10?` · ${-g.late}분 빠름`:' · 계획대로'}</small>`:''}</span><div class="pl-tlt">
+      return `<div class="pl-tlr ${isLate?'late':''} ${g?'pg-'+lv:''}" data-lane="${i}"><span class="pl-tlh"><b>${L8[i]||i+1}코트</b><small>${x.items.length?`~${hm(x.end)} · ${x.people}명`:'비어 있음'}</small>${g?`<small class="pl-pgt">진행 ${g.done}/${g.total}${g.f>=1?' · 끝':g.late>10?` · ${g.late}분 늦음`:g.late<-10?` · ${-g.late}분 빠름`:' · 계획대로'}</small>`:''}</span><div class="pl-tlt">
         ${ticks.map(v=>`<em style="left:${X(v)}" class="${v%60?'':'h'}"></em>`).join('')}
         ${B.map(b=>`<u style="left:${X(b.s)};width:${W(b.e-b.s)}" title="${b.l} ${hm(b.s)}~${hm(b.e)}"><span>${b.ic}</span></u>`).join('')}
-        ${x.items.map((it,k)=>`<a class="pl-blk ${O.by[it.g.id]?'ovl':''} ${g?(k<g.ci?'pg-done':k===g.ci?'pg-cur':''):''}" style="left:${X(it.s)};width:${W(Math.max(1,it.e-it.s))};--c:${evColor(it.g.ev)};${g&&k===g.ci?`--p:${(g.part*100).toFixed(1)}%`:''}" title="${hm(it.s)}~${hm(it.e)} · ${esc(it.g.ev)} ${esc(it.g.div)} ${esc(it.g.grp)} ${esc(it.g.sex)} · ${isTeam(it.g.ev)?it.g.units+'팀':it.g.people+'명'}${O.by[it.g.id]?' · ⚠ 선수 겹침':''}">${esc(shortDiv(it.g))}</a>`).join('')}
+        ${x.items.map((it,k)=>`<a class="pl-blk ${O.by[it.g.id]?'ovl':''} ${MV.has(it.g.id)?'hmv':''} ${TLSEL.has(it.g.id)?'sel':''} ${g?(k<g.ci?'pg-done':k===g.ci?'pg-cur':''):''}" data-gid="${esc(it.g.id)}" style="left:${X(it.s)};width:${W(Math.max(1,it.e-it.s))};--c:${evColor(it.g.ev)};${g&&k===g.ci?`--p:${(g.part*100).toFixed(1)}%`:''}" title="${hm(it.s)}~${hm(it.e)} · ${esc(it.g.ev)} ${esc(it.g.div)} ${esc(it.g.grp)} ${esc(it.g.sex)} · ${isTeam(it.g.ev)?it.g.units+'팀':it.g.people+'명'}${it.g.gev?' · '+esc(gevL(it.g)):''}${O.by[it.g.id]?' · ⚠ 선수 겹침':''}">${esc(TLZ>=2?fullDiv(it.g):shortDiv(it.g))}</a>`).join('')}
         <s class="pl-tgt" style="left:${X(tgt)}" title="목표 종료 ${hm(tgt)}"></s>${g&&g.f<1?`<s class="pl-pos ${lv}" style="left:${X(g.pos)}" title="${esc(g.court)}코트 지금 여기 · ${g.done}/${g.total}경기"><b>${esc(g.court)}</b></s>`:''}${showNow?`<s class="pl-now" style="left:${X(nm)}" title="지금 ${hm(nm)}"></s>`:''}</div></div>`;}).join('')}
-    <div class="pl-tlleg">${events().map(e=>`<span class="pl-leg" style="--c:${evColor(e)}"><i></i>${esc(e)}</span>`).join('')}<span class="pl-leg"><i class="hatch"></i>쉬는 시간</span><span class="pl-leg"><i class="tg"></i>목표 종료 ${hm(tgt)}</span>${showNow?'<span class="pl-leg"><i class="nw"></i>지금</span>':''}<span class="pl-leg"><i class="ov"></i>선수 겹침</span>${PG.some(Boolean)?'<span class="pl-leg"><i class="pd"></i>끝난 경기</span><span class="pl-leg"><i class="pp"></i>지금 위치 (초록 계획대로 · 노랑 10분↑ 늦음 · 빨강 25분↑)</span>':''}<span class="small muted">· 순서를 바꾸려면 「🗂 카드」 보기에서 끌어 옮기세요</span></div></div>`;
+    <div class="pl-tlleg">${events().map(e=>`<span class="pl-leg" style="--c:${evColor(e)}"><i></i>${esc(e)}</span>`).join('')}<span class="pl-leg"><i class="hatch"></i>쉬는 시간</span><span class="pl-leg"><i class="tg"></i>목표 종료 ${hm(tgt)}</span>${showNow?'<span class="pl-leg"><i class="nw"></i>지금</span>':''}<span class="pl-leg"><i class="ov"></i>선수 겹침</span>${MV.size?`<span class="pl-leg"><i class="mv"></i>그날 본부에서 옮긴 것 ${MV.size}개 (↩ 홈페이지 편성으로 되돌리기 가능)</span>`:''}${PG.some(Boolean)?'<span class="pl-leg"><i class="pd"></i>끝난 경기</span><span class="pl-leg"><i class="pp"></i>지금 위치 (초록 계획대로 · 노랑 10분↑ 늦음 · 빨강 25분↑)</span>':''}<span class="small muted">· 순서를 바꾸려면 「🗂 카드」 보기에서 끌어 옮기세요</span></div></div>`;
 }
 /* ---------- v1.7.36 👥 인원 맞추기 · 다시 보내기 알림 ----------
    홈페이지 접수(본부로 보낼 때 센 줄 수) ↔ 본부 운영표 명단 ↔ 코트 배정 ↔ 각 코트 노트북이 받은 명단(코트 운영석이 알려 주는 부문별 인원)
@@ -2579,7 +2594,7 @@ function draw(){
           <span class="pl-meta">${x.items.length}부문 · ${x.people}명${x.evs.length>1?' · 종목 섞임':''}</span></div>
           <div class="pl-list">${x.items.map((it,k)=>`${x.marks.filter(m=>m.at===k).map(m=>`<div class="pl-lunch">${m.b.ic} ${m.b.l} ${hm(m.b.s)}~${hm(m.b.e)}</div>`).join('')}<div class="pl-card ${O.by[it.g.id]?'ovl':''} ${g?(k<g.ci?'pg-done':k===g.ci?'pg-cur':''):''}" data-id="${esc(it.g.id)}" style="--c:${evColor(it.g.ev)};${g&&k===g.ci?`--p:${(g.part*100).toFixed(1)}%`:''}" title="${esc(it.g.ev)} ${esc(it.g.div)} ${esc(it.g.grp)} ${esc(it.g.sex)} · ${Math.round(dur(it.g))}분${O.by[it.g.id]?` · ⚠ 선수 겹침 ${O.by[it.g.id]}건`:''}">
             <div class="row between"><span class="t">${hm(it.s)}~${hm(it.e)}</span>${O.by[it.g.id]?`<span class="pl-ov">⚠ ${O.by[it.g.id]}</span>`:''}</div><div class="n">${esc(it.g.div)} ${esc(it.g.grp)}${it.g.sex?' '+esc(it.g.sex):''}</div>
-            <div class="m">${esc(it.g.ev)} · ${isTeam(it.g.ev)?it.g.units+'팀':it.g.people+'명'} · ${Math.round(dur(it.g))}분</div></div>`).join('')}</div></div>`;}).join('')}</div>`}`;
+            <div class="m">${it.g.gev?`<b style="color:var(--c,#fff)">${esc(gevL(it.g))}</b>`:esc(it.g.ev)} · ${isTeam(it.g.ev)?it.g.units+'팀':it.g.people+'명'} · ${Math.round(dur(it.g))}분</div></div>`).join('')}</div></div>`;}).join('')}</div>`}`;
   if(SEND.open&&has)r.insertAdjacentHTML('beforeend',sendHtml(TL));
   if(OVL&&has)r.insertAdjacentHTML('beforeend',ovlHtml(O));
   if(CHK&&has)r.insertAdjacentHTML('beforeend',chkHtml(TL));
@@ -2592,7 +2607,7 @@ function draw(){
 setInterval(()=>{if(!OPEN||(D&&D.on))return;const TL=timeline();const slot=document.querySelector('#ksplan .pl-live-slot');if(slot){const h=liveHtml(TL);if(slot.innerHTML!==h)slot.innerHTML=h;}
   {const tw=document.querySelector('#ksplan .pl-tower');if(tw){const w=document.createElement('div');w.innerHTML=towerHtml(TL,toMin(P.target));const n=w.firstElementChild;if(n&&n.outerHTML!==tw.outerHTML)tw.replaceWith(n);}}
   if(VIEW.mode==='card'&&document.querySelector('#ksplan .pl-board')&&liveProg(TL).some(Boolean)){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('#ksplan')&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))&&!SEND.open)draw();}
-  const tl=document.querySelector('#ksplan .pl-tl');if(tl&&TLLAST){const w=document.createElement('div');w.innerHTML=timelineHtml(TL,...TLLAST);const n=w.firstElementChild;if(n&&n.outerHTML!==tl.outerHTML)tl.replaceWith(n);}},5000);
+  const tl=document.querySelector('#ksplan .pl-tl');if(tl&&TLLAST){const w=document.createElement('div');w.innerHTML=timelineHtml(TL,...TLLAST);const n=w.firstElementChild;if(n&&n.outerHTML!==tl.outerHTML&&!TLDRAG){const sl=tl.scrollLeft,stp=tl.scrollTop;tl.replaceWith(n);n.scrollLeft=sl;n.scrollTop=stp;}}},5000);
 
 /* ---------- 조작 ---------- */
 function bind(r){
@@ -2987,6 +3002,12 @@ function planHome(meta){const ids=Object.keys(G),cOf={},nOf={};let mx=0;
 /* 비교용: 코트마다 들어 있는 「편성순서」 번호 모음(본부가 부문을 합쳐도 같음) + 묶음 순서가 번호 순서를 지키는지 */
 function homeSig(){return (P.lanes||[]).map(l=>{const S=new Set();l.forEach(id=>{const g=G[id];if(g)g.members.forEach(i=>{const r=P.roster[i];if(r&&r.plN)S.add(r.plN);});});return [...S].sort((a,b)=>a-b);});}
 function homeOrdered(){return (P.lanes||[]).every(l=>{let last=0;return l.every(id=>{const g=G[id];if(!g)return true;let n=1e9;g.members.forEach(i=>{const r=P.roster[i];if(r&&r.plN&&r.plN<n)n=r.plN;});if(n<last)return false;last=n;return true;});});}
+/* v1.8.29 홈페이지 원본과 달라진 블록 — 다른 코트로 갔거나, 같은 코트 안에서 순서가 바뀐 것(최장 증가 부분열 밖)만 표시 */
+function homeMoved(){const out=new Set();if(!P.homeLanes)return out;const H={};P.homeLanes.forEach((l,i)=>(l||[]).forEach((id,k)=>H[id]=[i,k]));
+  (P.lanes||[]).forEach((l,i)=>{const same=[];(l||[]).forEach(id=>{const h=H[id];if(!h||h[0]!==i)out.add(id);else same.push([id,h[1]]);});
+    const n=same.length,len=new Array(n).fill(1),prv=new Array(n).fill(-1);let best=-1;
+    for(let a=0;a<n;a++){for(let b=0;b<a;b++)if(same[b][1]<same[a][1]&&len[b]+1>len[a]){len[a]=len[b]+1;prv[a]=b;}if(best<0||len[a]>len[best])best=a;}
+    const keep=new Set();for(let a=best;a>=0;a=prv[a])keep.add(same[a][0]);same.forEach(([id])=>{if(!keep.has(id))out.add(id);});});return out;}
 const homeSame=()=>!!P.homeLanes&&JSON.stringify(P.homeLanes)===JSON.stringify(P.lanes);
 async function importObjs(rows,src,meta){
   let std='';try{const j=await (await fetch('/api/rules',{cache:'no-store'})).json();const R=j&&j.rules?(typeof j.rules==='string'?JSON.parse(j.rules):j.rules):null;std=(R&&R.common&&R.common.std)||'';}catch(e){}
@@ -3009,6 +3030,30 @@ window.addEventListener('message',async ev=>{const d=ev.data;if(!d||d.type!=='ks
     if(P.roster.length&&!confirm(`홈페이지에서 「${d.name||'대회'}」 명단 ${n}건이 왔습니다.\n\n지금 대회 운영표 명단(${P.roster.length}줄)을 이 명단으로 바꿀까요?\n(바꾼 뒤 「📡 코트로 보내기」를 눌러야 코트에 갑니다)`)){reply({state:'no',rules:rulesOk});toast('홈페이지 명단을 넣지 않았습니다'+(rulesOk?' · 경기 규칙은 받았습니다':''));return;}
     open();const r=await importObjs(rows,`홈페이지 · ${d.name||'대회'}`,d.home&&d.home.plan);if(d.home&&typeof d.home==='object'){P.home={...d.home,at:Date.now(),rows:n};HOMECHG=null;save();draw();setTimeout(homePoll,3000);}reply({state:'ok',rules:rulesOk,...r});}
   catch(x){reply({state:'err',err:x.message||String(x)});toast(x.message||'홈페이지 명단을 읽지 못했습니다');}});
+/* 타임라인 돋보기·고르기·끌어서 옮기기 (마우스·터치 모두) */
+let TLDRAG=null;
+function tlRedraw(){const tl=document.querySelector('#ksplan .pl-tl'),sl=tl?tl.scrollLeft:0;draw();const n=document.querySelector('#ksplan .pl-tl');if(n)n.scrollLeft=sl;}
+document.addEventListener('click',e=>{const z=e.target.closest&&e.target.closest('#ksplan [data-tlz]');if(z){const tl=document.querySelector('#ksplan .pl-tl'),f=tl?(tl.scrollLeft+tl.clientWidth/2)/tl.scrollWidth:0;TLZ=Math.max(1,Math.min(8,TLZ+Number(z.dataset.tlz)));try{localStorage.setItem('ks_tlz',TLZ);}catch(x){}draw();const n=document.querySelector('#ksplan .pl-tl');if(n&&tl&&tl.scrollLeft>0)n.scrollLeft=f*n.scrollWidth-n.clientWidth/2;return;}
+  const u=e.target.closest&&e.target.closest('#ksplan [data-tlsel]');if(u){e.preventDefault();TLSEL.clear();tlRedraw();return;}
+  if(e.target.closest&&e.target.closest('#ksplan .pl-blk'))e.preventDefault();});
+document.addEventListener('input',e=>{const r=e.target.closest&&e.target.closest('#ksplan [data-tlzr]');if(!r)return;TLZ=Number(r.value)||1;try{localStorage.setItem('ks_tlz',TLZ);}catch(x){}const tl=document.querySelector('#ksplan .pl-tl');if(tl){tl.style.setProperty('--z',TLZ);const b=tl.querySelector('.pl-tlz b');if(b)b.textContent=TLZ+'배';}});
+document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#ksplan [data-tlzr]'))draw();});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#ksplan .pl-blk[data-gid]');if(!b||e.button>0)return;TLDRAG={id:b.dataset.gid,x:e.clientX,y:e.clientY,moved:false,el:b,ins:null,row:null};try{b.setPointerCapture(e.pointerId);}catch(x){}});
+document.addEventListener('pointermove',e=>{const D=TLDRAG;if(!D)return;if(!D.moved&&Math.hypot(e.clientX-D.x,e.clientY-D.y)<6)return;D.moved=true;e.preventDefault();
+  const ids=TLSEL.has(D.id)?[...TLSEL]:[D.id];document.querySelectorAll('#ksplan .pl-blk[data-gid]').forEach(x=>x.classList.toggle('drag',ids.includes(x.dataset.gid)));
+  const el=document.elementFromPoint(e.clientX,e.clientY),row=el&&el.closest&&el.closest('#ksplan .pl-tlr[data-lane]');
+  document.querySelectorAll('#ksplan .pl-tlr.drop').forEach(r=>r!==row&&r.classList.remove('drop'));if(D.ins){D.ins.remove();D.ins=null;}D.row=row;
+  if(row){row.classList.add('drop');const tr=row.querySelector('.pl-tlt'),rc=tr.getBoundingClientRect();const ins=document.createElement('i');ins.className='pl-ins';ins.style.left=Math.max(0,Math.min(rc.width,e.clientX-rc.left))+'px';tr.appendChild(ins);D.ins=ins;D.f=(e.clientX-rc.left)/rc.width;}});
+document.addEventListener('pointerup',e=>{const D=TLDRAG;TLDRAG=null;if(!D)return;if(D.ins)D.ins.remove();document.querySelectorAll('#ksplan .pl-tlr.drop').forEach(r=>r.classList.remove('drop'));
+  if(!D.moved){if(TLSEL.has(D.id))TLSEL.delete(D.id);else TLSEL.add(D.id);tlRedraw();return;}
+  if(!D.row){tlRedraw();return;}
+  const li=Number(D.row.dataset.lane),ids=(TLSEL.has(D.id)?[...TLSEL]:[D.id]).filter(id=>G[id]);
+  /* 놓은 자리 시각 → 그 코트에서 그 시각보다 늦게 시작하는 첫 블록 앞 */
+  const TL=timeline(),t=TLSPAN.st+Math.max(0,Math.min(1,D.f||0))*TLSPAN.span;
+  /* 순서를 정할 때 쓰는 「놓은 자리」: 남은 블록 중 시작 시각이 t보다 늦은 첫 블록 */
+  const keep=(TL[li]?TL[li].items:[]).filter(it=>!ids.includes(it.g.id)),bi=keep.findIndex(it=>(it.s+it.e)/2>t);
+  commit(()=>{P.lanes=P.lanes.map(l=>l.filter(id=>!ids.includes(id)));const l=P.lanes[li]=P.lanes[li]||[];const before=bi<0?null:keep[bi].g.id;const at=before?l.indexOf(before):l.length;l.splice(at<0?l.length:at,0,...ids);});
+  TLSEL.clear();toast(`${ids.length}개를 ${L8[li]||li+1}코트 ${bi<0?'맨 끝':(bi+1)+'번째 자리'}로 옮겼습니다 (↶ 되돌리기 가능)`);const n=document.querySelector('#ksplan .pl-tl');void n;});
 window.KSPLAN={open,close,tileState,homeSig:()=>homeSig(),homeOrdered:()=>homeOrdered(),homeSame:()=>homeSame(),groups:()=>G,homePoll:()=>homePoll(),sched:()=>P.roster.length&&P.lanes.some(l=>l.length)?daySched():null,get state(){return clone(P);},get simOn(){return !!SEND.simOn;}};
 
 (async function(){
