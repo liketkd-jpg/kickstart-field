@@ -5115,12 +5115,15 @@ const PL_CSS=`<style>
 /* v1.8.35 🌐 대회 중 코트 옮기기 (인터넷) — 공유기가 끊겨 본부가 코트를 못 볼 때.
    요청만 여기서 올리고, 보내는 코트 「보내기」 → 받는 코트 「받기」(사람 수 확인) → 그 뒤에야 보내는 코트에서 뺌. 각 단계는 코트 노트북에서 사람이 누름 */
 const PL_SP={'공인 품새':'poomsae','자유 품새':'poomsae','태권체조':'poomsae','팀 경연':'poomsae','격파':'gyeokpa','겨루기':'kyorugi'};
-function plCmForm(b,at,L){if(!PL_SP[b.ev])return '';const f=PL.cmf&&PL.cmf.k===b.k?PL.cmf:{k:b.k,from:at?at.x:L[0],to:''};PL.cmf=f;
+function plCmForm(b,at,L){if(!PL_SP[b.ev])return '';const c0=D().comps.find(x=>x.id===PL.cid),S0=c0&&plSaved(c0);
+  /* 보내는 코트 = 저장해서 코트로 보낸 편성의 코트(지금 그 부문을 가진 코트) · 받을 코트 = 카드를 끌어 놓은 코트 (다르면 저절로) */
+  const savedX=S0?plLetters(S0).find(x=>(S0.lanes[x]||[]).includes(b.k)):'',curX=at?at.x:'',from=savedX||curX||L[0],auto=curX&&curX!==from?curX:'';
+  if(!PL.cmf||PL.cmf.k!==b.k||PL.cmf.from!==from)PL.cmf={k:b.k,from,to:auto};if(auto&&!PL.cmf.pick)PL.cmf.to=auto;const f=PL.cmf;
   return `<div class="pl-cm"><b>🔀 대회 중 코트 옮기기 <span class="small mute">(인터넷 · 공유기가 끊겨 본부가 코트를 못 볼 때)</span></b>
-    <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><select data-plc="cmFrom" style="width:auto">${L.map(x=>`<option value="${x}" ${f.from===x?'selected':''}>${x}코트에서</option>`).join('')}</select><span>→</span>
-      <select data-plc="cmTo" style="width:auto"><option value="">받을 코트</option>${L.filter(x=>x!==f.from).map(x=>`<option value="${x}" ${f.to===x?'selected':''}>${x}코트로</option>`).join('')}</select>
-      <button type="button" class="btn sm gold" data-pl="cmGo" ${f.to?'':'disabled'}>요청 보내기</button></div>
-    <span class="small mute">요청을 보내면 ① ${esc(f.from)}코트 노트북에 「보내기」 알림 → ② 받는 코트에 「받기」 알림 → ③ 받은 사람 수가 맞을 때만 ${esc(f.from)}코트에서 뺍니다. 두 코트 노트북이 인터넷에 연결되고 홈페이지 관리자 계정으로 로그인되어 있어야 합니다.</span></div>`;}
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="chip" style="font-weight:900;border-color:${PL_CC[from]};color:${PL_CC[from]}">보내는 코트: ${from}코트</span><span>→</span>
+      <select data-plc="cmTo" style="width:auto;font-weight:900">${f.to?'':'<option value="">받을 코트 고르기</option>'}${L.filter(x=>x!==from).map(x=>`<option value="${x}" ${f.to===x?'selected':''}>${x}코트로</option>`).join('')}</select>
+      <button type="button" class="btn sm gold" data-pl="cmGo" ${f.to?'':'disabled'}>요청 보내기</button>${auto&&f.to===auto?`<span class="small" style="color:var(--gold)">카드를 ${auto}코트로 옮겨 두셔서 받을 코트가 ${auto}코트로 들어갔습니다</span>`:''}</div>
+    <span class="small mute">보내는 코트는 코트로 보낸 편성(저장본)에서 이 부문이 있는 코트로 정해집니다. 요청을 보내면 ① ${esc(from)}코트 노트북에 「보내기」 알림 → ② 받는 코트에 「받기」 알림 → ③ 받은 사람 수가 맞을 때만 ${esc(from)}코트에서 뺍니다. 두 코트 노트북이 인터넷에 연결되고 홈페이지 관리자 계정으로 로그인되어 있어야 합니다.</span></div>`;}
 const PLCM={cid:null,list:[],at:0,err:'',busy:false};
 async function plCmLoad(cid){if(PLCM.busy)return;PLCM.busy=true;try{const {data,error}=await sb.from('field_backups').select('comp,court,app,data,updated_at').eq('comp','MV|'+cid);if(error)throw error;
     const M={};(data||[]).forEach(r=>{const [id,role]=String(r.court).split('|');if(!id||!role)return;(M[id]=M[id]||{id,app:r.app})[role]=r.data||{};});
@@ -5285,7 +5288,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(a==='cmGo'){const f=PL.cmf,b0=f&&PL.bm[f.k];if(!b0||!f.to||f.to===f.from)return;
     if(!confirm(`「${b0.label}」을(를) ${f.from}코트 → ${f.to}코트로 옮기는 요청을 보낼까요?\n${f.from}코트 노트북에서 「보내기」, ${f.to}코트 노트북에서 「받기」를 눌러야 옮겨집니다.`))return;
     const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    run(async()=>{await plCmPut(c.id,id,PL_SP[b0.ev],{app:PL_SP[b0.ev],div:b0.label,ev:b0.ev,k:b0.k,from:f.from,to:f.to,at:Date.now(),by:(me()||{}).name||''});PL.cmf={k:f.k,from:f.from,to:''};
+    run(async()=>{await plCmPut(c.id,id,PL_SP[b0.ev],{app:PL_SP[b0.ev],div:b0.label,ev:b0.ev,k:b0.k,from:f.from,to:f.to,at:Date.now(),by:(me()||{}).name||''});PL.cmf={k:f.k,from:f.from,to:'',pick:true};
       toast(`요청을 보냈습니다 · ${f.from}코트 노트북에 「보내기」 알림이 뜹니다 (8초쯤)`,7000);await plCmLoad(c.id);render();});return;}
   if(a==='cmX'){const m=PLCM.list.find(x=>x.id===b.dataset.id);if(!m||!confirm('이 코트 옮기기 요청을 취소할까요? (이미 받은 코트가 있으면 취소되지 않습니다)'))return;
     run(async()=>{await plCmPut(c.id,m.id,m.app,{...m.req,cancel:true,cancelAt:Date.now()});await plCmLoad(c.id);toast('요청을 취소했습니다');});return;}
@@ -5312,8 +5315,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   if(a==='bulk'){const order=[];const L=plLetters(P);(plDiff(P).fresh).forEach(x=>{if(PL.sel.has(x.k))order.push(x.k);});L.forEach(x=>(P.lanes[x]||[]).forEach(k=>{if(PL.sel.has(k))order.push(k);}));
     plMove(order,PL.bulk.c,PL.bulk.pos,PL.bulk.at);PL.sel=new Set();plTouch();toast(`${order.length}개를 ${PL.bulk.c}코트로 옮겼습니다`);return;}});
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.plc||!PL.draft)return;const k=t.dataset.plc,P=PL.draft;
-  if(k==='cmFrom'){PL.cmf={...(PL.cmf||{}),from:t.value,to:''};render();return;}
-  if(k==='cmTo'){PL.cmf={...(PL.cmf||{}),to:t.value};render();return;}
+  if(k==='cmTo'){PL.cmf={...(PL.cmf||{}),to:t.value,pick:true};render();return;}
   if(k==='fc'){PL.f.c=t.value;render();return;}if(k==='fev'){PL.f.ev=t.value;render();return;}
   if(k==='bc'){PL.bulk.c=t.value;return;}if(k==='bp'){PL.bulk.pos=t.value;render();return;}if(k==='ba'){PL.bulk.at=Number(t.value)||1;return;}
   if(k==='sel'){if(t.checked)PL.sel.add(t.dataset.k);else PL.sel.delete(t.dataset.k);render();return;}
