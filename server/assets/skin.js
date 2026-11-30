@@ -369,7 +369,7 @@ const NSCR={idle:nIdle,live:nLive,score:nScore,rank:nRank,duel:nDuel,duelres:nDr
 /* ---------- 감싸기 ---------- */
 function install(){const cur=window.vDisplay;if(typeof cur!=='function')return false;if(cur.__sk)return true;
   if(!cur.__ksb)return false;if(APP==='poomsae'&&!cur.__kst)return false;   /* 금빛 전광판·테마를 감싼 다음에 */
-  const w=function(){try{let c=null;try{c=g('curOf')();}catch(e){}const th=skinFor(c);
+  const w=function(){try{let c=null;try{c=g('curOf')();}catch(e){}if(APP==='poomsae'&&c&&c.grp)return cur.apply(this,arguments); /* v1.8.37 4명 동시 시연은 전용 전광판 */const th=skinFor(c);
       /* v1.7.65 「기존 디자인」 대기 화면도 다른 디자인과 같은 글씨 크기 (프레스티지 금빛 대기 화면) */
       if(!th){let idle=false;try{idle=APP==='kyorugi'?!g('live')():!c;}catch(e){}if(idle&&SET().board!=='classic'){const F=window.KS_FIELD,court=(F&&F.court)||(window.KS_HOST&&KS_HOST.court)||'';
         const nm=SET().name||(APP==='kyorugi'?'겨루기 대회':APP==='gyeokpa'?'태권도 격파 대회':'품새 대회');const h=draw('pr',{scr:'idle',comp:nm,court,key:'idle'});if(h){const kb=(()=>{try{return g('KIOSK')?'':'<button data-act="go" data-r="admin-run">← 운영석</button>';}catch(e){return '';}})();return h.replace('<div class="sk-bg">','<div class="dctl" style="position:fixed;top:8px;right:10px;z-index:30">'+kb+'<button data-act="fullscreen">전체 화면</button></div><div class="sk-bg">');}}}

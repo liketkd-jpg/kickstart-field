@@ -1180,6 +1180,21 @@ html body .chip.kout{background:#E5484D!important;color:#fff!important;border-co
 
 .dsum{display:inline-flex;gap:6px;margin-left:8px;vertical-align:middle;flex-wrap:wrap}.dsum b{font-size:12px;padding:2px 8px;border-radius:999px;font-weight:800}.dsum .w{background:#2a3350;color:#fff}.dsum .d{background:#1f5f3c;color:#bff5d4}.dsum .l{background:#6b3d00;color:#ffd9a0}
 select#runDiv.rd-done{border-color:#3CC57E!important;box-shadow:0 0 0 2px rgba(60,197,126,.35)}select#runDiv.rd-later{border-color:#E8B04A!important;box-shadow:0 0 0 2px rgba(232,176,74,.35)}
+
+.gp .gpr{border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0;background:rgba(255,255,255,.03)}
+.gp .gpn{display:flex;align-items:center;gap:10px;margin-bottom:8px}.gp .gpn b{width:34px;height:34px;border-radius:50%;background:var(--gold,#D6B67C);color:#1A1306;display:inline-flex;align-items:center;justify-content:center;font-size:18px}
+.gp .gpn span{flex:1;display:flex;flex-direction:column}.gp .gpn .nm{font-size:22px;font-weight:900}.gp .gpn small{color:var(--muted)}.gp .gpn em{font-style:normal;font-size:26px;font-weight:900;color:var(--gold,#D6B67C);min-width:70px;text-align:right}
+.gp .gpo{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}.gp .gpb{min-height:56px;border-radius:12px;border:2px solid var(--line);background:transparent;color:inherit;font-size:22px;font-weight:900;cursor:pointer}
+.gp .gpb.on{background:var(--gold,#D6B67C);color:#1A1306;border-color:var(--gold,#D6B67C)}.gp .gpb.tk{opacity:.25;cursor:not-allowed;text-decoration:line-through}
+
+.board.gboard .gcards{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:18px;padding:18px 28px;flex:1}
+.board.gboard .gcard{border:2px solid rgba(255,255,255,.15);border-radius:22px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;background:rgba(255,255,255,.04);text-align:center}
+.board.gboard .gcard.top{border-color:#E8C26E;box-shadow:0 0 40px rgba(232,194,110,.35)}
+.board.gboard .gno{width:56px;height:56px;border-radius:50%;background:#E8C26E;color:#1A1306;font-size:30px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.board.gboard .gname{font-size:clamp(24px,2.6vw,54px);max-width:100%;overflow:hidden;text-overflow:ellipsis;font-weight:900;line-height:1.15;white-space:nowrap}.board.gboard .gteam{opacity:.75;font-size:18px}
+.board.gboard .gtot{font-size:clamp(54px,6vw,118px);font-weight:900;color:#E8C26E;line-height:1}.board.gboard .gtot small{font-size:.3em;margin-left:6px}
+.board.gboard .grk{font-size:clamp(24px,2.4vw,44px);font-weight:900}.board.gboard .gjs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.board.gboard .gjs span{background:rgba(255,255,255,.08);border-radius:10px;padding:3px 8px;font-size:15px}
+.board.gboard .gwhy{font-size:16px;color:#FFD27A;font-weight:800}
 </style>
 
 <header class="bar">
@@ -1713,7 +1728,7 @@ function stageRanking(d,st){
 const rowCmp=(d,st,x,y)=>tbCompare(x.agg,y.agg,`${d.id}_${st.key}_${x.id}`,`${d.id}_${st.key}_${y.id}`);
 /* 컷오프에서 지금 재경기가 필요한 선수들 (진출 경계 동점 또는 결선 입상 순위 동점) */
 function rematchNeed(d){
-  if(d.format==='tournament')return null;
+  if(d.format==='tournament'||isGrp(d))return null;
   const st=curStage(d);
   if(nextStage(d,st.key)){const p=advancePlan(d);return p.tie&&p.need?{ids:p.tie,n:p.need,why:'진출 경계'}:null;}
   const r0=stageRanking(d,st);if(!r0.length||!r0.every(x=>x.agg))return null;const r=r0.filter(x=>!x.wd);
@@ -1743,6 +1758,7 @@ function bracketRounds(div){
 }
 /* 호출 단위: 컷오프는 선수(팀) 1명, 토너먼트는 청·홍이 동시에 연기 */
 function callsOf(div){
+  if(isGrp(div))return grpPlan(div).calls;
   const P=pCount(div);
   if(div.format==='tournament'){
     const rounds=bracketRounds(div),R=rounds.length,out=[];
@@ -2164,6 +2180,7 @@ function stageChips(d){
 }
 /* 컷오프 다음 단계 진출자 계산 (제7조 지침, 제14조 5항 동점 처리) */
 function advancePlan(d){
+  if(isGrp(d))return {final:true};
   const st=curStage(d),NX=nextStage(d,st.key);if(!NX)return {final:true};
   const ranking0=stageRanking(d,st);
   const done=ranking0.every(x=>x.agg),ranking=ranking0.filter(x=>!x.wd);
@@ -2346,7 +2363,7 @@ function aBoard(){
   /* 왼쪽: 진행 순서 */
   const left=`<div class="col">
     <div class="panel bp"><label class="field"><span class="label">부문 ${divSumHtml(divsOfType())}</span>${ptypeSeg()}<select id="runDiv" data-on="runDiv" class="rd-${divStat(S.divs.find(x=>x.id===ui.div)||{})}">${divOptions(ui.div)}</select></label>
-      <div class="row between"><span class="small muted">${div.format==='tournament'?'토너먼트':'컷오프'} · 경기 ${doneN}/${calls.length} 완료</span>${stageChips(div)}</div>
+      <div class="row between"><span class="small muted">${isGrp(div)?({group:'4명 동시 → 순위',group2:'4명 동시 → 2명 결승'})[CMODE(div)]:div.format==='tournament'?'토너먼트':'컷오프'} · 경기 ${doneN}/${calls.length} 완료</span>${stageChips(div)}</div>
       ${isTeamType(div.type)?'':`<div class="seg" title="이 부문의 품새 수">${[1,2].map(v=>`<button class="${pCount(div)===v?'on':''}" data-act="${divHasResults(div)?'armed':'divPoomsae'}" data-do="divPoomsae" data-id="${div.id}" data-v="${v}">품새 ${v}개</button>`).join('')}</div>`}
       ${advanceBox(div)}
       <div class="row between" style="gap:8px;flex-wrap:wrap">${isLater(div)?'<span class="chip warn">⏸ 나중에 할 조 · 다른 조를 마친 뒤 자동으로 부릅니다</span>':'<span class="small" style="color:#FFD27A;font-weight:700" title="조 전체가 늦으면 ⏸ 단추 · 한 명만 늦으면 아래 진행 순서에서 다음 선수 「호출」">한 명만 늦으면 → 아래 목록 「호출」</span>'}<button class="btn" style="background:#3a2a08;border:2px solid #E8B04A;color:#FFD27A;font-weight:800;font-size:15px;padding:8px 14px" data-act="divLater" data-id="${div.id}">${isLater(div)?'▶ 나중에 해제':'⏸ 이 조 나중에'}</button></div></div>
@@ -2481,6 +2498,7 @@ function runPanel(st,cur){
 }
 function rankDiv(d){const r=rankDiv0(d);return COMM()?r.map(x=>x&&x.rank>3?{...x,rank:3}:x):r;}
 function rankDiv0(d){
+  if(isGrp(d))return grpPlan(d).rows;
   if(d.format==='tournament'){
     const rounds=bracketRounds(d),R=rounds.length;if(!R)return [];
     const rows=[],fin=rounds[R-1][0];
@@ -2639,6 +2657,7 @@ function vJudge(){
       ${cur.entries.map(e=>{const m=sentDoc(e),s=sendState(idOf(e)),[cls,lbl]=SEND_LABEL[s];return `<div class="sum"><span>${e.side?sideName(e.side)+' ':''}${esc(e.name)} <span class="chip ${cls}">${lbl}</span></span><span class="n">${m?`${fmt1(m.a)} + ${fmt1(m.b)} = ${fmt1(m.a+m.b)}`:'—'}</span></div>`;}).join('')}
       ${revealed?'<span class="muted small">운영석에서 다음 경기를 호출하면 새 채점표가 열립니다.</span>':'<button class="btn" data-act="editScore">점수 고치기</button>'}</div></div>`;
   }
+  if(cur.grp)return grpPad(cur,banner,myJudge,st);
   /* ===== 한 화면 채점표: 모든 평가 항목을 스크롤 없이 한눈에 ===== */
   if(ui.jTabCall!==cur.callId+'|'+(st.epoch||0)){ui.jTabCall=cur.callId+'|'+(st.epoch||0);ui.jTab=0;}
   const two=cur.entries.length===2,ti=two?Math.min(ui.jTab||0,1):0;
@@ -2809,7 +2828,7 @@ function pbanHtml(cur){
    ③ 몇 초 뒤: "이름 ○점 · 현재 ○위"와 지금까지 연기한 선수 전원의 순위표(순위가 바뀌는 모습) */
 const CB_SCORE_MS=7000;
 /* v1.7.55 메달(금·은·동)은 그 조·단계의 모든 선수가 끝난 뒤에만 보여 줌 (예선처럼 다음 단계가 있으면 메달 없이 순위·진출선만) */
-function medalOn(d,st){try{if(!d)return false;st=st||curStage(d);const p=advancePlan(d);if(p&&!p.final&&!COMM())return false; /* v1.8.9 생활체육 4명 1조: 조 결과가 곧 메달 (격파와 같게) */const r=stageRanking(d,st).filter(x=>!x.wd);return r.length>0&&r.every(x=>x.agg);}catch(e){return false;}} /* 기권 선수는 빼고 판단 */
+function medalOn(d,st){try{if(!d)return false;if(isGrp(d))return grpPlan(d).ended;st=st||curStage(d);const p=advancePlan(d);if(p&&!p.final&&!COMM())return false; /* v1.8.9 생활체육 4명 1조: 조 결과가 곧 메달 (격파와 같게) */const r=stageRanking(d,st).filter(x=>!x.wd);return r.length>0&&r.every(x=>x.agg);}catch(e){return false;}} /* 기권 선수는 빼고 판단 */
 const medalMax=()=>COMM()?4:3;
 function stageRanked(d,st){const sr=stageRanking(d,st).filter(x=>x.agg&&!x.wd);let rank=0;sr.forEach((x,j)=>{const t=j?rowCmp(d,st,sr[j-1],x):null;if(j===0||t.c!==0)rank=j+1;x.rank=rank;});return sr;}
 function cbRanking(d,st,cur,revAt){
@@ -2863,6 +2882,14 @@ function vDisplay(){
   const dots=e=>{const g=sent(e);return `<div class="bdots">${Array.from({length:N},(_,i)=>`<div class="bdot ${g.has(i+1)?'done':''}">${i+1}심<span class="small">${g.has(i+1)?'완료':'채점 중'}</span></div>`).join('')}</div>`;};
   const jrow=res=>`<div class="bdots">${res.judges.map(j=>`<div class="bdot done">${j.judge}심<span class="sc"><span class="${j.dropA?'drop':'cnt'}">${fmt1(j.a)}</span> · <span class="${j.dropB?'drop':'cnt'}">${fmt1(j.b)}</span></span></div>`).join('')}</div>`;
   const head=`<div class="dhead"><span class="div">${esc(cur.divName)} · ${esc(cur.label)}</span><span class="div">${sh.label} · ${N}심제</span></div>`;
+  if(cur.grp){/* v1.8.37 4명 동시 시연 전광판: 선수마다 합계 · 공개 뒤 순위 · 심판 점수 */
+    const d=S.divs.find(x=>x.id===cur.divId),P=d&&revealed?grpPlan(d):null,st0=revealed?gStats(cur.entries.map(e=>({id:e.athleteId,pid:e.perfId}))):null;
+    const rk={};if(st0){const o=st0.slice().sort(gCmp);o.forEach((x,i)=>{rk[x.id]=i&&gCmp(o[i-1],x)===0?rk[o[i-1].id]:i+1;});}
+    const semi=revealed&&cur.stage==='semi'&&!cur.rm,fin=P&&P.ended,rowOf=id=>P&&P.rows.find(r=>r.id===id),medal=r=>r==null?'':r===1?'🥇':r===2?'🥈':'🥉';
+    return `<div class="board gboard">${ctl}<div class="colorband none"></div>${head}${revealed?'':clock}<div class="gcards" style="--n:${cur.entries.length}">${cur.entries.map((e,i)=>{const x=st0&&st0.find(q=>q.id===e.athleteId),R=fin?rowOf(e.athleteId):null,r=R?R.rank:rk[e.athleteId];
+      return `<div class="gcard ${x&&rk[e.athleteId]===1?'top':''}"><div class="gno">${i+1}</div><div class="gname">${esc(e.name)}</div><div class="gteam">${esc(e.team||'')}</div>
+        ${x?`<div class="gtot">${x.total}<small>점</small></div><div class="grk">${semi&&r?(r<=2?'➜ 결승 진출':'🥉 동메달'):fin?medal(R&&R.rank)+' '+(R&&R.rank?Math.min(R.rank,3)+'위':''):r?r+'위':''}</div>
+          <div class="gjs">${(x.r.judges||[]).map(j=>`<span>${j.judge}심 <b>${j.a}</b></span>`).join('')}</div>${x.trim?'<div class="small" style="opacity:.7">가장 높은·낮은 점수 하나씩 빼고 합계</div>':''}${R&&R.note?`<div class="gwhy">${esc(R.note)}</div>`:''}`:`<div class="vgap"></div>${dots(e)}`}</div>`;}).join('')}</div></div>`;}
   if(cur.entries.length===2){
     const [rb,rr]=cur.entries.map(e=>revealed?S.results[e.perfId]:null);
     const mv=revealed?matchVerdict(cur,e=>S.results[e.perfId]):{win:null,why:''};let win=mv.win,why=mv.why;
@@ -2994,7 +3021,7 @@ function maybeAutoAdvance(){
    예선 → 결선처럼 같은 부문에 다음 단계가 남았으면 넘어가지 않습니다. */
 const flowNum=d=>{const m=/^(\d{1,3})\s/.exec(d.name||'');return m?+m[1]:9999;};
 function flowOrder(){return S.divs.map((d,i)=>({d,i})).sort((a,b)=>(flowNum(a.d)-flowNum(b.d))||(a.i-b.i)).map(x=>x.d);}
-function flowEnded(d){const c=callsOf(d);if(!c.length||!c.every(callDone))return false;if(d.format==='tournament')return true;
+function flowEnded(d){if(isGrp(d))return grpPlan(d).ended;const c=callsOf(d);if(!c.length||!c.every(callDone))return false;if(d.format==='tournament')return true;
   const st=curStage(d);if(st.pending||nextStage(d,st.key))return false;return !rematchNeed(d);}
 /* v1.7.85 「⏸ 이 조 나중에」: 표시한 조는 건너뛰고, 뒤쪽 조를 다 마치면 앞에서 건너뛴 조 → 미뤄 둔 조 순서로 다시 부름 */
 const isLater=d=>!!(d&&(SET().later||{})[d.id]);
@@ -3014,7 +3041,7 @@ function flowStrip(div,cur){if(!window.KSFLOW||!div)return '';const calls=callsO
     const sc=c.entries.length===1?(S.results[c.entries[0].perfId]?(S.results[c.entries[0].perfId].wd?'기권':fmt3(S.results[c.entries[0].perfId].final)):''):(()=>{const v=matchVerdict(c,e=>S.results[e.perfId]);return done&&v&&v.win?(v.win==='blue'?'청 승':'홍 승'):'';})();
     return {no:c.no||i+1,names:c.entries.map(e=>({t:aName(e.athleteId),side:e.side||''})),team:c.entries.length===1?(athlete(c.entries[0].athleteId)||{}).team||'':'',sc,out:!done&&c.entries.length===1&&isOut(div.name,aName(c.entries[0].athleteId),(athlete(c.entries[0].athleteId)||{}).team),state:on?'cur':done?'done':''};});
   const inf=flowInfo(),nx=inf&&inf.n?inf.n.name.replace(/^\d{1,3}\s+/,''):(flowEnded(div)?((flowNextDiv(div)||{}).name||'').replace(/^\d{1,3}\s+/,''):'');
-  return KSFLOW.strip({title:div.name.replace(/^\d{1,3}\s+/,''),stage:div.format==='tournament'?'토너먼트':(stagesOf(div).length>1||nextStage(div,st.key)?STAGES[st.key]:''),done:calls.filter(callDone).length,total:calls.length,items,auto:SET().autoDiv!=='manual',next:nx});}
+  return KSFLOW.strip({title:div.name.replace(/^\d{1,3}\s+/,''),stage:isGrp(div)?({group:'4명 동시 → 순위',group2:'4명 동시 → 2명 결승'})[CMODE(div)]:div.format==='tournament'?'토너먼트':(stagesOf(div).length>1||nextStage(div,st.key)?STAGES[st.key]:''),done:calls.filter(callDone).length,total:calls.length,items,auto:SET().autoDiv!=='manual',next:nx});}
 function maybeAutoNext(){
   if(KIOSK||!(routeNow().startsWith('admin')||SOLO()))return;
   const inf=autoNextInfo();if(!inf||NEXT_KEY===inf.key)return;NEXT_KEY=inf.key;
@@ -3190,7 +3217,7 @@ async function makeBracketPdf(divs,filename){
 
 const bkIsTournament=d=>d.format==='tournament';
 const bkSub=d=>{const n=(d.order||[]).length,ev=d.event&&d.event!=='ind';
-  return `${SHEETS[d.type].label} · ${EVENTS[d.event||'ind']} · ${n}${ev?'팀':'명'}${pCount(d)>1?' · 품새 2개':''} · ${d.format==='tournament'?'토너먼트':`컷오프 ${STAGES[curStage(d).key]} 출전 순서`}`;};
+  return `${SHEETS[d.type].label} · ${EVENTS[d.event||'ind']} · ${n}${ev?'팀':'명'}${pCount(d)>1?' · 품새 2개':''} · ${isGrp(d)?({group:'4명 동시 → 순위',group2:'4명 동시 → 2명 결승'})[CMODE(d)]:d.format==='tournament'?'토너먼트':`컷오프 ${STAGES[curStage(d).key]} 출전 순서`}`;};
 const bkListRows=d=>curStage(d).order.map((id,i)=>{const a=athlete(id);return [i+1,a?a.name:'(삭제됨)',a?a.team||'':'',a&&a.members?a.members:''];});
 const bkListCols=d=>d.event&&d.event!=='ind'?[{h:'순번',w:.08},{h:'팀명',w:.24},{h:'소속',w:.3},{h:'팀원',w:.38}]:[{h:'순번',w:.1},{h:'이름',w:.35},{h:'소속',w:.55}];
 /* ===================== 동작 ===================== */
@@ -3205,7 +3232,7 @@ async function callIt(callId){
     :d.type==='team100'?{min:s.teamMin||0,max:s.teamMax??360,running:false,startedAt:0,elapsed:0}
     :{min:0,max:s.recMax,running:false,startedAt:0,elapsed:0};
   await saveState({status:'open',epoch:(st.epoch||0)+1,deduction:{},timer,calledAt:Date.now(),
-    current:{callId:c.callId,divId:d.id,divName:d.name,label:c.label,type:d.type,judgeCount:JN(d.type),stage:c.stage||null,k:c.k||1,rm:c.rm||0,unit:c.unit||null,
+    current:{callId:c.callId,grp:c.grp?1:0,divId:d.id,divName:d.name,label:c.label,type:d.type,judgeCount:JN(d.type),stage:c.stage||null,k:c.k||1,rm:c.rm||0,unit:c.unit||null,
       entries:c.entries.map(e=>{const a=athlete(e.athleteId);return {...e,name:a?a.name:'',team:a?a.team:'',members:a&&a.members?a.members:''};})}});
 }
 /* 심판 자리(번호) 잡기: 다른 기기가 쓰고 있으면 'taken' */
@@ -3349,10 +3376,91 @@ function commPanel(){
     <div class="seg"><button class="${rem==='small'?'on':''}" data-act="${on?act:'commSet'}" data-do="commSet" data-k="commRem" data-v="small">고르게 나누기 (6명 3·3)</button><button class="${rem==='merge'?'on':''}" data-act="${on?act:'commSet'}" data-do="commSet" data-k="commRem" data-v="merge">5명 조로 합치기</button></div>
     <span class="small muted">예: 9명 → ${ex(9)}, 10명 → ${ex(10)}, 11명 → ${ex(11)}. 켜면 부문마다 4명(팀)씩 자동으로 조를 나눕니다(같은 도장은 되도록 다른 조로). 조마다 1등 금, 2등 은, 3~5등 동메달이며 상장에는 3위로 표시됩니다. 4명이 안 되는 조도 시상합니다.${S.roster.length?` 지금 선수로는 ${bases.size}개 부문 → ${nG}개 조입니다.`:''}${on?' 이미 점수가 있는 조는 다시 나누지 않습니다.':''}</span>
     ${risky?'<span class="chip warn" style="white-space:normal">점수가 있는 부문이 있습니다. 끄거나 방식을 바꾸면 조 편성이 바뀔 수 있어 한 번 더 확인합니다.</span>':''}
-    ${COMM()&&(SET().format||'cutoff')!=='tournament'?'<span class="small">4명 1조 토너먼트(1·2번, 3·4번 대결 → 이긴 선수끼리 결승)로 하시려면 위 「새 부문의 기본 경기 방식」을 토너먼트로 바꿔 주세요. 지정 품새표의 「예선」은 토너먼트 첫 경기(준결승)에도 적용됩니다.</span>':''}
+    ${on?grpPanel():''}
+    ${COMM()&&(SET().commMode||'tour')==='tour'&&(SET().format||'cutoff')!=='tournament'?'<span class="small">4명 1조 토너먼트(1·2번, 3·4번 대결 → 이긴 선수끼리 결승)로 하시려면 위 「새 부문의 기본 경기 방식」을 토너먼트로 바꿔 주세요. 지정 품새표의 「예선」은 토너먼트 첫 경기(준결승)에도 적용됩니다.</span>':''}
   </div>`;
 }
+/* ===================== v1.8.37 생활체육 품새 경기 방식 (4명 동시 시연) =====================
+   tour   = 기존 (부문 경기 방식대로: 2명씩 토너먼트 또는 1명씩)
+   group  = 4명 동시 시연 → 한 번에 순위 (1등 금 · 2등 은 · 나머지 동)
+   group2 = 4명 동시 시연 → 상위 2명 결승(다시 함께 시연 → 금·은) · 떨어진 2명 동
+   채점: 심판 한 화면에 조 선수 모두 · 선수마다 1~10점(정수) · 한 심판은 같은 점수를 두 번 못 줌 · 감점 없음
+   순위: 심판 점수 합계 (심판 5명 이상이면 선수마다 가장 높은·낮은 점수 하나씩 빼고)
+   동점: commTie = firsts → ① 1등 점수를 준 심판 수 ② 가장 높은 점수를 뺀 합계 ③ 그래도 같으면 재시연 / redo → 바로 재시연
+   메달이 갈리지 않는 동점(예: 3등끼리)은 재시연하지 않음 · 경기를 시작한 조는 방식을 바꿔도 그대로 (d.gmode) */
+const CMODE=d=>(d&&d.gmode)||SET().commMode||'tour';
+const isGrp=d=>!!d&&COMM()&&!isTeamType(d.type)&&(CMODE(d)==='group'||CMODE(d)==='group2');
+const GTIE=()=>SET().commTie==='redo'?'redo':'firsts';
+function gStats(list){const R=list.map(x=>({id:x.id,r:S.results[x.pid]}));if(R.some(x=>!x.r))return null;
+  const js=new Map();R.forEach(x=>(x.r.judges||[]).forEach(j=>{if(!js.has(j.judge))js.set(j.judge,[]);js.get(j.judge).push({id:x.id,v:Number(j.a)||0});}));
+  const top={};js.forEach(a=>{const m=Math.max(...a.map(q=>q.v));a.filter(q=>q.v===m).forEach(q=>top[q.id]=(top[q.id]||0)+1);});
+  return R.map(x=>{const v=(x.r.judges||[]).map(j=>Number(j.a)||0).sort((a,b)=>a-b),tr=v.length>=5?v.slice(1,-1):v,tot=sum(tr);
+    return {id:x.id,wd:!!x.r.wd,total:tot,firsts:top[x.id]||0,dh:tot-(tr.length?tr[tr.length-1]:0),r:x.r,vals:v,trim:v.length>=5};});}
+const gCmp=(a,b)=>{if(a.wd!==b.wd)return a.wd?1:-1;if(b.total!==a.total)return b.total-a.total;if(GTIE()==='firsts'){if(b.firsts!==a.firsts)return b.firsts-a.firsts;if(b.dh!==a.dh)return b.dh-a.dh;}return 0;};
+function gWhy(a,b){if(a.total!==b.total)return '';if(a.firsts!==b.firsts)return `합계 동점 ${a.total}점 · 1등 점수 ${a.firsts}개 대 ${b.firsts}개`;if(a.dh!==b.dh)return `합계 동점 · 1등 점수 수도 같아 가장 높은 점수를 뺀 합계 ${a.dh} 대 ${b.dh}`;return '';}
+/* 한 번의 동시 시연(base) 순위 · 메달이 갈리는 동점이면 재시연 호출을 붙이고 그 결과로 가름 */
+function gRank(d,base,ids,lvl,matters,off,calls,label,stage){
+  const pid=id=>lvl?`${base}R${lvl}_${id}`:`${base}_${id}`;
+  const st=gStats(ids.map(id=>({id,pid:pid(id)})));if(!st)return null;
+  st.sort(gCmp);const B=[];st.forEach((x,i)=>{if(i&&gCmp(st[i-1],x)===0)B[B.length-1].push(x);else B.push([x]);});
+  st.forEach((x,i)=>{if(i){const w=gWhy(st[i-1],x);if(w){x.why=x.why||w;st[i-1].why=st[i-1].why||w;}}});
+  const out=[];let p=off;
+  for(const b of B){const bid=b.map(x=>x.id);
+    if(b.length>1&&!b[0].wd&&matters(p,b.length)&&lvl<RM_MAX){
+      calls.push(gCall(d,base,lvl+1,bid,label,stage));
+      const sub=gRank(d,base,bid,lvl+1,matters,p,calls,label,stage);
+      if(sub)out.push(...sub.map(x=>({...x,why:x.why||`합계 동점 → 재시연${lvl+1>1?` ${lvl+1}차`:''}으로 가름`})));else out.push(...b.map(x=>({...x,tie:bid})));}
+    else out.push(...b.map(x=>b.length>1?{...x,same:true}:x));
+    p+=b.length;}
+  return out;}
+function gCall(d,base,lvl,ids,label,stage){return {callId:lvl?`${base}R${lvl}_${ids[0]}`:base,divId:d.id,type:d.type,k:1,rm:lvl||0,stage,unit:stage+(lvl?`_R${lvl}`:''),grp:1,
+  label:label+(lvl?` · 재시연${lvl>1?` ${lvl}차`:''} (${ids.length}명)`:''),entries:ids.map(id=>({perfId:lvl?`${base}R${lvl}_${id}`:`${base}_${id}`,athleteId:id,side:null}))};}
+const G_FIN=(p,n)=>p<2,G_ADV=(p,n)=>p<=1&&p+n>=3;
+function grpPlan(d){const ids=(d.order||[]).slice(),calls=[],rows=[];if(!ids.length)return {calls,rows,ended:false};
+  const two=CMODE(d)==='group2'&&ids.length>2,b1=`${d.id}_g1`,L1=two?`${ids.length}명 동시 시연 (결승 진출 2명)`:`${ids.length}명 동시 시연`;
+  calls.push(gCall(d,b1,0,ids,L1,two?'semi':'final'));
+  const r1=gRank(d,b1,ids,0,two?G_ADV:G_FIN,0,calls,L1,two?'semi':'final');
+  const okDone=()=>calls.every(callDone);
+  if(!two){if(!r1)return {calls,rows:ids.map(id=>({rank:null,id,agg:null,stage:'조 순위'})),ended:false};
+    let rank=0;r1.forEach((x,j)=>{if(x.wd){rows.push({rank:null,id:x.id,agg:gAgg(x),stage:'조 순위',note:'기권'});return;}
+      const prev=j?r1[j-1]:null;if(!prev||gCmp(prev,x)!==0||!(x.tie||x.same))rank=j+1;rows.push({rank,id:x.id,agg:gAgg(x),stage:'조 순위',note:x.why||''});});
+    return {calls,rows,ended:okDone()&&!r1.some(x=>x.tie)};}
+  if(!r1||r1.some(x=>x.tie))return {calls,rows:ids.map(id=>({rank:null,id,agg:null,stage:'예선'})),ended:false};
+  const top=r1.filter(x=>!x.wd).slice(0,2).map(x=>x.id),fin=ids.filter(id=>top.includes(id)),bf=`${d.id}_gf`,LF='결승 (2명 동시 시연)';
+  if(fin.length<2){r1.forEach((x,j)=>rows.push({rank:x.wd?null:j+1,id:x.id,agg:gAgg(x),stage:'예선',note:x.wd?'기권':x.why||''}));return {calls,rows,ended:okDone()};}
+  calls.push(gCall(d,bf,0,fin,LF,'final'));const rf=gRank(d,bf,fin,0,G_FIN,0,calls,LF,'final');
+  if(rf)rf.forEach((x,j)=>rows.push({rank:x.wd?null:x.tie?1:j+1,id:x.id,agg:gAgg(x),stage:'결승',note:x.wd?'기권':x.why||''}));else fin.forEach(id=>rows.push({rank:null,id,agg:null,stage:'결승'}));
+  r1.filter(x=>!fin.includes(x.id)).forEach(x=>rows.push({rank:x.wd?null:3,id:x.id,agg:gAgg(x),stage:'예선',note:x.wd?'기권':''}));
+  return {calls,rows,ended:okDone()&&!!rf&&!rf.some(x=>x.tie)};}
+const gAgg=x=>x?{...x.r,final:x.total,a:x.total,b:0,deduction:0,gTotal:x.total,gFirsts:x.firsts,gVals:x.vals,gTrim:x.trim}:null;
+/* 방식 바꾸기: 점수가 있는 조는 원래 방식 그대로 잠금 · 4명 동시로 바꾸면 시작 전 조의 토너먼트는 쉬어 둠(fmt0) */
+async function grpSetMode(mode){if(!['tour','group','group2'].includes(mode))return;const old=SET().commMode||'tour';if(old===mode)return;
+  const ds=S.divs.map(d=>{if(divHasResults(d))return d.gmode?d:{...d,gmode:old};const x={...d};delete x.gmode;
+    if(mode!=='tour'&&x.format==='tournament'){x.fmt0='tournament';x.format='cutoff';}if(mode==='tour'&&x.fmt0){x.format=x.fmt0;delete x.fmt0;}return x;});
+  await saveDivs(ds);S.settings={...SET(),commMode:mode};await saveSettings(S.settings);addLog('설정','생활체육 품새 경기 방식',{tour:'기존',group:'4명 동시 → 순위',group2:'4명 동시 → 2명 결승'}[mode]);render();}
+async function grpSetTie(v){S.settings={...SET(),commTie:v==='redo'?'redo':'firsts'};await saveSettings(S.settings);render();}
+function grpPanel(){const m=SET().commMode||'tour',t=GTIE(),locked=S.divs.filter(d=>d.gmode&&d.gmode!==m).length;
+  return `<div class="field"><span class="label">생활체육 품새 경기 방식</span>
+    <div class="seg"><button class="${m==='tour'?'on':''}" data-act="grpMode" data-v="tour">기존 (2명씩 토너먼트 · 1명씩)</button><button class="${m==='group'?'on':''}" data-act="grpMode" data-v="group">4명 동시 → 순위 (금·은·동·동)</button><button class="${m==='group2'?'on':''}" data-act="grpMode" data-v="group2">4명 동시 → 2명 결승</button></div>
+    <span class="small muted">4명 동시: 심판 한 화면에 조 선수가 모두 나오고 선수마다 1~10점을 줍니다(감점 없음 · 한 심판은 같은 점수를 두 번 못 줌). 심판 점수 합계로 순위를 정합니다(심판 5명 이상이면 선수마다 가장 높은·낮은 점수 하나씩 빼고).${locked?` · 이미 시작한 조 ${locked}개는 원래 방식 그대로 진행합니다.`:''}</span>
+    ${m!=='tour'?`<span class="label" style="margin-top:6px">동점 규칙</span><div class="seg"><button class="${t==='firsts'?'on':''}" data-act="grpTie" data-v="firsts">1등 점수 수로 가름 (이유 표시)</button><button class="${t==='redo'?'on':''}" data-act="grpTie" data-v="redo">무조건 재시연</button></div>
+    <span class="small muted">${t==='firsts'?'합계가 같으면 ① 1등 점수를 준 심판이 더 많은 선수 ② 그것도 같으면 가장 높은 점수를 뺀 합계 ③ 그래도 같으면 두 선수만 재시연. 결과표·전광판에 이유를 함께 보여 줍니다.':'합계가 같으면 그 선수들만 바로 다시 함께 시연합니다.'} 메달이 갈리지 않는 동점(동메달끼리)은 재시연하지 않습니다.</span>`:''}
+  </div>`;}
+/* 심판 패드: 조 선수 모두 · 1~10점 */
+function grpPad(cur,banner,myJudge,st){const key=cur.callId+'|'+(st.epoch||0);if(!ui.gd||ui.gd.k!==key){ui.gd={k:key,v:{}};cur.entries.forEach(e=>{const m=curScores().find(x=>x._id===`${e.perfId}__j${myJudge}`);if(m&&m.a)ui.gd.v[e.perfId]=Number(m.a);});}
+  const V=ui.gd.v,used=new Map();Object.entries(V).forEach(([p,v])=>used.set(v,p));const miss=cur.entries.filter(e=>!V[e.perfId]).length;
+  const row=(e,i)=>`<div class="gpr"><div class="gpn"><b>${i+1}</b><span><span class="nm">${esc(e.name)}</span><small>${esc(e.team||'')}</small></span><em>${V[e.perfId]?V[e.perfId]+'점':'—'}</em></div>
+    <div class="gpo">${Array.from({length:10},(_,k)=>{const v=k+1,on=V[e.perfId]===v,tk=used.has(v)&&used.get(v)!==e.perfId;return `<button class="gpb ${on?'on':''} ${tk?'tk':''}" data-act="gpick" data-p="${e.perfId}" data-v="${v}" ${tk?'disabled':''}>${v}</button>`;}).join('')}</div></div>`;
+  return `<div class="jsheet gp">${banner}<div class="jtop2"><span class="chip live">${myJudge}심</span><span class="jmeta">${esc(cur.divName)} · ${esc(cur.label)}</span><span class="timer" data-timer>${cdText(ST().timer)}</span>${fsBtn(true)}</div>
+    <div class="small muted" style="padding:4px 2px">선수마다 1~10점 · 감점 없음 · <b>같은 점수는 한 번만</b> 줄 수 있습니다 (회색 = 다른 선수에게 이미 준 점수)</div>
+    ${cur.entries.map(row).join('')}<div class="jfoot"><button class="btn primary big" data-act="gsubmit" ${miss?'disabled':''}>${miss?`아직 ${miss}명 점수 없음`:'점수 보내기'}</button></div></div>`;}
 const ACT={
+  grpMode:b=>grpSetMode(b.dataset.v),grpTie:b=>grpSetTie(b.dataset.v),
+  gpick:b=>{const p=b.dataset.p,v=Number(b.dataset.v);if(!ui.gd)return;const V=ui.gd.v;if(V[p]===v)delete V[p];else{if(Object.entries(V).some(([q,x])=>q!==p&&x===v))return;V[p]=v;}render();},
+  gsubmit:async()=>{const st=ST(),cur=curOf();if(!cur||!ui.gd)return;if(st.status==='revealed'){toast('이미 점수가 공개되었습니다');return;}const V=ui.gd.v;
+    if(cur.entries.some(e=>!V[e.perfId]))return;const vs=cur.entries.map(e=>V[e.perfId]);if(new Set(vs).size!==vs.length){toast('같은 점수를 두 번 줄 수 없습니다');return;}
+    for(const e of cur.entries)OUTBOX[`${e.perfId}__j${myJudge}`]={perfId:e.perfId,callId:cur.callId,epoch:st.epoch||0,judge:myJudge,type:cur.type,a:V[e.perfId],b:0,items:{},ded:[],jd:[],g:1};
+    saveOutbox();ui.editing=false;render();await flushOutbox();if(Object.keys(OUTBOX).length)toast('점수를 이 기기에 보관했습니다. 연결되면 자동으로 보냅니다');},
   sepSet:b=>sepSet(b.dataset.v==='1'),
   commSet:b=>commSet({[b.dataset.k]:b.dataset.k==='comm'?b.dataset.v==='1':b.dataset.v}),
   ptype:b=>{ui.ptype=b.dataset.v;const L=divsOfType();const fix=k=>{if(L.length&&!L.find(d=>d.id===ui[k]))ui[k]=L[0].id;};fix('div');fix('drawDiv');fix('resDiv');render();},
@@ -3818,7 +3926,7 @@ function downloadTemplate(){const bin=atob(TPL_B64),u=new Uint8Array(bin.length)
 function exportResults(){
   if(!window.XLSX)return toast('엑셀 도구를 불러오지 못했습니다');
   const rows=[['부문','종목','구분','경기방식','순위','단계','이름','팀원','소속','정확도/기술력','표현력/연출력','감점','최종점수','동점 처리']];
-  S.divs.forEach(d=>rankDiv(d).forEach(x=>{const a=athlete(x.id);rows.push([d.name,SHEETS[d.type].label,EVENTS[d.event||'ind'],d.format==='tournament'?'토너먼트':'컷오프',x.rank??'',x.stage||'',a?.name||'',a?.members||'',a?.team||'',x.agg&&!x.wd?x.agg.a:'',x.agg&&!x.wd?x.agg.b:'',x.agg&&!x.wd?x.agg.deduction:'',x.wd?'기권':x.agg?x.agg.final:'미실시',x.note||'']);}));
+  S.divs.forEach(d=>rankDiv(d).forEach(x=>{const a=athlete(x.id);rows.push([d.name,SHEETS[d.type].label,EVENTS[d.event||'ind'],isGrp(d)?({group:'4명 동시 → 순위',group2:'4명 동시 → 2명 결승'})[CMODE(d)]:d.format==='tournament'?'토너먼트':'컷오프',x.rank??'',x.stage||'',a?.name||'',a?.members||'',a?.team||'',x.agg&&!x.wd?x.agg.a:'',x.agg&&!x.wd?x.agg.b:'',x.agg&&!x.wd?x.agg.deduction:'',x.wd?'기권':x.agg?x.agg.final:'미실시',x.note||'']);}));
   const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:24},{wch:10},{wch:8},{wch:10},{wch:6},{wch:8},{wch:14},{wch:20},{wch:14},{wch:12},{wch:12},{wch:6},{wch:10}];
   const detail=[['부문','경기','청/홍','이름','심판','정확도/기술력','표현력/연출력','제외(최고·최저)','최종','수정됨']];
   Object.values(S.results).forEach(r=>r.judges.forEach(j=>detail.push([r.divName,r.label,sideName(r.side),r.name,j.judge+'심',j.a,j.b,[j.dropA?'A':'',j.dropB?'B':''].filter(Boolean).join(','),r.final,r.edited?'예':''])));
@@ -7445,7 +7553,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 
 function install(){
   const cur=window.vDisplay;if(typeof cur!=='function')return false;if(cur.__kst)return true;if(!cur.__ksb)return false;   /* 금빛 전광판(board.js)을 감싼 다음에 */
-  const w=function(){const th=isPm()&&active();if(th){loadFonts();const h=draw(th);if(h)return h;}return cur.apply(this,arguments);};
+  const w=function(){let gc=null;try{gc=g('curOf')();}catch(e){}const th=!(gc&&gc.grp)&&isPm()&&active();if(th){loadFonts();const h=draw(th);if(h)return h;}return cur.apply(this,arguments);};
   w.__kst=true;w.__ksb=true;window.vDisplay=w;try{g('render')();}catch(e){}return true;}
 /* 설정 화면: 「전광판 디자인」 고르기 */
 function installSet(){const o=window.aSettings;if(typeof o!=='function')return false;if(o.__kst)return true;

@@ -44,6 +44,7 @@
         if(Number(C.courtNum)>0)p.courtNum=Number(C.courtNum)===2; /* v1.8.15 전광판 코트 이름 A코트/1코트 */
         if(Number(C.outPts)>0)p.outPts=Number(C.outPts); /* v1.8.0 장외 감점 (1심 패드) */
         if(C.std==='comm'&&Number(C.commN)>=2)p.commN=Number(C.commN); /* 생활체육 한 조 인원 */
+        if(C.std==='comm'&&APPK==='poomsae'&&/^(firsts|redo)$/.test(C.commTie||''))p.commTie=C.commTie; /* v1.8.37 4명 동시 시연 동점 규칙 */
         if(APPK==='poomsae'){const P=R.poomsae||{},T=P.types||{};
           p.typeJudges={};p.typeFormat={};p.typePoom={};p.typeCut={};p.typeAdv={};
           PT.forEach(t=>{const v=T[t]||{};if(v.judges)p.typeJudges[t]=num(v.judges,5);if(v.format)p.typeFormat[t]=TEAM[t]?'cutoff':v.format;
@@ -68,6 +69,8 @@
           if(!!ns.comm!==wantComm&&typeof cs==='function')await cs({comm:wantComm});
           else if(wantComm&&p.commN&&Number(set.commN||4)!==p.commN&&typeof cs==='function')await cs({commN:p.commN}); /* 조 인원이 바뀌면 다시 편성 (점수 들어간 조는 그대로) */
           if(APPK==='poomsae'&&C.std!=='comm'&&(S.settings.ageScheme||'kta')!==C.std){const s2={...S.settings,ageScheme:C.std};await g('saveSettings')(s2);S.settings=s2;try{if((S.roster||[]).length)await g('regenerateDivs')();}catch(e){}}}
+        /* v1.8.37 생활체육 품새 경기 방식 (시작한 조는 원래 방식 그대로 잠금) */
+        if(APPK==='poomsae'&&C.std==='comm'&&/^(tour|group|group2)$/.test(C.commMode||'')&&(S.settings.commMode||'tour')!==C.commMode){const gm=g('grpSetMode');if(typeof gm==='function')await gm(C.commMode);}
         say('📋 본부에서 정한 종목 설정을 받았습니다 · 아직 시작 전인 부문부터 적용됩니다');}
       if(APPK==='poomsae'){await fixDivs(S);await fixJudges(S);}
     }catch(e){console.warn('rules',e);}finally{busy=false;}}
