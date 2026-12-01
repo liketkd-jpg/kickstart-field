@@ -2818,7 +2818,7 @@ function pbanHtml(cur){
   if(anim)setTimeout(schedule,total-age+250);
   return `<div class="pban">${pi.x.list.map((p,i)=>{
     const pool=pi.rm?(b.length?b:pi.list):(pi.P>1&&n>1?(i===0?f:b):pi.list),until=t0+ROUL_MS+ROUL_GAP*i;
-    const lab=pi.rm?'재경기 품새':pi.P>1&&n>1?`${i+1}품새`:'지정품새';
+    const lab=pi.rm?'재경기 품새':n>1?`${i+1}품새`:'지정품새';
     return `<div class="pit ${i===pi.idx?'on':''}"><span class="plab">${lab}</span><span class="pnm ${anim&&Date.now()<until?'':'fin'}" ${anim&&Date.now()<until?`data-roul data-until="${until}" data-final="${esc(p)}" data-l='${esc(JSON.stringify(pool))}'`:''}>${anim&&Date.now()<until?esc(pool[0]):esc(p)}</span></div>`;}).join('')}</div>`;
 }
 /* ---------- 전광판 ---------- */
@@ -8102,6 +8102,18 @@ body.disp .board.ksb-solo:not(:has(.cbfinal)):not(:has(.vfinal)) .plab{font-size
 body.disp .board.ksb-solo:not(:has(.cbfinal)):not(:has(.vfinal)) .lim{font-size:min(2.8vw,4.8vh)!important}
 body.disp .board.ksb-solo:not(:has(.cbfinal)):not(:has(.vfinal)) .dzt{font-size:min(2.1vw,3.7vh)!important}
 body.disp .board.ksb-solo:not(:has(.cbfinal)):not(:has(.vfinal)) .cbstat{font-size:min(2vw,3.5vh)!important}
+/* v1.8.39 청·홍(두 명) 기본 화면: 품새 이름과 시계를 가운데 한 줄로 작고 단정하게 — 청·홍 상자가 주인공 */
+body.disp .board.two.ksb-solo:not(:has(.vfinal)) .mid2{justify-content:center!important;align-items:center!important;gap:min(1.6vw,2.8vh)!important;margin:min(.6vw,1vh) auto min(1vw,1.6vh)!important;width:max-content;max-width:100%;padding:min(.5vw,.9vh) min(1.2vw,2vh);border:1px solid rgba(214,182,124,.35);border-radius:999px;background:rgba(10,10,14,.55)}
+body.disp .board.two.ksb-solo:not(:has(.vfinal)) .pban{gap:min(.8vw,1.4vh)!important}
+/* 위 제목 줄(dhead)이 숨겨진 브랜드 전광판은 빈 줄이 남지 않게 청·홍 상자가 아래까지 채움 */
+body.disp .board.two.ksb-solo:has(.dhead){grid-template-rows:auto auto minmax(0,1fr)!important}
+body.disp .board.two.ksb-solo .dhead{display:none!important}
+body.disp .board.two.ksb-solo:not(:has(.vfinal)) .pit{flex-direction:row!important;align-items:baseline!important;gap:min(.6vw,1vh);padding:min(.35vw,.6vh) min(1.1vw,1.9vh)!important;border-radius:999px!important;border-width:1.5px!important}
+body.disp .board.two.ksb-solo:not(:has(.vfinal)) .plab{font-size:min(1.3vw,2.3vh)!important}
+body.disp .board.two.ksb-solo:not(:has(.vfinal)) .pnm{font-size:min(3vw,5.2vh)!important}
+body.disp .board.two.ksb-solo:not(:has(.vfinal)) .clockrow{align-items:baseline!important;gap:min(.6vw,1vh)!important;padding-left:min(1.4vw,2.4vh);border-left:1px solid rgba(214,182,124,.35)}
+body.disp .board.two.ksb-solo:not(:has(.vfinal)) .clock{font-size:min(4.4vw,7.6vh)!important;line-height:1}
+body.disp .board.two.ksb-solo:not(:has(.vfinal)) .lim{font-size:min(1.3vw,2.3vh)!important}
 
 /* v1.8.7 십의 자리 고르기(팀 경연 등): 위 줄(0점대·10점…)은 낮고 작게, 아래 끝자리 줄(0~9)이 남은 공간을 다 씀 — 아이패드 세로에서 아래 줄이 밀려나던 문제 */
 .sp-o.sp-tens{flex:0 0 auto!important;min-height:0!important;grid-auto-rows:clamp(60px,13vh,118px)!important} /* v1.8.14 위 줄도 크게 */
