@@ -4819,7 +4819,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 const swBtn=()=>`<button data-ksb="${classic()?'brand':'classic'}" class="ksb-sw">${classic()?'브랜드 전광판':'클래식 전광판'}</button>`;
 
 /* ---------- 겨루기 ---------- */
-const GW={blue:0,red:0};
+const GW={blue:null,red:null};
 function kyBoard(orig){
   const st=g('ST')(),L=g('live')(),set=g('SET')();if(!L)return null;
   const vc=st.voice,vAge=vc?Date.now()-vc.at:1e9;if(vc&&vAge<1600)setTimeout(g('schedule'),1650-vAge);
@@ -4828,8 +4828,10 @@ function kyBoard(orig){
   const ctl=`<div class="dctl">${KIOSK?'':'<button data-act="go" data-r="admin-run">← 운영석</button>'}<button data-act="fullscreen">전체 화면</button>${swBtn()}</div>${vc&&vAge<1600&&VB[vc.k]?`<div class="cmdov"><span>${VB[vc.k]}</span></div>`:''}${needTap?'<button class="tapv" data-act="unlockVoice">🔊 화면을 한 번 눌러 소리를 켜 주세요</button>':''}`;
   const EN=g('eng')(),sc=g('shownScore')(L,EN),gj=g('shownGj')(L,EN),res=L.result,ph=L.phase,bo3=set.system==='bo3';
   const mmss=g('mmss'),remain=g('remain'),rl=g('roundLabel'),sn=g('sideName')||(s=>s==='blue'?'청':'홍'),wf=g('winFlash')||(()=>({c:'',s:''}));
-  const m=Math.max(10,sc.blue||0,sc.red||0)*1.15,w={blue:Math.max(0,(sc.blue||0)/m*100),red:Math.max(0,(sc.red||0)/m*100)},d=(sc.blue||0)-(sc.red||0);
-  const gauge=s=>{const from=GW[s];GW[s]=w[s];return `<div class="kg ${s}"><i style="width:${from.toFixed(2)}%" data-w="${w[s].toFixed(2)}"></i></div>`;};
+  /* v1.8.38 에너지 게이지 (오락실 격투 게임처럼): 상대가 점수를 내면 내 에너지가 줄어듦 · 흰 띠가 뒤따라 줄어드는 「맞은 자국」 */
+  const cap=Math.max(20,sc.blue||0,sc.red||0)*1.2,w={blue:Math.max(0,100-(sc.red||0)/cap*100),red:Math.max(0,100-(sc.blue||0)/cap*100)},d=(sc.blue||0)-(sc.red||0);
+  const gauge=s=>{const from=GW[s]==null||GW[s]===0&&w[s]===100?w[s]:GW[s];GW[s]=w[s];const hit=w[s]<from-0.01;
+    return `<div class="kg ${s} ${w[s]<30?'low':''}"><em style="width:${from.toFixed(2)}%" data-w="${w[s].toFixed(2)}"></em><i style="width:${from.toFixed(2)}%" data-w="${w[s].toFixed(2)}"></i>${hit?'<u></u>':''}</div>`;};
   const phaseTxt=res?`${sn(res.side)} 승`:ph==='break'?'갈려':ph==='rest'?'휴식':ph==='decide'?'우세 판정':ph==='ready'?'준비':L.round===4?'골든라운드':'경기 중';
   const pcls=res?'win':ph==='fight'?'on':ph==='break'||ph==='decide'?'brk':'';
   const nGj=bo3&&L.round<4?5:10;
@@ -4853,8 +4855,8 @@ function kyBoard(orig){
     ${nextBar()}</div></div>`;
 }
 /* 게이지가 스르륵 늘고 줄게: 그린 다음 프레임에 목표 길이로 */
-function animate(){document.querySelectorAll('.ksb .kg i[data-w]').forEach(i=>{const w=i.dataset.w;i.removeAttribute('data-w');requestAnimationFrame(()=>requestAnimationFrame(()=>{i.style.width=w+'%';}));});}
-new MutationObserver(()=>{if(document.querySelector('.ksb .kg i[data-w]'))animate();}).observe(document.documentElement,{subtree:true,childList:true});
+function animate(){document.querySelectorAll('.ksb .kg em[data-w]').forEach(i=>{const w=i.dataset.w;i.removeAttribute('data-w');setTimeout(()=>{i.style.width=w+'%';},450);});document.querySelectorAll('.ksb .kg i[data-w]').forEach(i=>{const w=i.dataset.w;i.removeAttribute('data-w');requestAnimationFrame(()=>requestAnimationFrame(()=>{i.style.width=w+'%';}));});}
+new MutationObserver(()=>{if(document.querySelector('.ksb .kg i[data-w],.ksb .kg em[data-w]'))animate();}).observe(document.documentElement,{subtree:true,childList:true});
 
 /* ---------- 품새 · 격파: 위·아래 띠를 붙이고 모양은 CSS로 ---------- */
 function wrapSolo(html){
@@ -4945,15 +4947,24 @@ body.disp .board.ksb{display:grid!important;grid-template-rows:1fr!important;gri
 .ky .ks-log span{white-space:nowrap;padding:.15em .6em;border-radius:.4em;background:rgba(255,255,255,.07);color:#D7D9DE}.ky .ks-log span.blue{color:#9DB8FF}.ky .ks-log span.red{color:#FFA3B1}
 .ky .ks-side.flash{animation:none}
 /* v1.7.59 겨루기 전광판 크게: 위 게이지 띠 없애고 상자·이름·점수·감점 키움 */
-.ky .kg,.ky .kg-t{display:none!important}
+.ky .kg-t{display:none!important}
+/* v1.8.38 에너지 게이지 다시 보이기: 시계 양옆 · 상자는 그만큼 아래로 */
+.ky .kg{top:.35em;height:3em;width:calc(50% - 7.6em)}
+.ky .kg em{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.85);transition:width .9s cubic-bezier(.3,.8,.3,1)}
+.ky .kg.blue em{right:0}.ky .kg.red em{left:0}
+.ky .kg i{z-index:1}
+.ky .kg u{position:absolute;inset:0;z-index:2;background:#fff;opacity:0;animation:kgHit .45s ease-out}
+@keyframes kgHit{0%{opacity:.8}100%{opacity:0}}
+.ky .kg.low i{animation:kgLow .8s ease-in-out infinite alternate}@keyframes kgLow{to{filter:brightness(1.6)}}
+@media (prefers-reduced-motion:reduce){.ky .kg u,.ky .kg.low i{animation:none}}
 .ky .ks-lead{top:5.3em;left:0!important;right:0!important;margin:0 auto;width:max-content;font-size:1.7em}
-.ky .ks-side{top:7.4em;width:37em;height:41.6em}.ky .ks-side.blue{left:3.6em}.ky .ks-side.red{right:3.6em}
+.ky .ks-side{top:10.6em;width:37em;height:38.4em}.ky .ks-side.blue{left:3.6em}.ky .ks-side.red{right:3.6em}
 .ky .ks-who{top:1.6em;left:2.6em;right:2.6em}.ky .ks-side.blue .ks-who{left:5.6em}
 .ky .ks-cl{font-size:1.4em}
 .ky .ks-nm{font-size:6.4em;line-height:1.08;margin-top:.04em}
 .ky .ks-tm{font-size:2.4em;margin-top:.12em}
 .ky .ks-sco{bottom:5.6em;left:0!important;right:0!important;text-align:center}
-.ky .ks-sco b{font-size:27em;line-height:.8}
+.ky .ks-sco b{font-size:24.5em;line-height:.8}
 .ky .ks-gj{bottom:1.6em;left:0!important;right:0!important;justify-content:center;font-size:1.9em;gap:.38em}
 .ky .ks-gj i{width:.95em;height:.95em;border-width:.12em}
 .ky .ks-rw{top:2em}.ky .ks-rw i{width:2.3em;height:2.3em;border-width:.14em}
