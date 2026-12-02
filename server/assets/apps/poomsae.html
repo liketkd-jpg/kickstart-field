@@ -2535,7 +2535,8 @@ function aResults(){
   };
   return `<div class="row between" style="margin-bottom:14px">
     <label class="field"><span class="label">부문</span>${ptypeSeg()}<select id="resDiv" data-on="resDiv">${divOptions(ui.resDiv)}</select></label>
-    <button class="btn primary" data-act="exportXlsx">전체 결과 엑셀 내려받기</button></div>
+    <div class="row" style="gap:8px"><button class="btn ${ui.jcmp?'primary':''}" data-act="jcmpT">🧑‍⚖️ 심판 판정 비교 (수업용)</button><button class="btn primary" data-act="exportXlsx">전체 결과 엑셀 내려받기</button></div></div>
+  ${ui.jcmp?jcHtml():''}
   <div class="stack">
   <div class="panel"><h3>${divLabel(d)}</h3>
     ${(d.order||[]).length<4?'<span class="chip warn">4명(팀) 미만 · 공식 결과 불인정</span>':''}
@@ -3454,7 +3455,55 @@ function grpPad(cur,banner,myJudge,st){const key=cur.callId+'|'+(st.epoch||0);if
   return `<div class="jsheet gp">${banner}<div class="jtop2"><span class="chip live">${myJudge}심</span><span class="jmeta">${esc(cur.divName)} · ${esc(cur.label)}</span><span class="timer" data-timer>${cdText(ST().timer)}</span>${fsBtn(true)}</div>
     <div class="small muted" style="padding:4px 2px">선수마다 1~10점 · 감점 없음 · <b>같은 점수는 한 번만</b> 줄 수 있습니다 (회색 = 다른 선수에게 이미 준 점수)</div>
     ${cur.entries.map(row).join('')}<div class="jfoot"><button class="btn primary big" data-act="gsubmit" ${miss?'disabled':''}>${miss?`아직 ${miss}명 점수 없음`:'점수 보내기'}</button></div></div>`;}
+/* ===================== v1.8.40 🧑‍⚖️ 심판 판정 비교 (심판법 수업용) =====================
+   선수(연기)마다 모든 심판 점수의 평균을 내고, 심판 한 명 한 명이 평균과 얼마나 차이 나는지 A(기술력·정확도)·B(연출력·표현력)로 나눠 봄
+   심판 자리(1심~7심)마다 학생 이름 · 「몇 번 연기부터 누가 몇 심」 자리 바뀜 기록 → 학생별로 평균에 가까운 순서 · 엑셀 내려받기
+   이름·자리 바뀜은 이 노트북에만 저장 (경기 기록은 건드리지 않음) */
+const JC_LS='ks_jcmp_'+(location.port||'');
+const jcLoad=()=>{try{return JSON.parse(localStorage.getItem(JC_LS)||'null')||{names:{},swaps:[]};}catch(e){return {names:{},swaps:[]};}};
+const jcSave=v=>{try{localStorage.setItem(JC_LS,JSON.stringify(v));}catch(e){}};
+function jcPerfs(type){return Object.values(S.results).filter(r=>!r.wd&&Array.isArray(r.judges)&&r.judges.length>=2&&(type==='all'||r.type===type))
+  .sort((a,b)=>(a.at||a.savedAt||0)-(b.at||b.savedAt||0)||String(a.perfId).localeCompare(String(b.perfId)));}
+function jcWho(C,seat,n){let nm=(C.names||{})[seat]||'';(C.swaps||[]).filter(w=>Number(w.seat)===seat&&Number(w.from)<=n).sort((a,b)=>a.from-b.from).forEach(w=>{nm=w.name||nm;});return nm||`${seat}심 (이름 없음)`;}
+function jcCalc(type){const C=jcLoad(),P=jcPerfs(type),seats=[...new Set(P.flatMap(r=>r.judges.map(j=>Number(j.judge))))].sort((a,b)=>a-b),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+  const games=P.map((r,i)=>{const n=i+1,mA=avg(r.judges.map(j=>+j.a||0)),mB=avg(r.judges.map(j=>+j.b||0));
+    return {n,r,mA,mB,js:r.judges.map(j=>({seat:Number(j.judge),a:+j.a||0,b:+j.b||0,dA:(+j.a||0)-mA,dB:(+j.b||0)-mB,who:jcWho(C,Number(j.judge),n)}))};});
+  const st={};games.forEach(g=>g.js.forEach(j=>{const s0=st[j.who]||(st[j.who]={who:j.who,seats:new Set(),n:0,aA:0,aB:0,aT:0,sT:0});s0.seats.add(j.seat);s0.n++;s0.aA+=Math.abs(j.dA);s0.aB+=Math.abs(j.dB);s0.aT+=Math.abs(j.dA+j.dB);s0.sT+=j.dA+j.dB;}));
+  const studs=Object.values(st).map(x=>({...x,seats:[...x.seats].sort((a,b)=>a-b),mA:x.aA/x.n,mB:x.aB/x.n,mT:x.aT/x.n,bias:x.sT/x.n})).sort((a,b)=>a.mT-b.mT||a.mA+a.mB-(b.mA+b.mB));
+  return {C,games,seats,studs};}
+const jcF=(v,d=2)=>(v>0?'+':v<0?'−':'±')+Math.abs(v).toFixed(d);
+function jcHtml(){const t=ui.jcmp.type||'freestyle',sh=SHEETS[t]||SHEETS.freestyle,LA=t==='all'?'A':sh.A.label,LB=t==='all'?'B':sh.B.label,{C,games,seats,studs}=jcCalc(t);
+  const col=v=>{const a=Math.abs(v);return a<0.15?'#3CC57E':a<0.35?'#E8B04A':'#E5484D';};
+  const seatIn=[...new Set([...seats,1,2,3,4,5])].sort((a,b)=>a-b).map(k=>`<label class="field" style="min-width:120px;flex:0 1 150px"><span class="label">${k}심</span><input type="text" data-jcn="${k}" value="${esc((C.names||{})[k]||'')}" placeholder="학생 이름"></label>`).join('');
+  return `<div class="panel" style="border:2px solid var(--gold,#D6B67C);margin-bottom:14px"><div class="row between"><h3 style="margin:0">🧑‍⚖️ 심판 판정 비교 (심판법 수업용)</h3>
+      <div class="row" style="gap:6px"><select data-jct style="width:auto">${[['freestyle','자유 품새'],['recognized','공인 품새'],['gym','태권체조'],['team100','팀 대항'],['all','모든 종목']].map(([k,l])=>`<option value="${k}" ${k===t?'selected':''}>${l}</option>`).join('')}</select>
+      <button class="btn primary" data-act="jcmpX" ${games.length?'':'disabled'}>📥 엑셀 내려받기</button></div></div>
+    <p class="small muted">연기마다 <b>모든 심판 점수의 평균</b>을 내고, 심판이 그 평균과 얼마나 차이 났는지 봅니다. 차이가 작을수록 평균에 가깝게 판정한 것입니다. 「치우침」이 +면 대체로 후하게, −면 짜게 준 것입니다. (이름과 자리 바뀜은 이 노트북에만 저장되고 경기 기록은 바뀌지 않습니다)</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px">${seatIn}</div>
+    <div style="margin-top:8px"><b>자리 바뀜</b> <span class="small muted">— 중간에 학생이 자리를 바꾸면 「몇 번 연기부터 · 몇 심 · 누구」를 넣어 주세요</span>
+      ${(C.swaps||[]).map((w,i)=>`<div class="row" style="gap:8px;margin-top:4px"><span>${w.from}번 연기부터 <b>${w.seat}심</b> = <b>${esc(w.name)}</b></span><button class="btn" data-act="jcmpSwapX" data-i="${i}">지우기</button></div>`).join('')}
+      <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><input type="number" min="1" id="jcFrom" placeholder="몇 번부터" style="width:110px"><select id="jcSeat" style="width:auto">${[1,2,3,4,5,6,7].map(k=>`<option value="${k}">${k}심</option>`).join('')}</select><input type="text" id="jcName" placeholder="학생 이름" style="width:160px"><button class="btn" data-act="jcmpSwap">자리 바뀜 넣기</button></div></div>
+    ${games.length?`<h4 style="margin:14px 0 6px">학생별 순위 <span class="small muted">(평균에 가까운 순서 · 연기 ${games.length}개)</span></h4>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>순위</th><th>학생</th><th>앉은 자리</th><th>판정 수</th><th>${esc(LA)} 평균 차이</th><th>${esc(LB)} 평균 차이</th><th>합계 평균 차이</th><th>치우침</th></tr></thead><tbody>
+      ${studs.map((x,i)=>`<tr><td><b>${i+1}</b></td><td><b>${esc(x.who)}</b></td><td>${x.seats.map(k=>k+'심').join(', ')}</td><td>${x.n}</td><td style="color:${col(x.mA)}">${x.mA.toFixed(2)}</td><td style="color:${col(x.mB)}">${x.mB.toFixed(2)}</td><td style="color:${col(x.mT)}"><b>${x.mT.toFixed(2)}</b></td><td>${jcF(x.bias)} ${x.bias>0.1?'(후함)':x.bias<-0.1?'(짬)':''}</td></tr>`).join('')}</tbody></table></div>
+    <h4 style="margin:14px 0 6px">연기별 상세 <span class="small muted">(각 칸: ${esc(LA)} / ${esc(LB)} · 아래 작은 글씨는 평균과의 차이)</span></h4>
+    <div class="tblwrap" style="max-height:480px;overflow:auto"><table class="tbl"><thead><tr><th>번호</th><th>부문 · 경기</th><th>선수</th><th>평균</th>${seats.map(k=>`<th>${k}심</th>`).join('')}</tr></thead><tbody>
+      ${games.map(g0=>`<tr><td>${g0.n}</td><td class="small">${esc(g0.r.divName||'')}<br>${esc(g0.r.label||'')}</td><td>${esc(g0.r.name||'')}</td><td><b>${g0.mA.toFixed(2)} / ${g0.mB.toFixed(2)}</b></td>
+        ${seats.map(k=>{const j=g0.js.find(x=>x.seat===k);return j?`<td title="${esc(j.who)}">${j.a.toFixed(1)} / ${j.b.toFixed(1)}<br><small style="color:${col(j.dA)}">${jcF(j.dA)}</small> <small style="color:${col(j.dB)}">${jcF(j.dB)}</small><br><small class="muted">${esc(j.who)}</small></td>`:'<td>—</td>';}).join('')}</tr>`).join('')}</tbody></table></div>`
+    :`<p class="muted" style="margin-top:10px">아직 이 종목에 점수가 공개된 연기가 없습니다. 경기를 마치면 여기에 나옵니다.</p>`}</div>`;}
+function jcExport(){if(!window.XLSX)return toast('엑셀 도구를 불러오지 못했습니다');const t=ui.jcmp.type||'freestyle',sh=SHEETS[t]||SHEETS.freestyle,LA=t==='all'?'A':sh.A.label,LB=t==='all'?'B':sh.B.label,{games,seats,studs}=jcCalc(t);
+  const r1=[['순위','학생','앉은 자리','판정 수',LA+' 평균 차이',LB+' 평균 차이','합계 평균 차이','치우침(+후함/−짬)']];studs.forEach((x,i)=>r1.push([i+1,x.who,x.seats.map(k=>k+'심').join(', '),x.n,+x.mA.toFixed(3),+x.mB.toFixed(3),+x.mT.toFixed(3),+x.bias.toFixed(3)]));
+  const r2=[['번호','부문','경기','선수','평균 '+LA,'평균 '+LB,'심판','학생',LA,LB,LA+' 차이',LB+' 차이']];games.forEach(g0=>g0.js.forEach(j=>r2.push([g0.n,g0.r.divName||'',g0.r.label||'',g0.r.name||'',+g0.mA.toFixed(3),+g0.mB.toFixed(3),j.seat+'심',j.who,j.a,j.b,+j.dA.toFixed(3),+j.dB.toFixed(3)])));
+  const wb=XLSX.utils.book_new();const w1=XLSX.utils.aoa_to_sheet(r1);w1['!cols']=[{wch:6},{wch:14},{wch:12},{wch:8},{wch:14},{wch:14},{wch:14},{wch:16}];XLSX.utils.book_append_sheet(wb,w1,'학생별 순위');
+  const w2=XLSX.utils.aoa_to_sheet(r2);w2['!cols']=[{wch:6},{wch:24},{wch:14},{wch:12},{wch:10},{wch:10},{wch:6},{wch:12},{wch:8},{wch:8},{wch:10},{wch:10}];XLSX.utils.book_append_sheet(wb,w2,'연기별 상세');
+  saveFile(`심판판정비교_${(SHEETS[t]||{}).label||'전체'}_${new Date().toISOString().slice(0,10)}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'array'}));}
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset)return;
+  if(t.dataset.jcn){const C=jcLoad();C.names=C.names||{};C.names[t.dataset.jcn]=t.value.trim();jcSave(C);render();}
+  else if(t.hasAttribute('data-jct')){ui.jcmp={...(ui.jcmp||{}),type:t.value};render();}});
 const ACT={
+  jcmpT:()=>{ui.jcmp=ui.jcmp?null:{type:'freestyle'};render();},jcmpX:()=>jcExport(),
+  jcmpSwap:()=>{const f=Number(document.getElementById('jcFrom').value),k=Number(document.getElementById('jcSeat').value),nm=document.getElementById('jcName').value.trim();if(!f||!k||!nm)return toast('몇 번부터 · 몇 심 · 학생 이름을 모두 넣어 주세요');const C=jcLoad();C.swaps=[...(C.swaps||[]),{from:f,seat:k,name:nm}];jcSave(C);render();},
+  jcmpSwapX:b=>{const C=jcLoad();(C.swaps||[]).splice(Number(b.dataset.i),1);jcSave(C);render();},
   grpMode:b=>grpSetMode(b.dataset.v),grpTie:b=>grpSetTie(b.dataset.v),
   gpick:b=>{const p=b.dataset.p,v=Number(b.dataset.v);if(!ui.gd)return;const V=ui.gd.v;if(V[p]===v)delete V[p];else{if(Object.entries(V).some(([q,x])=>q!==p&&x===v))return;V[p]=v;}render();},
   gsubmit:async()=>{const st=ST(),cur=curOf();if(!cur||!ui.gd)return;if(st.status==='revealed'){toast('이미 점수가 공개되었습니다');return;}const V=ui.gd.v;
