@@ -2048,6 +2048,9 @@ function aSettings(){
       <div class="seg"><button class="${(s.cutMode||'rule')==='two'?'on':''}" data-act="setCutMode" data-v="two">예선 → 결선 (상위 N명)</button><button class="${(s.cutMode||'rule')==='rule'?'on':''}" data-act="setCutMode" data-v="rule">규정 자동</button></div>
       ${(s.cutMode||'rule')==='two'?`<div class="row" style="gap:6px"><span class="small">결선 진출 인원</span><div class="seg">${[1,2,3,4,5,6,8,10].map(x=>`<button class="${Number(s.advN||3)===x?'on':''}" data-act="setAdvN" data-v="${x}">${x}명</button>`).join('')}</div></div>
       <span class="small muted">예선 점수 순위대로 위에서 ${s.advN||3}명이 결선에 진출합니다. 참가 인원이 ${s.advN||3}명 이하인 부문은 예선 없이 바로 결선입니다.</span>`:''}
+      <span class="label" style="margin-top:8px">다음 단계(결선) 출전 순서</span>
+      <div class="seg"><button class="${s.nxOrd!=='low'?'on':''}" data-act="setNxOrd" data-v="">🎲 추첨 (운영석에서 누름)</button><button class="${s.nxOrd==='low'?'on':''}" data-act="setNxOrd" data-v="low">⬆ 예선 낮은 점수부터 (자동)</button></div>
+      <span class="small muted">${s.nxOrd==='low'?'예선이 끝나 진출이 정해지면 예선 점수가 가장 낮은 선수(팀)부터 결선을 치르도록 순서가 자동으로 정해집니다. 1위는 맨 마지막에 합니다.':'진출이 정해지면 운영석 「경기 진행」에서 「순서 추첨」을 눌러 결선 순서를 정합니다. 그 자리에서 「낮은 점수부터」를 눌러도 됩니다.'}</span>
     </div><div class="field">
       <span class="label" style="margin-top:6px">진출 경계 동점</span>
       <div class="seg"><button class="${s.tieAll!=='rule'?'on':''}" data-act="setTieAll" data-v="all">동점 우선순위로도 같으면 모두 진출</button><button class="${s.tieAll==='rule'?'on':''}" data-act="setTieAll" data-v="rule">규정대로 (3명 이하 진출 · 4명 이상 재경기)</button></div>
@@ -2216,9 +2219,9 @@ function advanceBox(d){
   {const st0=curStage(d),u=d.event&&d.event!=='ind'?'팀':'명';
     if(st0.pending)return `<div class="panel" style="background:var(--ok-soft);gap:8px"><b>${STAGES[st0.key]} 진출 ${st0.order.length}${u}이 ${STAGES[st0.key]}에 올라왔습니다</b><span class="small">${st0.order.map(aName).map(esc).join(', ')}</span>
       <span class="small muted">「${STAGES[st0.key]} 순서 추첨」을 누르면 출전 순서가 정해지고 ${STAGES[st0.key]} 경기가 진행 순서에 올라갑니다.</span>
-      <div class="row"><button class="btn primary" data-act="stageDraw" data-id="${d.id}">🎲 ${STAGES[st0.key]} 순서 추첨</button><button class="btn" data-act="armed" data-do="stageBack" data-id="${d.id}">진출 취소</button></div></div>`;
+      <div class="row"><button class="btn primary" data-act="stageDraw" data-id="${d.id}">🎲 ${STAGES[st0.key]} 순서 추첨</button><button class="btn primary" data-act="stageLow" data-id="${d.id}">⬆ 낮은 점수부터</button><button class="btn" data-act="armed" data-do="stageBack" data-id="${d.id}">진출 취소</button></div></div>`;
     if(stagesOf(d).length>1&&st0.drawnAt&&!Object.values(S.results).some(r=>r.divId===d.id&&r.stage===st0.key))
-      return `<div class="row"><span class="small"><b>${STAGES[st0.key]} 순서 추첨 완료</b> · ${st0.order.map((id,i)=>`<span style="white-space:nowrap">${i+1}. ${esc(aName(id))}</span>`).join(' · ')}</span><button class="btn" data-act="armed" data-do="stageDraw" data-id="${d.id}">다시 추첨</button></div>`;}
+      return `<div class="row"><span class="small"><b>${STAGES[st0.key]} 순서 ${st0.lowFirst?'정함 (예선 낮은 점수부터)':'추첨 완료'}</b> · ${st0.order.map((id,i)=>`<span style="white-space:nowrap">${i+1}. ${esc(aName(id))}</span>`).join(' · ')}</span><button class="btn" data-act="armed" data-do="stageDraw" data-id="${d.id}">${st0.lowFirst?'추첨으로 바꾸기':'다시 추첨'}</button>${st0.lowFirst?'':`<button class="btn" data-act="armed" data-do="stageLow" data-id="${d.id}">낮은 점수부터로 바꾸기</button>`}</div>`;}
   const p=advancePlan(d),st=curStage(d);
   const RMNOTE='지정품새 뒤쪽 1개를 추첨해 수행하며 이전 점수는 반영하지 않습니다';
   if(p.final&&stagesOf(d).length===1){const rn=rematchNeed(d),u=d.event&&d.event!=='ind'?'팀':'명',n=st.order.length;
@@ -3003,10 +3006,12 @@ async function changeCut(d,patchObj){
 }
 /* 예선(본선)이 모두 끝나면 진출자를 다음 단계로 자동으로 올립니다. 순서는 「순서 추첨」을 눌러 정합니다 */
 async function advanceTo(d,p,auto){
-  const stages=[...stagesOf(d).map(s=>({...s,order:[...s.order]})),{key:p.next,order:[...p.winners],pending:true}];
+  /* v1.8.43 설정 「예선 낮은 점수부터」: 진출자(순위순)를 거꾸로 — 낮은 점수부터, 1위가 마지막 · 추첨 없이 바로 진행 순서에 올라감 */
+  const low=SET().nxOrd==='low';
+  const stages=[...stagesOf(d).map(s=>({...s,order:[...s.order]})),low?{key:p.next,order:[...p.winners].reverse(),drawnAt:Date.now(),lowFirst:true}:{key:p.next,order:[...p.winners],pending:true}];
   await saveDivs(S.divs.map(x=>x.id===d.id?{...x,stages,noAutoAdv:false}:x));
-  addLog(auto?'단계 자동 진출':'단계 진출',d.name,`${STAGES[p.next]} 진출 ${p.winners.length}명: ${p.winners.map(aName).join(', ')}`);
-  toast(`${d.name} · ${STAGES[p.next]} 진출 ${p.winners.length}명이 올라갔습니다. 「${STAGES[p.next]} 순서 추첨」을 눌러 주세요`);
+  addLog(auto?'단계 자동 진출':'단계 진출',d.name,`${STAGES[p.next]} 진출 ${p.winners.length}명: ${p.winners.map(aName).join(', ')}${low?` · 순서(낮은 점수부터): ${[...p.winners].reverse().map(aName).join(', ')}`:''}`);
+  toast(low?`${d.name} · ${STAGES[p.next]} 진출 ${p.winners.length}명 · 예선 낮은 점수부터 순서를 정해 진행 순서에 올렸습니다`:`${d.name} · ${STAGES[p.next]} 진출 ${p.winners.length}명이 올라갔습니다. 「${STAGES[p.next]} 순서 추첨」을 눌러 주세요`);
 }
 const ADV_SEEN={};
 function maybeAutoAdvance(){
@@ -3530,6 +3535,7 @@ const ACT={
     toast(`부문 ${n}개를 ${v==='cutoff'?'컷오프':'토너먼트'}로 바꿨습니다${skip?` · 공식 대진표(PDF)로 불러온 부문 ${skip}개는 그대로 (대진표 탭에서 부문마다 바꿀 수 있습니다)`:''}`);},
   setCutMode:b=>saveSettings({...SET(),cutMode:b.dataset.v}),
   setAdvN:b=>saveSettings({...SET(),advN:Number(b.dataset.v)}),
+  setNxOrd:b=>saveSettings({...SET(),nxOrd:b.dataset.v||''}),
   setTieAll:b=>saveSettings({...SET(),tieAll:b.dataset.v}),
   divCut:b=>{const d=S.divs.find(x=>x.id===b.dataset.id);if(!d)return;return changeCut(d,{cutMode:b.dataset.v||null});},
   divAdv:b=>{const d=S.divs.find(x=>x.id===b.dataset.id);if(!d)return;return changeCut(d,{advN:b.dataset.v?Number(b.dataset.v):null});},
@@ -3615,6 +3621,16 @@ const ACT={
     await saveDivs(S.divs.map(x=>x.id===d.id?{...x,stages}:x));
     addLog(`${STAGES[st.key]} 순서 추첨`,d.name,order.map((id,i)=>`${i+1}. ${aName(id)}`).join(', '));
     toast(`${STAGES[st.key]} 순서를 추첨했습니다 · 진행 순서에 올라갔습니다`);
+  },
+  stageLow:async b=>{
+    const d=S.divs.find(x=>x.id===b.dataset.id);if(!d)return;const sts=stagesOf(d),st=sts[sts.length-1];if(sts.length<2)return;
+    if(Object.values(S.results).some(r=>r.divId===d.id&&r.stage===st.key))return toast('이미 경기가 시작되어 순서를 바꿀 수 없습니다');
+    const rk=stageRanking(d,sts[sts.length-2]).map(x=>x.id),inS=new Set(st.order);
+    const order=[...rk.filter(id=>inS.has(id)),...st.order.filter(id=>!rk.includes(id))].reverse();
+    const stages=[...sts.slice(0,-1),{key:st.key,order,drawnAt:Date.now(),lowFirst:true}];
+    await saveDivs(S.divs.map(x=>x.id===d.id?{...x,stages}:x));
+    addLog(`${STAGES[st.key]} 순서 (낮은 점수부터)`,d.name,order.map((id,i)=>`${i+1}. ${aName(id)}`).join(', '));
+    toast(`${STAGES[st.key]} 순서를 예선 낮은 점수부터 정했습니다 · 진행 순서에 올라갔습니다`);
   },
   stageBack:async b=>{
     const d=S.divs.find(x=>x.id===b.dataset.id);if(!d)return;const sts=stagesOf(d);if(sts.length<2)return;
