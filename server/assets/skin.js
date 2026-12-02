@@ -121,7 +121,7 @@ function arStand(rows,unit){const t=(rows||[]).slice(0,3);if(!t.length)return `<
   return t.map(r=>`<div class="ar-cell ${r.rank===1?'r1':''} ${r.me?'me':''}"><span class="ar-rk">${r.rank}</span><span class="ar-rn"><b>${E(r.name||r.team)}</b><small>${E(r.name?r.team:'')}</small></span><span class="ar-rs">${E(r.score)}</span></div>`).join('')+(t.length<3?'<div class="ar-cell ar-mute"></div>'.repeat(3-t.length):'');}
 function arBot(lab,en,mid,next){return `<div class="ar-bot"><div class="ar-lab"><b>${E(lab)}</b><span class="ar-en">${E(en)}</span></div>${mid}${arNext(next)}</div>`;}
 /* 컷오프: 현재 순위 위 3명 · 심판별 점수 (화면 자료에 덧붙임) */
-function arExtra(m){try{m.top=[];m.js=null;const cur=g('curOf')(),S=g('S');if(!cur||!S)return;m.isTeam=APP==='poomsae'?/^(gym|team100)$/.test(cur.type||''):!!(cur.members);const d=S.divs.find(x=>x.id===cur.divId);if(!d)return;
+function arExtra(m){try{m.top=[];m.js=null;const cur=g('curOf')(),S=g('S');if(!cur||!S)return;m.isTeam=APP==='poomsae'?(/^(gym|team100)$/.test(cur.type||'')||!!String(cur.members||'').trim()):!!(cur.members); /* v1.8.41 자유 품새 단체·복식(팀원 있음)도 팀 이름을 화면 폭 가득 */const d=S.divs.find(x=>x.id===cur.divId);if(!d)return;
   if(APP==='poomsae'){const e=(cur.entries||[])[0]||{},stg=cur.stage?g('stagesOf')(d).find(x=>x.key===cur.stage):null;
     if(stg){const rows=g('stageRanked')(d,stg)||[];m.top=rows.slice(0,3).map(x=>{const a=(g('athlete')||(()=>null))(x.id)||{};return {rank:x.rank,name:a.name||'',team:a.team||'',score:(+x.agg.final).toFixed(2),me:x.id===e.athleteId};});m.total=rows.length;}
     const r=S.results[e.perfId];let sh=null;try{sh=g('SHEETS')[cur.type];}catch(x){}const la=(sh&&sh.A&&sh.A.label)||'정확성',lb=(sh&&sh.B&&sh.B.label)||'표현성';
@@ -137,9 +137,9 @@ function arJudges(js){if(!js||!js.length)return '';return `<div class="ar-js" st
   :`<div class="ar-j ${j.ok?'ok':'wait'}"><span class="ar-jn">${j.n}</span><b>${j.ok?'입력':'—'}</b><small>${j.ok?'Judge '+j.n:'채점 중'}</small></div>`).join('')}</div>`;}
 function aIdle(m){return `<div class="ar-idle"><span class="ar-en">Official Competition</span><h1 style="font-size:${U(fit(m.comp,210,8))}">${E(m.comp)}</h1><p>곧 경기가 시작됩니다</p><span class="ar-clock" data-now></span>${m.court?`<div class="ar-ic"><b>${E(CN(m.court))}</b> 코트</div>`:''}</div>`;}
 /* v1.7.76 팀(단체) 이름은 파란 칸 너비에 꽉 차게, 팀원 이름은 이름 단위로 줄바꿈(이름이 중간에 끊기지 않게) + 두 줄 안에서 최대한 크게 */
-function memHtml(mem){const L=String(mem||'').split(/\s*[,·/]\s*|\s{2,}/).map(x=>x.trim()).filter(Boolean);return L.map((x,i)=>`<span class="ar-mn">${E(x)}${i<L.length-1?',':''}</span>`).join(' ');}
+function memHtml(mem){const L=String(mem||'').split(/\s*[,，、;·/]\s*|\s{2,}/).map(x=>x.trim()).filter(Boolean);return L.map((x,i)=>`<span class="ar-mn">${E(x)}${i<L.length-1?',':''}</span>`).join(' ');}
 function memSize(mem,w,lines,max){const c=String(mem||'').replace(/\s+/g,' ').length;return c?Math.max(26,Math.min(max,w*lines/(c*0.92+2))):max;}
-function aWho(m){const team=!m.name||m.isTeam,nm=m.name||m.team,n=String(nm||'').length;
+function aWho(m){if(String(m.members||'').trim())m.isTeam=true;const team=!m.name||m.isTeam,nm=m.name||m.team,n=String(nm||'').length;
   const fs=m.isTeam?Math.max(70,Math.min(260,1000/(Math.max(n,1)*0.95))):fit(nm,300,3);
   return `<div class="ar-who"><span class="ar-en">${team?'Team':'Athlete'}</span><div class="ar-nm${m.isTeam?' ks-fillw':''}" ${m.isTeam?'data-fmax="300"':''} style="font-size:${U(fs)}">${E(nm)}</div>${m.name&&m.team?`<div class="ar-tm">${E(m.team)}</div>`:''}${m.members?`<div class="ar-mem ar-mem2 ks-fillh" data-fmax="64" style="font-size:${U(memSize(m.members,1000,2,60))}">${memHtml(m.members)}</div>`:''}</div>`;}
 function aLive(m){const js=(m.judges||[]).map((ok,i)=>({n:i+1,ok}));
@@ -320,8 +320,8 @@ function nNext(m){return m.next&&m.next.who?`<div class="n-next">${nEn('Next')}<
 function nStand(m){const t=(m.top||[]).slice(0,3);
   const cells=t.length?t.map(r=>`<div class="n-sc ${r.me?'me':''}"><i>${r.rank}</i><span><b>${E(r.name||r.team)}</b><small>${E(r.name?r.team:'')}</small></span><em>${E(r.score)}</em></div>`).join(''):`<div class="n-sc mute"><span><b>아직 순위 없음</b></span></div>`;
   return `<div class="n-bot"><div class="n-bl">${nEn('Standings')}<b>현재 순위</b></div><div class="n-scs">${cells}</div>${nNext(m)}</div>`;}
-function nWho(m,big){const team=!m.name||m.isTeam,nm=m.name||m.team;
-  return `<div class="n-who">${nEn(team?'Team':'Athlete')}<div class="n-nm${m.isTeam?' ks-fillw':''}" ${m.isTeam?'data-fmax="300"':''} style="font-size:${U(fit(nm,big||320,3))}">${E(nm)}</div>${m.name&&m.team?`<div class="n-tm">${E(m.team)}</div>`:''}${m.members?`<div class="n-mem ar-mem2 ks-fillh" data-fmax="64" style="font-size:${U(memSize(m.members,1000,2,60))}">${memHtml(m.members)}</div>`:''}</div>`;}
+function nWho(m,big){const isT=m.isTeam||!!String(m.members||'').trim(),team=!m.name||isT,nm=m.name||m.team; /* v1.8.41 팀원이 있으면(자유 품새 단체·복식 등) 팀 이름을 폭 가득 */
+  return `<div class="n-who${isT?' n-team':''}">${nEn(team?'Team':'Athlete')}<div class="n-nm${isT?' ks-fillw':''}" ${isT?'data-fmax="300"':''} style="font-size:${U(isT?Math.max(90,Math.min(300,900/Math.max(String(nm||'').length,1))):fit(nm,big||320,3))}">${E(nm)}</div>${m.name&&m.team?`<div class="n-tm">${E(m.team)}</div>`:''}${m.members?`<div class="n-mem ar-mem2 ks-fillh" data-fmax="64" style="font-size:${U(memSize(m.members,1000,2,60))}">${memHtml(m.members)}</div>`:''}</div>`;}
 function nJs(js,live){if(!js||!js.length)return '';
   return `<div class="n-js" style="--n:${js.length}">${js.map(j=>live?`<div class="n-j ${j.ok?'ok':'wait'}"><small>J${j.n}</small><b>${j.ok?'✓':'···'}</b></div>`
     :`<div class="n-j rv ${j.drop?'drop':''}"><small>J${j.n}${j.drop?' · 제외':''}</small><b>${E(j.t)}</b>${j.items&&j.items.length?`<span class="n-ji">${j.items.map(it=>`<i class="${it.x?'x':''}">${E(it.l)} ${E(it.v)}</i>`).join('')}</span>`:''}</div>`).join('')}</div>`;}
@@ -1094,6 +1094,7 @@ const css3=`
 .board .n-duel:not(.res) .n-ctr .n-clk>b{font-size:${U(290)};line-height:.88}
 .board .n-duel .n-ctr .n-clk .n-sub{font-size:${U(36)};font-weight:800;margin-top:${U(6)}}
 .n-side .n-nm.ks-fillw{white-space:nowrap;overflow:hidden;width:100%;line-height:1.05}
+.n-who.n-team{align-self:stretch;width:100%}.n-who.n-team .n-nm.ks-fillw{white-space:nowrap;overflow:hidden;width:100%;line-height:1.08;padding-bottom:.04em}
 .board .n-duel:not(.res) .n-side .n-tm{font-size:${U(54)};font-weight:700}
 `;
 
