@@ -1847,13 +1847,15 @@ const dedAdmin=perfId=>{const v=(ST().deduction||{})[perfId];return Array.isArra
 const dedJ1=perfId=>{try{const s=curScores().find(x=>x.perfId===perfId&&x.judge===1);return s&&Array.isArray(s.deds)?s.deds.map(x=>({r:x.r,v:Number(x.v)||0,j1:1})):[];}catch(e){return [];}};
 const dedOf=perfId=>[...dedAdmin(perfId),...dedJ1(perfId)];
 function outV(){try{return Number(SET().outPts)||5;}catch(e){return 5;}}
-const j1Pens=type=>isTeamType(type)?[...(SH(type).pens||[]),...(type==='team100'&&!(SH(type).pens||[]).some(p=>p.r==='장외')?[{r:'장외',v:outV(),s:'1회당'}]:[])]:[];
+/* v1.8.42 자유 품새 감점은 1심 채점기와 운영석(기록원)에서만 — 2~5심 채점기에는 감점 단추 없음 · 1심 감점은 최종 점수에서 한 번 뺌 */
+const FS_PENS=[{r:'서기 미시연',v:0.3,s:'각'},{r:'바닥 닿음',v:0.3,s:'1회당'},{r:'경계선 이탈',v:0.3,s:'1회당'}];
+const j1Pens=type=>type==='freestyle'?FS_PENS:isTeamType(type)?[...(SH(type).pens||[]),...(type==='team100'&&!(SH(type).pens||[]).some(p=>p.r==='장외')?[{r:'장외',v:outV(),s:'1회당'}]:[])]:[];
 
 
 /* 운영석 최종 점수 감점 버튼: 시간 위반 + 종목별 벌칙 */
 function penBtns(cur,e,dl,flag,revealed,sm){const sh=SH(cur.type),c=sm?'btn sm':'btn',tv=timeDedV(cur.type,ST().timer);
   return `<button class="${c} ${flag&&!dl.some(x=>x.r==='시간 위반')?'hint':''}" data-act="ded" data-p="${e.perfId}" data-r="시간 위반" data-v="${tv}" ${revealed?'disabled':''}>시간 위반 −${fmt1(tv)}</button>`
-    +(cur.type==='freestyle'?`<button class="${c}" data-act="ded" data-p="${e.perfId}" data-r="경계선 이탈" ${revealed?'disabled':''}>${sm?'경계선':'경계선 이탈'} −0.3</button>`:'')
+    +(cur.type==='freestyle'?FS_PENS.map(p=>`<button class="${c}" data-act="ded" data-p="${e.perfId}" data-r="${p.r}" data-v="${p.v}" ${revealed?'disabled':''}>${sm?p.r.replace(' 미시연','').replace(' 이탈','').replace(' 닿음',''):p.r} −${fmt1(p.v)}</button>`).join(''):'')
     +(sh.pens||[]).map(p=>`<button class="${c}" data-act="ded" data-p="${e.perfId}" data-r="${p.r}" data-v="${p.v}" ${revealed?'disabled':''}>${p.r}${p.s?` <small>${p.s}</small>`:''} −${fmt1(p.v)}</button>`).join('');}
 /* ===================== 타이머 (제10조: "시작"부터 "바로"까지 경과 시간 측정) ===================== */
 function elapsed(t){if(!t)return 0;return t.running?(t.elapsed||0)+(Date.now()-t.startedAt)/1000:(t.elapsed||0);}
@@ -2677,7 +2679,8 @@ function vJudge(){
         rows+=allItems(cur.type).map(it=>item({...it,s:it.g+' '+it.s})).join('');
       }else{
         rows+=sh.A.items.map(item).join('')+sh.B.items.map(item).join('');
-        rows+=r('개인 감점',dx.jd.length?'−'+fmt1(sum(dx.jd)):'0',false,[`<button class="opt ded" data-act="jd" data-p="${x.perfId}">−0.3<small>서기</small></button>`,`<button class="opt ded" data-act="jd" data-p="${x.perfId}">−0.3<small>바닥</small></button>`,`<button class="opt ded undo" data-act="jdUndo" data-p="${x.perfId}" ${dx.jd.length?'':'disabled'}>↺</button>`]);
+        const PN2=myJudge===1?j1Pens(cur.type):[];if(PN2.length){const pc={};(dx.pen||[]).forEach(q=>pc[q]=(pc[q]||0)+1);const pt=r1(PN2.reduce((t,q)=>t+(pc[q.r]||0)*q.v,0));
+          rows+=r('감점 (1심)',pt?'−'+fmt1(pt):'0',false,[...PN2.map(q=>`<button class="opt ded" data-act="penAdd" data-p="${x.perfId}" data-r="${esc(q.r)}">−${fmt1(q.v)}<small>${esc(q.r.split(' ')[0])} ${pc[q.r]||0}</small></button>`),`<button class="opt ded undo" data-act="penUndo" data-p="${x.perfId}" ${(dx.pen||[]).length?'':'disabled'}>↺</button>`]);}
       }
       return `<div class="jside ${x.side}"><div class="jsh"><span class="nm"><span class="chip ${x.side}">${sideName(x.side)}</span> ${esc(x.name)}</span>
         <span class="tt">${mx?`<span class="chip warn">미선택 ${mx}</span>`:'<span class="chip ok">완료</span>'} <b>${fmt1(sx.a+sx.b)}</b></span></div>
@@ -2761,8 +2764,7 @@ function vJudge(){
   }else{
     colA=`<div class="jcol fs"><div class="jsec"><span>${sh.A.label} <small>6.0</small></span><b>${fmt1(sc.a)}</b></div>${sh.A.items.map(row).join('')}</div>`;
     colB=`<div class="jcol fs fsb"><div class="jsec"><span>${sh.B.label} <small>4.0</small></span><b>${fmt1(sc.b)}</b></div>${sh.B.items.map(row).join('')}
-      <div class="ji jacc"><div class="jl"><span>개인 감점 (기술력에서 뺌)</span><b>${d.jd.length?'−'+fmt1(sum(d.jd)):'0'}</b></div>
-      <div class="jo" style="--n:3"><button class="opt ded" data-act="jd" data-p="${e.perfId}">−0.3<small>서기 미시연(각)</small></button><button class="opt ded" data-act="jd" data-p="${e.perfId}">−0.3<small>바닥 닿음</small></button><button class="opt ded undo" data-act="jdUndo" data-p="${e.perfId}" ${d.jd.length?'':'disabled'}>되돌리기</button></div></div></div>`;
+</div>`;
   }
   {const PN=myJudge===1?j1Pens(cur.type):[];if(PN.length){const pnc={};(d.pen||[]).forEach(r=>pnc[r]=(pnc[r]||0)+1);const pnT=r1(PN.reduce((t,x)=>t+(pnc[x.r]||0)*x.v,0));
     const blk=`<div class="ji jacc"><div class="jl"><span>감점 (1심) · 시간 초과는 자동</span><b>${pnT?'−'+fmt1(pnT):'0'}</b></div><div class="jo" style="--n:${PN.length+1}">${PN.map(x=>`<button class="opt ded" data-act="penAdd" data-p="${e.perfId}" data-r="${esc(x.r)}">${esc(x.r)} −${optTxt(x.v)}<small>${pnc[x.r]||0}회</small></button>`).join('')}<button class="opt ded undo" data-act="penUndo" data-p="${e.perfId}" ${(d.pen||[]).length?'':'disabled'}>되돌리기</button></div></div>`;
