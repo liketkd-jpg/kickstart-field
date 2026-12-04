@@ -332,6 +332,19 @@ function lySolo(th,lay,m){const js=m.js||[],N=js.length;
   return lyWrap(th,m,'ly2',`${lyHead(m,th)}<div class="ly-band"><div class="ly-r1"><div class="ly-nm" style="font-size:${U(nmF)}">${E(nm)}</div>${tm?`<div class="ly-tm">${E(tm)}</div>`:''}</div>
     <div class="ly-r2"><div class="ly-pl"><div class="ly-parts">${lyParts(m)}</div>${m.note?`<div class="ly-note">${E(m.note)}</div>`:''}</div><div class="ly-fin">${E(m.final)}</div></div></div>
     <div class="ly-cs" style="--n:${Math.max(N,3)}">${cards}</div><div class="ly-foot">${lyLegend(js)}${lyNext(m)}</div>`);}
+/* v1.8.51 청·홍 토너먼트 최종 화면: 심판 점수 없이 두 선수의 최종 점수와 승자만 크고 화려하게 */
+function lyTourFinal(th,m){const S=m.sides||[];const f=v=>v==null||isNaN(+v)?'—':(+v).toFixed(2);
+  const B=S.find(x=>x.side==='blue')||S[0],R=S.find(x=>x.side==='red')||S[1],dec=m.win==='blue'||m.win==='red';
+  const card=s=>{const b=s.side==='blue',r=s.res||{},nm=String(s.name||s.team||'');
+    const parts=r.parts?[['1품새',f(r.parts[0])],['2품새',f(r.parts[1])]]:[[m.labA||'정확성',f(r.a)],[m.labB||'표현성',f(r.b)]];
+    if(r.ded)parts.push(['감점','−'+(+r.ded).toFixed(1)]);
+    return `<div class="ltf-c ${b?'b':'r'} ${s.win?'win':''} ${s.lose?'lose':''}">${s.win?'<div class="ltf-rays"></div><div class="ltf-win"><span>WINNER</span></div>':''}
+      <div class="ltf-h"><span>${b?'청':'홍'}</span><em>${b?'BLUE':'RED'}</em></div>
+      <div class="ltf-nm" style="font-size:${U(Math.max(70,Math.min(140,1050/Math.max(nm.length,1))))}">${E(nm)}</div><div class="ltf-tm">${E(s.name?s.team:'')}</div>
+      <div class="ltf-fin ly-fin">${f(r.final)}</div>
+      <div class="ltf-ps">${parts.map(([l,v])=>`<span class="${l==='감점'?'neg':''}"><i>${E(l)}</i><b>${E(v)}</b></span>`).join('')}</div></div>`;};
+  return lyWrap(th,m,'lyT ltf',`${lyHead(m,th)}<div class="ltf-main">${card(B)}<div class="ltf-vs"><b>VS</b>${dec?`<span>${m.win==='blue'?'청':'홍'} 승</span>`:''}</div>${card(R)}</div>
+    <div class="ly-foot"><span class="ly-nx" style="margin-left:0">${E(m.note||'')}</span>${lyNext(m)}</div>`);}
 /* v1.8.50 청·홍 토너먼트 점수 공개 첫 화면: 심판마다 청·홍 세부 점수를 한 줄에 나란히 (1심부터 한 줄씩) */
 function lyTourStage(th,m){const S=m.sides||[];if(S.length!==2)return null;const el=m.el||0,J0=1300,JS=700;
   let cur=null,cs=[],sh=null;try{cur=g('curOf')();cs=g('curScores')()||[];sh=g('SHEETS')[cur.type];}catch(e){}
@@ -346,19 +359,19 @@ function lyTourStage(th,m){const S=m.sides||[];if(S.length!==2)return null;const
     else cols.push({l:S2.label,f:j=>f1(j[k]),d:dk});});
   const perf=side=>{const e=(cur.entries||[]).find(x=>x.side===side);return e?e.perfId:null;};
   const sc=(side,n)=>cs.find(x=>x.perfId===perf(side)&&x.judge===n);
-  const cells=(s,j,i,rev)=>{const x=sc(s.side,j.n);let c=cols.map(c0=>`<td class="${j[c0.d]?'o':''}">${E(c0.f(j,x))}</td>`);const t=`<td class="t">${f1((+j.a||0)+(+j.b||0))}</td>`;return rev?t+c.reverse().join(''):c.join('')+t;};
-  const rows=Array.from({length:N},(_,i)=>{const jb=(B.js||[])[i]||{},jr=(R.js||[])[i]||{};
-    return `<tr style="--sd:${J0+i*JS-el}ms">${cells(B,jb,i,false)}<th class="jn">${jb.n||jr.n||i+1}<small>심</small></th>${cells(R,jr,i,true)}</tr>`;}).join('');
-  const hd=[...cols.map(()=>`<th></th>`),'<th class="t">합계</th>']; /* 항목 이름은 쓰지 않음 (대한태권도협회 전광판처럼) */
+  /* 청·홍 각자 표: 위 칸 = 1심 … N심, 줄 = 세부 점수 · 합계 (대한태권도협회 전광판처럼) · 같은 심판 칸이 청·홍 동시에 열림 */
+  const tbl=s=>{const js=s.js||[];const rowsH=cols.map(c0=>`<tr>${js.map((j,i)=>{const x=sc(s.side,j.n);return `<td class="${j[c0.d]?'o':''}" style="--sd:${J0+i*JS-el}ms">${E(c0.f(j,x))}</td>`;}).join('')}</tr>`).join('');
+    const tot=`<tr class="t">${js.map((j,i)=>`<td style="--sd:${J0+i*JS-el}ms">${f1((+j.a||0)+(+j.b||0))}</td>`).join('')}</tr>`;
+    return `<table class="lts-t2 ${s.side==='blue'?'b':'r'}"><thead><tr>${js.map((j,i)=>`<th style="--sd:${J0+i*JS-el}ms">${j.n}<small>심</small></th>`).join('')}</tr></thead><tbody>${rowsH}${tot}</tbody></table>`;};
   const who=s=>`<div class="lts-p ${s.side==='blue'?'b':'r'}"><span>${s.side==='blue'?'청':'홍'}</span><b style="font-size:${U(Math.max(54,Math.min(96,900/Math.max(String(s.name||s.team).length,1))))}">${E(s.name||s.team)}</b><small>${E(s.name?s.team:'')}</small></div>`;
   return lyWrap(th,m,'lyT lts',`${lyHead(m,th)}<div class="lts-main">
     <div class="lts-who">${who(B)}<div class="lts-vs">VS</div>${who(R)}</div>
     <div class="lys-t"><span>JUDGES · 심판별 세부 점수</span></div>
-    <table class="lts-t" data-c="${cols.length}"><thead><tr class="h">${hd.join('')}<th class="jn"></th>${hd.slice().reverse().join('')}</tr></thead><tbody>${rows}</tbody></table>
+    <div class="lts-two">${tbl(B)}<div class="lts-mid">${cols.map(()=>'<i></i>').join('')}<em>합계</em></div>${tbl(R)}</div>
     <div class="lys-w" style="--sd:${J0+N*JS-el}ms">합계 집계 중<i></i><i></i><i></i></div></div>
     <div class="ly-foot">${lyLegend(B.js)}${m.note?`<span class="ly-nx">${E(m.note)}</span>`:''}</div>`);}
 function lyTour(th,m){const S=m.sides||[];if(S.length!==2)return null;const f=v=>v==null?'—':(+v).toFixed(2);
-  if(APP==='poomsae'){const st0=lyTourStage(th,m);if(st0)return st0;}
+  if(APP==='poomsae'){const st0=lyTourStage(th,m);if(st0)return st0;return lyTourFinal(th,m);}
   const col=s=>{const js=(s.js||[]);return `<div class="lt-js ${s.side==='blue'?'b':'r'}">${js.map((j,i)=>`<div class="lt-j ${j.dA&&j.dB?'out':''}" style="--d:${i*90}ms"><b class="ly-jn">${j.n}<small>심</small></b><span class="${j.dA?'o':''}">${(+j.a).toFixed(1)}</span><span class="${j.dB?'o':''}">${(+j.b).toFixed(1)}</span></div>`).join('')}</div>`;};
   const pl=s=>{const b=s.side==='blue',r=s.res||{};return `<div class="lt-p ${b?'b':'r'} ${s.win?'win':''} ${s.lose?'lose':''}"><div class="lt-h">${b?'청':'홍'}${s.win?'<em>WIN</em>':''}</div>
     <div class="ly-nm" style="font-size:${U(fit(s.name||s.team,120,4))}">${E(s.name||s.team)}</div><div class="ly-tm">${E(s.name?s.team:'')}</div>
@@ -1003,6 +1016,44 @@ body.disp .board.sk-arena .side.win .vfinal.ar-sbig{-webkit-text-fill-color:#E2C
 .lts-t tbody tr th.jn ~ td{box-shadow:inset 0 ${U(-3)} 0 rgba(255,59,78,.35)}
 .lts-t tbody td.o{color:var(--out)!important}
 .lts-t tbody tr>*{animation:lyscell .5s cubic-bezier(.2,1.2,.4,1) both;animation-delay:var(--sd)}
+/* v1.8.51 토너먼트 최종 화면 */
+.ltf-main{flex:1;display:grid;grid-template-columns:1fr ${U(170)} 1fr;gap:${U(24)};min-height:0;padding:${U(20)} 0}
+.ltf-c{position:relative;overflow:hidden;border-radius:${U(30)};display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:${U(24)};min-width:0;animation:lyup .55s ease-out both;animation-delay:var(--t)}
+.ltf-c.b{background:radial-gradient(120% 80% at 50% 0%,rgba(59,130,246,.55),rgba(10,25,70,.85) 60%,rgba(5,10,30,.95));border:${U(4)} solid rgba(59,130,246,.75)}
+.ltf-c.r{background:radial-gradient(120% 80% at 50% 0%,rgba(255,59,78,.55),rgba(80,10,20,.85) 60%,rgba(30,5,8,.95));border:${U(4)} solid rgba(255,59,78,.75)}
+.ltf-c.win{border-color:var(--hi);box-shadow:0 0 ${U(80)} color-mix(in srgb,var(--ac) 70%,transparent),inset 0 0 ${U(60)} color-mix(in srgb,var(--ac) 25%,transparent);animation:lyup .55s ease-out both,ltfwin 1.2s ease-in-out 3 both;animation-delay:var(--t),calc(var(--t) + 900ms)}
+.ltf-c.lose{filter:saturate(.45) brightness(.7)}
+.ltf-rays{position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 8%,color-mix(in srgb,var(--ac) 22%,transparent) 10% 12%,transparent 14% 33%,color-mix(in srgb,var(--ac) 22%,transparent) 35% 37%,transparent 39% 58%,color-mix(in srgb,var(--ac) 22%,transparent) 60% 62%,transparent 64% 83%,color-mix(in srgb,var(--ac) 22%,transparent) 85% 87%,transparent 89%);animation:ltfspin 14s linear infinite;pointer-events:none;mix-blend-mode:screen}
+.ltf-win{position:absolute;top:${U(22)};right:${U(22)};padding:0 ${U(26)};border-radius:${U(14)};text-align:center;z-index:2;background:linear-gradient(90deg,#9C7434,#F6E3AE,#9C7434);box-shadow:0 ${U(6)} ${U(20)} rgba(0,0,0,.5);animation:lypop .6s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--t) + 700ms)}
+.ltf-win span{font:900 ${U(40)}/1.6 var(--nf);letter-spacing:.2em;color:#1A1205}
+.ltf-h{position:relative;display:flex;align-items:center;gap:${U(16)}}.ltf-h span{width:${U(76)};height:${U(76)};border-radius:50%;display:grid;place-items:center;font:900 ${U(42)} "Noto Sans KR";color:#fff;background:rgba(0,0,0,.35);border:${U(3)} solid rgba(255,255,255,.55)}
+.ltf-h em{font:800 ${U(30)} var(--nf);font-style:normal;letter-spacing:.4em;color:rgba(255,255,255,.75)}
+.ltf-nm{position:relative;font-weight:900;color:#fff;line-height:1.05;margin-top:${U(10)};white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-shadow:0 ${U(6)} ${U(24)} rgba(0,0,0,.6)}
+.ltf-tm{position:relative;font:800 ${U(42)} "Noto Sans KR";color:#D5DAE3;margin-top:${U(4)}}
+.lyT .ltf-fin.ly-fin{position:relative;font:800 ${U(300)}/.9 var(--nf);font-stretch:80%;margin-top:${U(18)};text-shadow:none;background:linear-gradient(180deg,#fff 0%,#E9EEF7 60%,#B9C2D3 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 ${U(8)} ${U(24)} rgba(0,0,0,.5));animation:lfslam 1s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--t) + 200ms)}
+.lyT .ltf-c.win .ltf-fin.ly-fin{background:linear-gradient(180deg,#FFFFFF 0%,var(--hi) 45%,var(--ac) 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 ${U(8)} ${U(40)} color-mix(in srgb,var(--ac) 70%,transparent))}
+.ltf-ps{position:relative;display:flex;gap:${U(18)};margin-top:${U(22)}}
+.ltf-ps span{display:flex;flex-direction:column;align-items:center;padding:${U(10)} ${U(26)};border-radius:${U(18)};background:rgba(0,0,0,.35);border:${U(2)} solid rgba(255,255,255,.18)}
+.ltf-ps i{font:700 ${U(24)} "Noto Sans KR";font-style:normal;color:#C9CFDA}.ltf-ps b{font:800 ${U(60)}/1.05 var(--nf);font-stretch:85%;color:#fff}.ltf-ps .neg b{color:#FF8A95}
+.ltf-vs{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${U(20)}}
+.ltf-vs b{font:900 ${U(96)} var(--nf);font-style:italic;color:var(--ac);text-shadow:0 0 ${U(30)} color-mix(in srgb,var(--ac) 60%,transparent)}
+.ltf-vs span{font:900 ${U(36)} "Noto Sans KR";color:#1A1205;background:linear-gradient(180deg,var(--hi),var(--ac));padding:${U(8)} ${U(18)};border-radius:${U(14)};white-space:nowrap;animation:lypop .6s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--t) + 800ms)}
+@keyframes ltfwin{0%,100%{box-shadow:0 0 ${U(80)} color-mix(in srgb,var(--ac) 70%,transparent)}50%{box-shadow:0 0 ${U(160)} ${U(20)} color-mix(in srgb,var(--ac) 90%,transparent)}}
+@keyframes ltfspin{to{transform:rotate(360deg)}}
+/* v1.8.51 청·홍 각자 심판 표 */
+.lts-two{flex:1 1 auto;display:grid;grid-template-columns:1fr ${U(110)} 1fr;gap:${U(16)};min-height:0}
+.lts-t2{width:100%;height:100%;border-collapse:separate;border-spacing:${U(6)};table-layout:fixed;font-variant-numeric:tabular-nums;border-radius:${U(22)}}
+.lts-t2.b{background:linear-gradient(180deg,rgba(47,123,255,.22),rgba(47,123,255,.05));box-shadow:inset 0 0 0 ${U(3)} rgba(47,123,255,.55)}
+.lts-t2.r{background:linear-gradient(180deg,rgba(255,59,78,.22),rgba(255,59,78,.05));box-shadow:inset 0 0 0 ${U(3)} rgba(255,59,78,.55)}
+.board .lts-t2 th{font:900 ${U(44)}/1.1 var(--nf)!important;text-align:center!important;color:#fff;padding:${U(6)} 0;border-radius:${U(12)};background:rgba(0,0,0,.35)}.board .lts-t2 th small{font:800 ${U(24)} "Noto Sans KR"!important;margin-left:${U(2)}}
+.lts-t2.b th{box-shadow:inset 0 ${U(-4)} 0 #2F7BFF}.lts-t2.r th{box-shadow:inset 0 ${U(-4)} 0 #FF3B4E}
+.lts-t2 td{text-align:center;font:800 ${U(50)}/1.1 var(--nf);font-stretch:85%;color:#fff;border-radius:${U(10)};background:rgba(255,255,255,.04)}
+.lts-t2 tr.t td{font-size:${U(62)};color:var(--hi);background:color-mix(in srgb,var(--ac) 14%,transparent);box-shadow:inset 0 0 0 ${U(2)} color-mix(in srgb,var(--ac) 45%,transparent)}
+.lts-t2 td.o{color:var(--out)!important}
+.lts-t2 th,.lts-t2 td{animation:lyscell .5s cubic-bezier(.2,1.2,.4,1) both;animation-delay:var(--sd)}
+.lts-mid{display:grid;grid-template-rows:auto repeat(var(--r,1),1fr);align-items:center;justify-items:center;padding:${U(6)} 0}
+.lts-mid{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:${U(18)}}.lts-mid i{display:none}
+.lts-mid em{font:900 ${U(30)} "Noto Sans KR";font-style:normal;color:var(--ac);writing-mode:horizontal-tb}
 @media (prefers-reduced-motion:reduce){.board.sk *,.board.ky.ar *{animation:none!important}}
 `;
 const css3=`
