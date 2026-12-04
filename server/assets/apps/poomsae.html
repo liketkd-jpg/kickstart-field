@@ -1195,6 +1195,22 @@ select#runDiv.rd-done{border-color:#3CC57E!important;box-shadow:0 0 0 2px rgba(6
 .board.gboard .gtot{font-size:clamp(54px,6vw,118px);font-weight:900;color:#E8C26E;line-height:1}.board.gboard .gtot small{font-size:.3em;margin-left:6px}
 .board.gboard .grk{font-size:clamp(24px,2.4vw,44px);font-weight:900}.board.gboard .gjs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.board.gboard .gjs span{background:rgba(255,255,255,.08);border-radius:10px;padding:3px 8px;font-size:15px}
 .board.gboard .gwhy{font-size:16px;color:#FFD27A;font-weight:800}
+
+/* v1.8.47 심판별 점수 한 명씩 공개 */
+@keyframes cbjIn{0%{opacity:0;transform:translateY(4vh) rotateX(75deg) scale(.86);filter:brightness(2.2)}55%{opacity:1;filter:brightness(1.6)}100%{opacity:1;transform:none;filter:none}}
+@keyframes cbjGlow{0%{box-shadow:0 0 0 0 rgba(246,227,174,.0)}30%{box-shadow:0 0 3vh .4vh rgba(246,227,174,.75)}100%{box-shadow:0 0 0 0 rgba(246,227,174,0)}}
+.board.cbstage .cbjs{perspective:1200px}
+.board.cbstage .cbj.stg{animation:cbjIn .6s cubic-bezier(.2,1.25,.4,1) both,cbjGlow 1.2s ease-out both}
+.board.cbstage .cbj.stg{opacity:0}
+.cbstt{text-align:center;font-weight:900;letter-spacing:.2em;font-size:clamp(16px,2.6vh,30px);color:var(--brass-1,#E8C77A)}
+.cbstt span{display:inline-flex;align-items:center;gap:1.2vw}.cbstt span::before,.cbstt span::after{content:"";width:8vw;height:2px;background:linear-gradient(90deg,transparent,currentColor)}.cbstt span::after{background:linear-gradient(90deg,currentColor,transparent)}
+.cbwait{display:inline-flex;align-items:center;gap:.5vw;margin-left:1.5vw;font-weight:800;opacity:.85}.cbwait i{width:.7vh;height:.7vh;border-radius:50%;background:currentColor;animation:cbdot 1s infinite}.cbwait i:nth-child(2){animation-delay:.2s}.cbwait i:nth-child(3){animation-delay:.4s}
+@keyframes cbdot{0%,100%{opacity:.2}50%{opacity:1}}
+body.disp .board.ksb-solo.cbstage .cbjs{transform:none!important;opacity:1!important;margin-top:auto;margin-bottom:auto}
+body.disp .board.ksb-solo.cbstage .cbj{background:linear-gradient(180deg,rgba(246,227,174,.10),rgba(20,18,14,.85));border:2px solid rgba(246,227,174,.55)}
+body.disp .board.ksb-solo.cbstage .cbjn{color:#F6E3AE;font-size:min(2.2vw,4vh)!important;font-weight:900}
+body.disp .board.ksb-solo.cbstage .cbji b{font-size:min(3.6vw,6.4vh)!important}
+body.disp .board.ksb-solo.cbstage .cbjt{font-size:min(4.2vw,7.4vh)!important;color:#fff}
 </style>
 
 <header class="bar">
@@ -2832,7 +2848,9 @@ function pbanHtml(cur){
    ① 연기 중·채점 중: 심판 자리마다 항목별 OK만 표시(점수 숨김)
    ② 전원 입력 → 공개: 심판별 항목 점수와 합계·최종 점수
    ③ 몇 초 뒤: "이름 ○점 · 현재 ○위"와 지금까지 연기한 선수 전원의 순위표(순위가 바뀌는 모습) */
-const CB_SCORE_MS=7000;
+/* v1.8.47 점수 공개 순서: 로고(1.3초) → 심판별 세부 점수를 한 명씩(0.7초 간격) → 합계·최종 점수 → 순위표 (약 13.5초) */
+const CB_SCORE_MS=13500,CB_J0=1300,CB_JST=700;
+const cbTotAt=n=>CB_J0+n*CB_JST+700;
 /* v1.7.55 메달(금·은·동)은 그 조·단계의 모든 선수가 끝난 뒤에만 보여 줌 (예선처럼 다음 단계가 있으면 메달 없이 순위·진출선만) */
 function medalOn(d,st){try{if(!d)return false;if(isGrp(d))return grpPlan(d).ended;st=st||curStage(d);const p=advancePlan(d);if(p&&!p.final&&!COMM())return false; /* v1.8.9 생활체육 4명 1조: 조 결과가 곧 메달 (격파와 같게) */const r=stageRanking(d,st).filter(x=>!x.wd);return r.length>0&&r.every(x=>x.agg);}catch(e){return false;}} /* 기권 선수는 빼고 판단 */
 const medalMax=()=>COMM()?4:3;
@@ -2865,6 +2883,15 @@ function cutBoard(cur,st,ctl,head,clock){
   let ag=null;if(d&&stg){ag=agg(stagePerfIds(d,stg.key,e.athleteId));}
   if(el<CB_SCORE_MS||!ag||!stg){
     if(el<CB_SCORE_MS&&ag&&stg)setTimeout(schedule,CB_SCORE_MS-el+30);
+    const TT=cbTotAt(res.judges.length);
+    if(el<TT){ /* ① 심판별 세부 점수를 한 명씩 공개 (총점은 아직 숨김) */
+      setTimeout(schedule,TT-el+20);
+      const cs1=res.judges.map((j,i)=>`<div class="cbj ok shown rv stg" style="animation-delay:${CB_J0+i*CB_JST-el}ms"><div class="cbjn">${j.judge}심</div><div class="cbji"><span>${labA}</span><b class="${j.dropA?'drop':'cnt'}">${fmt1(j.a)}</b></div><div class="cbji"><span>${labB}</span><b class="${j.dropB?'drop':'cnt'}">${fmt1(j.b)}</b></div><div class="cbjt">${fmt1((j.a||0)+(j.b||0))}</div></div>`).join('');
+      return `<div class="board cb cbstage">${ctl}<div class="colorband none"></div>${head}${who}
+        <div class="cbstt"><span>심판별 점수 공개</span></div>
+        <div class="cbjs" style="--j:${res.judges.length}">${cs1}</div>
+        <div class="cbstat">${res.judges.length>=5?'<span class="cblg"><i class="k"></i>들어간 점수 <i class="x"></i>빠진 점수 (최고·최저)</span>':''}<span class="cbwait">합계 집계 중<i></i><i></i><i></i></span></div></div>`;
+    }
     const cards=res.judges.map(j=>`<div class="cbj ok shown rv"><div class="cbjn">${j.judge}심</div><div class="cbji"><span>${labA}</span><b class="${j.dropA?'drop':'cnt'}">${fmt1(j.a)}</b></div><div class="cbji"><span>${labB}</span><b class="${j.dropB?'drop':'cnt'}">${fmt1(j.b)}</b></div><div class="cbjt">${fmt1((j.a||0)+(j.b||0))}</div></div>`).join('');
     const two=d&&pCountR(d,rkOf(cur))>1&&ag&&!cur.rm;
     return `<div class="board cb">${ctl}<div class="colorband none"></div>${head}${who}
@@ -4357,7 +4384,7 @@ setInterval(()=>{let st;try{if(!S.state&&!ready)return;st=ST();}catch(e){return;
   if(!ready){lastCall=call;lastWin=win;ready=true;return;}
   let r='';try{r=routeNow();}catch(e){}
   if(call!==lastCall){lastCall=call;if(call&&!/^~/.test(call)){if(r==='display'){if(!document.querySelector('.ksfx'))overlay('call',1300);}else sting('call');}}
-  if(win!==lastWin){lastWin=win;if(win){if(r==='display')setTimeout(()=>overlay('win',1500),2800);sting('win');}}
+  if(win!==lastWin){lastWin=win;if(win){if(r==='display')overlay('win',1300);sting('win');}} /* v1.8.47 로고는 공개 직전에 — 그다음 심판별 점수가 한 명씩 */
 },400);
 /* PDF: 왼쪽 위 로고 + 아래 표기 */
 const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(LOCK_L.replace(/__ID__/g,'ksp'));
@@ -7370,7 +7397,7 @@ function model0(){
   Object.assign(m,{div:cur.divName||'',label:cur.label||'',en:stageEn(cur.label),sheet:sh.label,labA:sh.A.label,labB:sh.B.label,maxA:sh.A.max||4,maxB:sh.B.max||6,N,
     timer:g('cdText')(st.timer),limit:g('limitText')(st.timer),team:/^(gym|team100)$/.test(cur.type)||!!sh.team});
   try{const pi=g('curPinfo')(cur);if(pi&&pi.x){m.pl=pi.x.list.map((p,i)=>({nm:p,on:i===pi.idx,lab:pi.rm?'재경기':pi.P>1&&pi.x.list.length>1?`${i+1}품새`:'지정'}));m.pban=g('pbanHtml')(cur);}}catch(e){}
-  const S_=S,CBM=g('CB_SCORE_MS')||7000,d=S_.divs.find(x=>x.id===cur.divId);
+  const S_=S,CBM=g('CB_SCORE_MS')||7000,CBD=7000,d=S_.divs.find(x=>x.id===cur.divId);
   const cs=g('curScores')();
   const person=e=>({name:e.name||'',team:e.team||'',members:e.members||'',side:e.side});
   const jl=e=>{const got=new Set(cs.filter(x=>x.perfId===e.perfId).map(x=>x.judge));return Array.from({length:N},(_,i)=>({n:i+1,ok:got.has(i+1)}));};
@@ -7384,11 +7411,11 @@ function model0(){
     if(!revealed){m.scr='duel';m.key='duel'+cur.callId+'#'+st.epoch;return m;}
     const el=since('r'+cur.callId+'#'+st.epoch,st.revealedAt);m.key='dres'+cur.callId+'#'+st.epoch;m.el=el;
     const decided=mv.win==='blue'||mv.win==='red';
-    if(!decided||el<CBM||!d||!mm){if(decided&&el<CBM)setTimeout(sched,CBM-el+40);m.scr='duelres';return m;}
+    if(!decided||el<CBD||!d||!mm){if(decided&&el<CBD)setTimeout(sched,CBD-el+40);m.scr='duelres';return m;}
     const rounds=g('bracketRounds')(d),R=rounds.length,r=+mm[1],i=+mm[2];
     m.R=R;m.rounds=rounds.map((ms,ri)=>ms.map(x=>({r:ri+1,i:x.i,blue:x.blue?ath(x.blue):null,red:x.red?ath(x.red):null,
       bS:x.resBlue?x.resBlue.final:null,rS:x.resRed?x.resRed.final:null,win:x.winner?(x.winner===x.blue?'blue':x.winner===x.red?'red':null):null,cur:ri+1===r&&x.i===i})));
-    m.round=g('roundName')(r,R);m.el2=el-CBM;
+    m.round=g('roundName')(r,R);m.el2=el-CBD;
     if(r===R){m.scr='champ';const fm=rounds[R-1][0],wid=fm.winner,lid=wid===fm.blue?fm.red:fm.blue;
       m.champ=ath(wid);m.second=ath(lid);m.thirds=R>1?rounds[R-2].map(x=>x.winner===x.blue?x.red:x.blue).filter(Boolean).map(ath):[];
       m.path=rounds.map((ms,ri)=>{const x=ms.find(q=>q.blue===wid||q.red===wid);if(!x||!x.blue||!x.red)return null;const me=x.blue===wid;

@@ -282,6 +282,16 @@ const lyIt=it=>`<span class="${it.x?'o':''}"><i>${E(it.l)}</i><b>${E(it.v)}</b><
 function lyWrap(th,m,cls,body){if(m.el==null)m.el=since('ly|'+(m.key||''));
   return `<div class="board ksb-solo sk sk-lay ly-${th||'base'} ${cls}" style="--cc:${arCol(m.court)}"><div class="ly-bg"></div><div class="sk-s" style="--t:-${Math.max(0,m.el||0)}ms">${body}</div></div>`;}
 function lySolo(th,lay,m){const js=m.js||[],N=js.length;
+  /* v1.8.47 품새 점수 공개: 로고 → 심판별 세부 점수를 한 명씩(0.7초 간격) → 그다음 합계·총점 */
+  {const J0=1300,JS=700,TT=J0+N*JS+700,el=m.el||0;
+  if(APP==='poomsae'&&N&&el<TT){try{setTimeout(g('schedule'),TT-el+30);}catch(e){}
+    const cards=js.map((j,i)=>`<div class="ly-c stg ${j.drop?'out':''}" style="--sd:${J0+i*JS-el}ms"><div class="ly-ch"><b>${j.n}심</b><b class="ly-ct">${E(j.t)}</b></div><div class="ly-its">${(j.items||[]).map(lyIt).join('')}</div></div>`).join('');
+    const nm=String(m.name||m.team||''),tm=m.name&&m.team?String(m.team):'',tmW=tm?Math.min(tm.length,12)*60+40:0,nmF=Math.max(90,Math.min(170,(1700-tmW)/Math.max(nm.length,1)));
+    return lyWrap(th,m,'ly2 lys',`${lyHead(m,th)}<div class="ly-band"><div class="ly-r1"><div class="ly-nm" style="font-size:${U(nmF)}">${E(nm)}</div>${tm?`<div class="ly-tm">${E(tm)}</div>`:''}</div>
+      <div class="lys-t"><span>JUDGES · 심판별 점수 공개</span></div>
+      <div class="ly-cs lys-cs" style="--n:${Math.max(N,3)}">${cards}</div>
+      <div class="lys-w" style="--sd:${J0+N*JS-el}ms">합계 집계 중<i></i><i></i><i></i></div></div>
+      <div class="ly-foot">${lyLegend(js)}${lyNext(m)}</div>`);}}
   if(lay==='1'){const rows=js.map((j,i)=>`<div class="ly-j ${j.drop?'out':''}" style="--d:${i*90}ms"><b class="ly-jn">${j.n}<small>심</small></b><span class="ly-its">${(j.items||[]).map(lyIt).join('')}</span><b class="ly-jt">${E(j.t)}</b></div>`).join('');
     return lyWrap(th,m,'ly1',`${lyHead(m,th)}<div class="ly-main"><div class="ly-js" style="--n:${Math.max(N,3)}">${rows}</div>
       <div class="ly-me"><div class="ly-nm" style="font-size:${U(fit(m.name||m.team,180,5))}">${E(m.name||m.team)}</div>${m.name&&m.team?`<div class="ly-tm">${E(m.team)}</div>`:''}
@@ -852,6 +862,21 @@ body.disp .board.sk-arena .side.win .vfinal.ar-sbig{-webkit-text-fill-color:#E2C
 @keyframes lyin{from{opacity:0;transform:translateX(${U(-30)})}to{opacity:1;transform:none}}
 @keyframes lyup{from{opacity:0;transform:translateY(${U(24)})}to{opacity:1;transform:none}}
 @keyframes lypop{0%{opacity:0;transform:scale(.6)}100%{opacity:1;transform:none}}
+/* v1.8.47 심판별 점수 한 명씩 공개 */
+.lys .ly-band{justify-content:center;gap:${U(30)}}
+.lys .ly-r1{justify-content:center}
+.lys-t{text-align:center;font:800 ${U(38)} "Noto Sans KR";letter-spacing:.16em;color:var(--ac)}
+.lys-t span{display:inline-flex;align-items:center;gap:${U(28)}}.lys-t span::before,.lys-t span::after{content:"";width:${U(220)};height:${U(3)};background:linear-gradient(90deg,transparent,var(--ac))}.lys-t span::after{background:linear-gradient(90deg,var(--ac),transparent)}
+.lys .lys-cs{margin:0;gap:${U(24)};perspective:${U(1600)}}
+.lys .ly-c.stg{padding:${U(22)} ${U(26)} ${U(24)};border:${U(3)} solid color-mix(in srgb,var(--ac) 70%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 16%,transparent),rgba(0,0,0,.35));animation:lysflip .65s cubic-bezier(.2,1.25,.4,1) both,lysglow 1.5s ease-out both;animation-delay:var(--sd),var(--sd)}
+.lys .ly-c.stg.out{border-color:color-mix(in srgb,var(--out) 70%,transparent)!important}
+.lys .ly-ch b:first-child{font-size:${U(48)}!important}.lys .ly-ct{font-size:${U(118)}!important}
+.lys .ly-its{margin-top:${U(14)}}.lys .ly-its i{font-size:${U(26)}!important}.lys .ly-its b{font-size:${U(76)}!important}
+.lys-w{text-align:center;font:800 ${U(36)} "Noto Sans KR";color:#C9CFDA;display:flex;justify-content:center;align-items:center;gap:${U(10)};animation:lyup .4s ease-out both;animation-delay:var(--sd)}
+.lys-w i{width:${U(12)};height:${U(12)};border-radius:50%;background:var(--ac);animation:lysdot 1s infinite}.lys-w i:nth-child(2){animation-delay:.2s}.lys-w i:nth-child(3){animation-delay:.4s}
+@keyframes lysflip{0%{opacity:0;transform:translateY(${U(60)}) rotateX(80deg) scale(.85);filter:brightness(2.4)}60%{opacity:1;filter:brightness(1.5)}100%{opacity:1;transform:none;filter:none}}
+@keyframes lysglow{0%{box-shadow:0 0 0 0 transparent}30%{box-shadow:0 0 ${U(60)} ${U(6)} color-mix(in srgb,var(--ac) 70%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes lysdot{0%,100%{opacity:.2}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.board.sk *,.board.ky.ar *{animation:none!important}}
 `;
 const css3=`
