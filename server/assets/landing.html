@@ -147,6 +147,10 @@ html,body{height:100%}body{overflow:hidden}
 <script src="/courtseq.js"></script>
 <script>
 const APPS=__APPS__;
+/* v1.8.53 종목 여섯 개: 품새 프로그램 하나를 종목별로 나눠 엶 (저장소·연동은 하나) */
+const EV6=[['poomsae','recognized','공인 품새'],['poomsae','freestyle','자유 품새'],['kyorugi','','겨루기'],['gyeokpa','','격파'],['poomsae','gym','태권체조'],['poomsae','team100','팀 경연']];
+const APPS6=()=>[...EV6.filter(([a])=>APPS.some(x=>x.key===a)).map(([a,e,t])=>({key:a,ev:e,title:t})),...APPS.filter(x=>!['poomsae','gyeokpa','kyorugi'].includes(x.key))];
+const spBtns=()=>APPS6().map(a=>`<button class="sp" data-open="${a.key}"${a.ev?` data-ev="${a.ev}"`:''}>${glyph(a.ev||a.key,'sp-g')}${esc(a.title.replace(' 대회',''))}</button>`).join('');
 let NODE=null,PLAN=null,LIC=null,RUL=0,MORE=false;
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LOCAL=['localhost','127.0.0.1'].includes(location.hostname);
@@ -189,14 +193,14 @@ function dayCols(r,cur,act){const G=[],by={};(r.all||[]).forEach(d=>{const base=
   const now=act&&act.now&&act.now.div,ci=now?G.findIndex(g=>g.names.includes(now)):-1,cx=ci>=0?ci:G.findIndex(g=>!g.fin);
   const timed=G.some(g=>g.at);let A=[],P=[];
   if(timed){let pm=false;G.forEach(g=>{if(g.at&&g.at>='12:00')pm=true;(pm?P:A).push(g);});}else{const h=Math.ceil(G.length/2);A=G.slice(0,h);P=G.slice(h);}
-  const row=g=>{const i=G.indexOf(g),st=g.fin?'fin':i===cx?'cur':'';return `<li class="${st}" data-open="${g.app}" title="${esc(g.base)}"><i class="ev-dot ev-${g.ev}"></i><span class="t">${g.at?esc(g.at):two(i+1)}</span><span class="n">${esc(g.nm)}${g.parts>1?` <small>${g.parts}조</small>`:''}</span><em>${g.fin?'✓':i===cx?'●':g.done?`${g.done}/${g.total}`:''}</em></li>`;};
+  const row=g=>{const i=G.indexOf(g),st=g.fin?'fin':i===cx?'cur':'';return `<li class="${st}" data-open="${g.app}" data-ev="${g.ev||''}" title="${esc(g.base)}"><i class="ev-dot ev-${g.ev}"></i><span class="t">${g.at?esc(g.at):two(i+1)}</span><span class="n">${esc(g.nm)}${g.parts>1?` <small>${g.parts}조</small>`:''}</span><em>${g.fin?'✓':i===cx?'●':g.done?`${g.done}/${g.total}`:''}</em></li>`;};
   const col=(t,L)=>`<div class="dc"><h4>${t}<small>${L.length}부문 · ${L.filter(g=>g.fin).length} 끝</small></h4><ol>${L.map(row).join('')||'<li class="emp">없음</li>'}</ol></div>`;
   return `<div class="dcols">${col(timed?'오전 경기':'앞 순서',A)}${col(timed?'오후 경기':'뒤 순서',P)}</div>`;}
 /* 2) 코트 노트북: 지금 할 종목 카드 + 오늘 이 코트 순서 */
 function vCourt(){const r=window.KS_SEQ&&PLAN?KS_SEQ.seq(PLAN):{B:[],cur:null},b=r.cur,c=NODE.court;
   const nm=b&&b.divs.find(d=>!d.fin),act=r.active&&b&&r.active.app===b.app?r.active.now:null;
   const pc=b&&b.games?Math.round(b.gdone/b.games*100):0;
-  const big=b?`<button class="now ev-${b.ev}" data-open="${b.app}">
+  const big=b?`<button class="now ev-${b.ev}" data-open="${b.app}" data-ev="${b.ev||''}">
       <span class="now-k">${b.fin?'모두 끝남':act?'지금 진행 중':'지금 할 종목'}</span>${glyph(b.ev,'now-g')}
       <span class="now-n"><em>${EVEN[b.ev]||''}</em><b>${esc(b.name)}</b><span>${two(b.divs[0].num<1000?b.divs[0].num:b.i+1)}${b.n>1?'~'+two(b.divs[b.n-1].num<1000?b.divs[b.n-1].num:b.i+b.n):''}번 순서 · ${b.n}부문${b.games?` · ${b.games}경기`:''}</span>
         <span class="now-d">${act?`▶ ${esc(act.div||'')} · ${esc(act.label||'')}`:nm?`다음 부문 · ${esc(nm.name)}`:''}</span>
@@ -204,12 +208,12 @@ function vCourt(){const r=window.KS_SEQ&&PLAN?KS_SEQ.seq(PLAN):{B:[],cur:null},b
         <span class="now-bar"><i style="width:${pc}%"></i></span><span class="now-p">${b.done}/${b.n} 부문 끝 · ${pc}%</span></span>
       <span class="now-go">${esc(b.name)} 운영석 열기 →</span></button>`
     :`<div class="now none"><span class="now-k">아직 배정된 경기가 없습니다</span>${glyph('hq','now-g')}<span class="now-n"><b>본부를 기다리는 중</b><span>본부 노트북 「대회 운영표 → 📡 코트로 보내기」를 누르면 이 코트의 순서가 여기에 나옵니다. 급하면 아래 「예비 모드」로 종목을 직접 여세요.</span></span></div>`;
-  const chips=r.B.length>1?`<div class="blk">${r.B.map(x=>`<span class="${x.fin?'fin':x===b?'cur':''}" data-open="${x.app}">${glyph(x.ev,'blk-g')}${esc(x.name)} <small>${x.n}</small></span>`).join('<i>›</i>')}</div>`:'';
+  const chips=r.B.length>1?`<div class="blk">${r.B.map(x=>`<span class="${x.fin?'fin':x===b?'cur':''}" data-open="${x.app}" data-ev="${x.ev||''}">${glyph(x.ev,'blk-g')}${esc(x.name)} <small>${x.n}</small></span>`).join('<i>›</i>')}</div>`:'';
   const cols=dayCols(r,b,act);
   return `<div class="ct"><div class="ct-top"><span class="ct-badge">${esc(c)}<small>코트</small></span><div class="ct-t"><b>${esc(c)}코트 노트북</b><span>본부 운영표의 순서대로 종목 운영석이 저절로 이어집니다 · 한 종목이 끝나면 다음 종목으로 넘어가라는 안내가 뜹니다</span></div>
       <button class="lk" data-repick>코트 바꾸기</button></div>
     <div class="ct-main">${big}<div class="sq"><h3>오늘 ${esc(c)}코트 일정 <small>${r.all&&r.all.length?'운영표 순서'+(r.all.some(d=>d.at)?' · 예상 시각':''):''}</small></h3>${chips}${cols||'<ol><li class="emp">본부가 보낸 순서가 없습니다</li></ol>'}</div></div>
-    <div class="spare"><span class="sp-k">예비 모드 · 종목 직접 열기</span>${APPS.map(a=>`<button class="sp" data-open="${a.key}">${glyph(a.key,'sp-g')}${esc(a.title.replace(' 대회',''))}</button>`).join('')}
+    <div class="spare"><span class="sp-k">예비 모드 · 종목 직접 열기</span>${spBtns()}
       <a class="sp" href="/view" target="_blank" rel="noopener">관람객 화면</a><a class="sp" href="/guide">사용 설명서</a><a class="sp" href="/emergency" target="_blank" rel="noopener">🆘 비상 안내</a><a class="sp" href="/help" target="ks_help" rel="noopener">🔎 돌발 상황 도움말</a><button class="sp" data-fromhq title="이 노트북이 고장 난 코트 노트북 대신일 때">🛟 본부에서 이 코트 백업 받기</button><button class="sp" data-hqpick>본부로 바꾸기</button></div></div>`;}
 /* 3) 본부 노트북 */
 function vHq(){return `<div class="ct"><div class="ct-top"><span class="ct-badge hq">${glyph('hq','pk-g')}</span><div class="ct-t"><b>대회 본부 노트북</b><span>같은 와이파이의 코트 노트북을 자동으로 찾아 모읍니다 · 종목 설정 → 대회 운영표 → 코트로 보내기 순서로 준비하세요</span></div><button class="lk" data-repick>코트로 바꾸기</button></div>
@@ -218,7 +222,7 @@ function vHq(){return `<div class="ct"><div class="ct-top"><span class="ct-badge
       <div class="sq"><h3>바로 가기</h3><ol><li data-hqopen>${glyph('hq','sq-g')}<span><b>본부 운영</b><small>코트 연결 · 점검 · 운영표</small></span><em>→</em></li>
         <li data-link="/hq/#board">${glyph('hq','sq-g')}<span><b>본부 모니터</b><small>전광판 · 방송</small></span><em>→</em></li>
         <li data-link="/view">${glyph('recognized','sq-g')}<span><b>관람객 화면</b><small>실시간 결과</small></span><em>→</em></li></ol></div></div>
-    <div class="spare"><span class="sp-k">예비 모드 · 종목 직접 열기</span>${APPS.map(a=>`<button class="sp" data-open="${a.key}">${glyph(a.key,'sp-g')}${esc(a.title.replace(' 대회',''))}</button>`).join('')}<a class="sp" href="/guide">사용 설명서</a><a class="sp" href="/emergency" target="_blank" rel="noopener">🆘 비상 안내</a><a class="sp" href="/help" target="ks_help" rel="noopener">🔎 돌발 상황 도움말</a></div></div>`;}
+    <div class="spare"><span class="sp-k">예비 모드 · 종목 직접 열기</span>${spBtns()}<a class="sp" href="/guide">사용 설명서</a><a class="sp" href="/emergency" target="_blank" rel="noopener">🆘 비상 안내</a><a class="sp" href="/help" target="ks_help" rel="noopener">🔎 돌발 상황 도움말</a></div></div>`;}
 /* v1.7.50 본부 잠금: 운영자(대표·관리자) 계정으로 로그인한 노트북만 본부로 */
 const HQL=()=>(NODE&&NODE.hqLock)||{};
 function hqOpLine(){const L=HQL();
@@ -257,7 +261,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-cour
   if(t.hasAttribute('data-repick')){PICK=true;draw();return;}
   if(t.hasAttribute('data-hqopen')){go(openNew(),'/hq/#admin');return;}
   if(t.dataset.link){go(openNew(),t.dataset.link);return;}
-  if(t.dataset.open){go(openNew(),'/'+t.dataset.open+'/#admin-run');return;}});
+  if(t.dataset.open){const ev=t.dataset.ev||'';go(openNew(),'/'+t.dataset.open+'/'+(t.dataset.open==='poomsae'&&ev&&ev!=='poomsae'?'?ev='+encodeURIComponent(ev):'')+'#admin-run');return;}});
 async function load(){
   try{NODE=await (await fetch('/api/node')).json();}catch(e){NODE=null;}
   try{PLAN=await (await fetch('/api/court/plan',{cache:'no-store'})).json();}catch(e){PLAN=null;}

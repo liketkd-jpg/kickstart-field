@@ -308,7 +308,7 @@ function lyFinal(th,m,js){const r=m.res||{},f3=v=>v==null||isNaN(+v)?'—':(+v).
     </div>
     <div class="lf-js" style="--n:${Math.max(N,3)}">${cards}</div></div>
     <div class="ly-foot">${lyLegend(js)}${lyNext(m)}</div>`);}
-function lySolo(th,lay,m){const js=m.js||[],N=js.length;
+function lySolo(th,lay,m,only){const js=m.js||[],N=js.length;
   /* v1.8.47 품새 점수 공개: 로고 → 심판별 세부 점수를 한 명씩(0.7초 간격) → 그다음 합계·총점 */
   {const J0=1300,JS=700,TT=J0+N*JS+700,el=m.el||0;
   if(APP==='poomsae'&&N&&el<TT){try{setTimeout(g('schedule'),TT-el+30);}catch(e){}
@@ -320,6 +320,7 @@ function lySolo(th,lay,m){const js=m.js||[],N=js.length;
       ${tb||`<div class="ly-cs lys-cs" style="--n:${Math.max(N,3)}">${cards}</div>`}
       <div class="lys-w" style="--sd:${J0+N*JS-el}ms">합계 집계 중<i></i><i></i><i></i></div></div>
       <div class="ly-foot">${lyLegend(js)}${lyNext(m)}</div>`);}}
+  if(only)return null;
   if(APP==='poomsae'&&m.res)return lyFinal(th,m,js);
   if(lay==='1'){const rows=js.map((j,i)=>`<div class="ly-j ${j.drop?'out':''}" style="--d:${i*90}ms"><b class="ly-jn">${j.n}<small>심</small></b><span class="ly-its">${(j.items||[]).map(lyIt).join('')}</span><b class="ly-jt">${E(j.t)}</b></div>`).join('');
     return lyWrap(th,m,'ly1',`${lyHead(m,th)}<div class="ly-main"><div class="ly-js" style="--n:${Math.max(N,3)}">${rows}</div>
@@ -454,6 +455,9 @@ function install(){const cur=window.vDisplay;if(typeof cur!=='function')return f
       /* v1.8.12 기존 디자인(금빛·클래식)도 토너먼트 시상은 순위 네 줄 (격파와 같게) */
       if(!th&&APP==='poomsae'&&c&&(c.entries||[]).length===2){const m=arTourModel();if(m&&m.scr==='champ'){const h=draw('pr',m);if(h)return h;}}
       if(!isNew(th)){const h=layDraw(th,c);if(h)return h;}
+      /* v1.8.53 새 디자인(중계방송형 등)도 품새 점수 공개 첫 화면(심판별 세부 점수)은 같게 — 그 뒤 최종 화면은 각 디자인 그대로 */
+      else if(APP==='poomsae'&&c){if((c.entries||[]).length===2){const tm=arTourModel();if(tm&&tm.scr==='duelres'){const h=lyTourStage('base',tm);if(h)return h;}}
+        else{const m=modelPm();if(m&&m.scr==='score'){arExtra(m);if(m.js&&m.js.length){const h=lySolo('base','2',m,true);if(h)return h;}}}}
       if(th==='arena'&&APP==='kyorugi'){const h=arKy(cur);if(h)return h;}
       else if((th==='arena'||th==='duel'||isNew(th))&&c&&(c.entries||[]).length===2){const m=arTourModel();if(m){const h=draw(m.scr==='champ'&&th==='duel'?'arena':th,m);if(h)return h;}} /* v1.8.12 청·홍 대결 디자인도 시상은 순위 네 줄 */
       else if(th){const m=APP==='poomsae'?modelPm():modelGp();if(m){if(th==='arena'||isNew(th)||m.scr==='score')arExtra(m);const h=draw(th,m);if(h)return h;}}}catch(e){console.error('[KS_SKIN]',e);}
@@ -866,12 +870,12 @@ body.disp .board.sk-arena .side.win .vfinal.ar-sbig{-webkit-text-fill-color:#E2C
 .ly-bg{position:absolute;inset:0;background:radial-gradient(${U(1200)} ${U(800)} at 75% 45%,var(--g1),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.03),transparent 30%),var(--bg)}
 .board.sk.sk-lay>.sk-s{box-sizing:border-box;display:flex;flex-direction:column;padding:${U(34)} ${U(56)} ${U(26)}}
 .board.sk.sk-lay>.ly-bg{z-index:0}
-.ly-top{display:flex;align-items:center;gap:${U(28)};height:${U(96)};border-bottom:${U(2)} solid var(--ln);flex:none}
-.ly-court{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:${U(120)};height:${U(84)};padding:0 ${U(14)};border-radius:${U(14)};background:var(--cc,var(--ac));color:#fff;font:800 ${U(54)}/1 var(--nf);font-stretch:75%}
+.ly-top{display:flex;align-items:center;gap:${U(28)};height:${U(124)};border-bottom:${U(2)} solid var(--ln);flex:none}
+.ly-court{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:${U(150)};height:${U(110)};padding:0 ${U(18)};border-radius:${U(16)};background:var(--cc,var(--ac));color:#fff;font:800 ${U(76)}/1 var(--nf);font-stretch:75%}
 .ly-fire .ly-court,.ly-base .ly-court,.ly-royal .ly-court{background:var(--ac);color:#140C02}
-.ly-court small{font:800 ${U(18)} "Noto Sans KR";margin-top:${U(2)}}
-.ly-div{flex:1;font:900 ${U(52)}/1.1 "Noto Sans KR";color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ly-lab{font:800 ${U(44)} "Noto Sans KR";color:#fff;white-space:nowrap}
+.ly-court small{font:800 ${U(24)} "Noto Sans KR";margin-top:${U(2)}}
+.ly-div{flex:1;font:900 ${U(72)}/1.1 "Noto Sans KR";color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ly-lab{font:800 ${U(62)} "Noto Sans KR";color:#fff;white-space:nowrap}
 .ly-nm{font-weight:900;line-height:1.02;color:#fff;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:lyup .5s ease-out both;animation-delay:var(--t)}
 .ly-tm{font:700 ${U(54)}/1.2 "Noto Sans KR";color:#C9CFDA;margin-top:${U(8)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ly-fin{font:800 ${U(380)}/.9 var(--nf);font-stretch:75%;color:var(--ac);letter-spacing:-.02em;text-shadow:0 ${U(6)} ${U(18)} rgba(0,0,0,.55);animation:lypop .7s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--t) + 300ms);white-space:nowrap}
@@ -908,7 +912,7 @@ body.disp .board.sk-arena .side.win .vfinal.ar-sbig{-webkit-text-fill-color:#E2C
 .ly2 .ly-pl{display:flex;flex-direction:column;gap:${U(8)};padding-bottom:${U(24)};min-width:0}.ly2 .ly-pl .ly-parts{flex-direction:column;gap:${U(6)};font-size:${U(62)}}.ly2 .ly-pl .ly-parts i{font-size:${U(32)}}
 .ly2 .ly-fin{font-size:${U(420)};line-height:.84}
 .ly2 .ly-cs{flex:none;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:${U(18)};margin-bottom:${U(14)}}
-.ly2 .ly-top{height:${U(84)}}.ly2 .ly-div{font-size:${U(46)}}
+.ly2 .ly-top{height:${U(124)}}.ly2 .ly-div{font-size:${U(70)}}
 .ly2 .ly-c{border-radius:${U(16)};background:var(--pan);border:${U(2)} solid rgba(255,255,255,.12);padding:${U(12)} ${U(22)} ${U(14)};animation:lyin .5s ease-out both;animation-delay:calc(var(--t) + var(--d))}
 .ly2 .ly-ch{display:flex;justify-content:space-between;align-items:baseline}.ly2 .ly-ch b:first-child{font:800 ${U(34)} "Noto Sans KR";color:var(--hi)}.ly2 .ly-ct{font:800 ${U(66)}/1 var(--nf);font-stretch:75%;color:#fff}
 .ly2 .ly-its{display:flex;justify-content:space-between;gap:${U(8)};margin-top:${U(6)}}.ly2 .ly-its span{display:flex;flex-direction:column;align-items:center}

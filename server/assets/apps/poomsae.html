@@ -1211,6 +1211,7 @@ body.disp .board.ksb-solo.cbstage .cbj{background:linear-gradient(180deg,rgba(24
 body.disp .board.ksb-solo.cbstage .cbjn{color:#F6E3AE;font-size:min(2.2vw,4vh)!important;font-weight:900}
 body.disp .board.ksb-solo.cbstage .cbji b{font-size:min(3.6vw,6.4vh)!important}
 body.disp .board.ksb-solo.cbstage .cbjt{font-size:min(4.2vw,7.4vh)!important;color:#fff}
+.evbn{margin:8px 0;padding:10px 14px;border-radius:12px;background:#3A2A08;border:1px solid #C9A262;color:#F6E3AE;font-weight:700;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 </style>
 
 <header class="bar">
@@ -1423,6 +1424,14 @@ const clean=o=>{const c={...o};delete c._id;delete c._pending;return c;};
 /* ===================== 상태 ===================== */
 const S={settings:null,state:null,stateLoaded:false,roster:[],divs:[],results:{},scores:[],scoresFor:null,seats:{},seatsLoaded:false,logs:[]};
 let ui={div:null,search:'',importRows:null,editing:false,editPerf:null,restore:null,copyFallback:null,resDiv:null};
+/* v1.8.53 종목 여섯 개로 나누기: 코트 첫 화면에서 「공인 품새 · 자유 품새 · 태권체조 · 팀 경연」 중 하나를 눌러 열면 그 종목만 보이는 운영석
+   (저장소·심판 연결·본부 연동은 하나 그대로 — 같은 코트에서 종목을 바꿔도 이어서 진행) */
+const EV_NAME={recognized:'공인 품새',freestyle:'자유 품새',gym:'태권체조',team100:'팀 경연'};
+try{const q=new URLSearchParams(location.search).get('ev');const v=q||sessionStorage.getItem('ks_ev')||'';if(EV_NAME[v]){ui.ptype=v;sessionStorage.setItem('ks_ev',v);}}catch(e){}
+const EVL=()=>EV_NAME[ui.ptype]||'';
+function setEv(v,quiet){if(!EV_NAME[v]&&v!=='all')return;ui.ptype=v;try{sessionStorage.setItem('ks_ev',v==='all'?'':v);const u=new URL(location.href);if(v==='all')u.searchParams.delete('ev');else u.searchParams.set('ev',v);history.replaceState(null,'',u.pathname+u.search+u.hash);}catch(e){}
+  if(!quiet&&typeof toast==='function')toast(v==='all'?'모든 품새 종목을 함께 봅니다':`${EV_NAME[v]} 운영석으로 바꿨습니다`);}
+window.KS_EV=()=>ui.ptype||'all';window.KS_SETEV=v=>{setEv(v);try{ACT.ptype({dataset:{v}});}catch(e){}};
 /* 기기 식별: 심판 번호 잠금과 변경 기록에 사용 */
 const DEVICE=(()=>{let d=lsGet('pj_device');if(!d){d=rid('dev');lsSet('pj_device',d);}return d;})();
 /* 한 컴퓨터에서 1·2·3심 채점 화면을 탭(창)마다 따로 열 수 있도록, 심판 자리는 "기기+번호"(번호별 링크) 또는 "기기+탭"으로 구분합니다 */
@@ -1956,7 +1965,7 @@ function render(){
   if(SOLO_ON&&myJudge!==1&&SOLO_CLAIM!==1){SOLO_CLAIM=1;claimSeat(1).then(x=>{SOLO_CLAIM=x==='ok'?0:x;render();});}
   document.body.classList.toggle('disp',r==='display'&&!SOLO_ON);document.body.classList.toggle('jdg',r==='judge'||SOLO_ON);const isBoard=!SOLO_ON&&(r==='admin-board'||r==='admin-run');document.body.classList.toggle('brdv',isBoard);document.body.classList.toggle('bmax',isBoard&&BMAX&&S.divs.length>0);document.body.classList.toggle('jmax',r==='judge'&&JMAX);
   $('#backBtn').hidden=KIOSK||r==='admin-run';
-  $('#brand').textContent=KIOSK?`${SET().name||'품새 대회'} · 심판 채점`:r==='display'?(SET().name||'품새 대회'):(SET().name||'품새 대회 운영')+' · 중앙 통제';
+  $('#brand').textContent=KIOSK?`${SET().name||'품새 대회'} · 심판 채점`:r==='display'?(SET().name||'품새 대회'):(SET().name?(EVL()?EVL()+' · ':'')+SET().name:evTitle()+' 운영')+' · 중앙 통제';
   const off=!navigator.onLine;
   if(window.KS_FIELD&&KS_FIELD.status){const c=KS_FIELD.status().connected;$('#conn').innerHTML=c?'<span class="dot on"></span><span>현장 모드</span>':'<span class="dot" style="background:var(--red)"></span><span>현장 서버 끊김</span>';}else
   $('#conn').innerHTML=off?'<span class="dot" style="background:var(--red)"></span><span>인터넷 끊김</span>':MODE==='db'?'<span class="dot on"></span><span>실시간 연결</span>':MODE==='local'?'<span class="dot local"></span><span>이 기기 전용</span>':'<span class="dot"></span><span>연결 중</span>';
@@ -1984,10 +1993,14 @@ window.addEventListener('offline',()=>render());
 
 /* ---------- 관리자 ---------- */
 const TABS=[['settings','대회 설정·백업'],['players','선수 등록'],['draw','대진표'],['run','경기 진행'],['results','결과·수정']];
+/* v1.8.53 지금 이 코트에서 진행 중인 경기가 다른 품새 종목이면 위에 알림 (저절로 바꾸지는 않음) */
+function evBanner(){try{const cur=curOf();if(!cur||PTYPE()==='all')return '';const cd=S.divs.find(d=>d.id===cur.divId),t=cd&&(cd.type||'recognized');
+  if(!t||t===PTYPE()||ST().status==='revealed')return '';
+  return `<div class="evbn">⚠ 지금 이 코트에서 진행 중인 경기는 <b>${EV_NAME[t]}</b> (${esc(cd.name)}) 입니다 <button class="btn sm primary" data-act="ptype" data-v="${t}">${EV_NAME[t]} 운영석으로</button></div>`;}catch(e){return '';}}
 function vAdmin(tab){
   const body={settings:()=>(window.ssShell?ssShell(linkBar()+aSettings()):linkBar()+aSettings()),players:aPlayers,draw:aDraw,run:aRun,board:aBoard,results:aResults}[tab]||aRun;
   const nav=`<nav class="tabs">${TABS.map(([k,l])=>`<button class="tab ${k===tab||(k==='run'&&tab==='board')?'on':''}" data-act="go" data-r="admin-${k}">${l}</button>`).join('')}<button class="tab" data-act="go" data-r="display">전광판 ↗</button></nav>`;
-  if(tab==='board'||tab==='run')return (BMAX&&S.divs.length?'':nav)+soloBanner()+aBoard();
+  if(tab==='board'||tab==='run')return (BMAX&&S.divs.length?'':nav)+evBanner()+soloBanner()+aBoard();
   return `${nav}<div id="alerts" aria-live="polite"></div>${linkStrip()}${body()}`;
 }
 /* 설정 탭이 아닌 곳: 한 줄짜리 심판 링크 */
@@ -2178,8 +2191,9 @@ async function regenAfterRoster(keys){const hit=S.divs.filter(d=>keys.includes(d
 function divGroup(d){return d.name.replace(/\s*\S+부(-\d+조)?$/,'')||'기타';}
 /* 종목 나누기: 전체 / 공인 / 자유(프리스타일) */
 const PTYPE=()=>ui.ptype||'all';
+const evTitle=()=>EVL()?EVL()+' 대회':'품새 대회';
 const divsOfType=()=>PTYPE()==='all'?S.divs:S.divs.filter(d=>(d.type||'recognized')===PTYPE());
-function ptypeSeg(){const n=t=>S.divs.filter(d=>(d.type||'recognized')===t).length,have=TYPE_LIST.filter(([k])=>n(k));if(have.length<2)return '';
+function ptypeSeg(){const n=t=>S.divs.filter(d=>(d.type||'recognized')===t).length,have=TYPE_LIST.filter(([k])=>n(k)||k===PTYPE());if(have.length<2&&PTYPE()==='all')return '';
   return `<span class="seg ptseg">${[['all','전체'],...have].map(([k,l])=>`<button type="button" class="${PTYPE()===k?'on':''}" data-act="ptype" data-v="${k}">${l}</button>`).join('')}</span>`;}
 /* v1.8.35 부문 목록: 남은 조는 위에 원래 순서대로 · 끝난 조는 초록 ✓로 아래에 끝난 차례대로 · 미룬 조는 주황 「늦음」 · 하는 중은 ▶ */
 function divStat(d){try{if(flowEnded(d))return 'done';}catch(e){}if(isLater(d))return 'later';return callsOf(d).some(callDone)?'run':'wait';}
@@ -2358,7 +2372,7 @@ function vBracket(d){return bkSVG(d);}
 function aRun(){
   const cur=curOf();
   if(!S.divs.length)return `<div class="empty">경기를 진행하려면 먼저 선수를 등록하고 부문을 편성하세요.<div style="margin-top:12px"><button class="btn primary" data-act="go" data-r="admin-players">선수 등록으로</button></div></div>`;
-  if(!ui.div||!S.divs.find(d=>d.id===ui.div))ui.div=(cur&&S.divs.find(d=>d.id===cur.divId)?cur.divId:S.divs[0].id);
+  if(!ui.div||!divsOfType().find(d=>d.id===ui.div))ui.div=(cur&&divsOfType().find(d=>d.id===cur.divId)?cur.divId:(divsOfType()[0]||S.divs[0]).id);
   const div=S.divs.find(d=>d.id===ui.div),calls=callsOf(div);
   const left=`<div class="panel">
     <label class="field"><span class="label">부문 ${divSumHtml(divsOfType())}</span>${ptypeSeg()}<select id="runDiv" data-on="runDiv" class="rd-${divStat(S.divs.find(x=>x.id===ui.div)||{})}">${divOptions(ui.div)}</select></label>
@@ -2379,7 +2393,7 @@ function aRun(){
 function aBoard(){
   const cur=curOf(),st=ST();
   if(!S.divs.length)return `<div class="empty">부문이 없습니다. 선수 등록과 대진표를 먼저 준비하세요.<div class="row" style="gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap"><button class="btn" data-act="go" data-r="admin-settings">① 대회 설정</button><button class="btn primary" data-act="go" data-r="admin-players">② 선수 등록하러 가기</button></div></div>`;
-  if(!ui.div||!S.divs.find(d=>d.id===ui.div))ui.div=(cur&&S.divs.find(d=>d.id===cur.divId)?cur.divId:S.divs[0].id);
+  if(!ui.div||!divsOfType().find(d=>d.id===ui.div))ui.div=(cur&&divsOfType().find(d=>d.id===cur.divId)?cur.divId:(divsOfType()[0]||S.divs[0]).id);
   const div=S.divs.find(d=>d.id===ui.div),calls=callsOf(div);
   const doneN=calls.filter(callDone).length;
   /* 왼쪽: 진행 순서 */
@@ -3547,7 +3561,7 @@ const ACT={
     saveOutbox();ui.editing=false;render();await flushOutbox();if(Object.keys(OUTBOX).length)toast('점수를 이 기기에 보관했습니다. 연결되면 자동으로 보냅니다');},
   sepSet:b=>sepSet(b.dataset.v==='1'),
   commSet:b=>commSet({[b.dataset.k]:b.dataset.k==='comm'?b.dataset.v==='1':b.dataset.v}),
-  ptype:b=>{ui.ptype=b.dataset.v;const L=divsOfType();const fix=k=>{if(L.length&&!L.find(d=>d.id===ui[k]))ui[k]=L[0].id;};fix('div');fix('drawDiv');fix('resDiv');render();},
+  ptype:b=>{setEv(b.dataset.v,true);ui.evPick=Date.now();setTimeout(()=>{ui.evPick=0;},60000);const L=divsOfType();const fix=k=>{if(L.length&&!L.find(d=>d.id===ui[k]))ui[k]=L[0].id;};fix('div');fix('drawDiv');fix('resDiv');render();},
   go:b=>go(b.dataset.r),
   back:()=>back(),
   armed:b=>{
@@ -4140,7 +4154,7 @@ function refreshAlerts(force){
     :`<div class="alerts quiet"><span class="row" style="gap:6px"><span class="dot on"></span><span class="small"><b>이상 없음</b> · 문제가 생기면 여기에 경고가 뜨고 소리로 알려 드립니다.</span></span>
       <span class="row" style="gap:6px"><button class="btn" style="padding:6px 12px" data-act="testAlert">알림 시험</button><button class="btn" style="padding:6px 12px" data-act="toggleSound">알림 소리 ${SOUND?'켜짐':'꺼짐'}</button></span></div>`;
   if(force||el._h!==html){el.innerHTML=html;el._h=html;}
-  document.title=shown.some(a=>a.level==='bad')?`(!) 품새 대회 운영`:'품새 대회 운영';
+  document.title=(shown.some(a=>a.level==='bad')?'(!) ':'')+evTitle()+' 운영';
 }
 setInterval(()=>refreshAlerts(false),1000);
 
@@ -8183,8 +8197,9 @@ body:not(.disp):not(.jdg):not(.brdv) .ss-phead{top:var(--ss-navh,64px)}
   try{new MutationObserver(lift).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
 })();</script>
 <style>/* v1.7.47 전광판 기본 화면(점수 나오기 전) 글씨를 멀리서도 보이게 크게 — 점수 화면은 그대로 */
-body.disp .ksb-top .ksb-div b{font-size:2.2em!important;line-height:1.1}
-body.disp .ksb-top .ksb-div small{font-size:1.2em!important}
+body.disp .ksb-top .ksb-div b{font-size:2.75em!important;line-height:1.05} /* v1.8.53 위 부문 글씨 크게 */
+body.disp .ksb-top .ksb-div small{font-size:1.4em!important}
+body.disp .ksb-top{height:5.6em}body.disp .ksb-top .ksb-div{top:.6em}body.disp .ksb-top .ksb-c,body.disp .ksb-top .ksb-sp{font-size:1.45em}body.disp .ksb-bot{font-size:1.25em}
 body.disp .board.ksb-solo:not(:has(.cbfinal)):not(:has(.vfinal)) .cbname:not(.nl1):not(.nl2):not(.nl3){font-size:min(9vw,14.5vh)!important;line-height:1.02}
 body.disp .board.ksb-solo:not(:has(.cbfinal)):not(:has(.vfinal)) .vname:not(.nl1):not(.nl2):not(.nl3){font-size:min(8.6vw,15vh)!important;line-height:1.02}
 body.disp .board.ksb-solo:not(:has(.cbfinal)):not(:has(.vfinal)) .cbname.nl1,body.disp .board.ksb-solo:not(:has(.cbfinal)):not(:has(.vfinal)) .vname.nl1{font-size:min(6vw,11vh)!important}

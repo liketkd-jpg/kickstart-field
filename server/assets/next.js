@@ -21,14 +21,17 @@
     draw();document.body.appendChild(box);
     box.addEventListener('click',e=>{const k=e.target.closest('[data-nx]');if(!k)return;if(k.dataset.nx==='go')go(b);else{try{sessionStorage.setItem(skipK(),b.key);}catch(x){}close();}});
     timer=setInterval(()=>{left--;if(left<=0)go(b);else draw();},1000);}
-  function go(b){close();location.href='/'+b.app+'/#admin-run';}
+  function go(b){close();
+    if(b.app===APPK&&window.KS_SETEV){window.KS_SETEV(b.ev);return;} /* v1.8.53 같은 품새 프로그램 안 다른 종목: 화면만 그 종목으로 */
+    location.href='/'+b.app+'/'+(b.app==='poomsae'&&b.ev?'?ev='+b.ev:'')+'#admin-run';}
+  const sameApp=b=>b.app===APPK&&!(APPK==='poomsae'&&window.KS_EV&&KS_EV()!=='all'&&b.ev&&KS_EV()!==b.ev);
   async function tick(){if(!isAdmin()||!window.KS_SEQ){close();return;}
     try{const plan=await (await fetch('/api/court/plan',{cache:'no-store'})).json(),r=KS_SEQ.seq(plan),b=r.cur;
       const me=(plan.apps||[]).find(a=>a.app===APPK);
-      if(!b||b.app===APPK||KS_SEQ.active(me)){close();return;}
+      if(!b||sameApp(b)||KS_SEQ.active(me)){close();return;}
       let sk='';try{sk=sessionStorage.getItem(skipK())||'';}catch(e){}if(sk===b.key){close();return;}
       /* 이 종목에 아직 끝나지 않은 앞 순서가 있으면 넘기지 않음 */
-      if(r.B.some(x=>x.app===APPK&&!x.fin&&x.i<b.i)){close();return;}
+      if(r.B.some(x=>sameApp(x)&&!x.fin&&x.i<b.i)){close();return;}
       show(b);}catch(e){}}
   setInterval(tick,6000);setTimeout(tick,4000);
 })();
