@@ -126,6 +126,16 @@ function arExtra(m){try{m.top=[];m.js=null;const cur=g('curOf')(),S=g('S');if(!c
     if(stg){const rows=g('stageRanked')(d,stg)||[];m.top=rows.slice(0,3).map(x=>{const a=(g('athlete')||(()=>null))(x.id)||{};return {rank:x.rank,name:a.name||'',team:a.team||'',score:(+x.agg.final).toFixed(2),me:x.id===e.athleteId};});m.total=rows.length;}
     const r=S.results[e.perfId];let sh=null;try{sh=g('SHEETS')[cur.type];}catch(x){}const la=(sh&&sh.A&&sh.A.label)||'정확성',lb=(sh&&sh.B&&sh.B.label)||'표현성';
     /* v1.7.29 항목마다 들어간 점수(k)·빠진 점수(x) */
+    /* v1.8.48 심판별 세부 항목 점수 표 (점수 공개 첫 화면) */
+    if(r&&r.judges&&m.scr==='score'&&sh)try{const cs=(g('curScores')()||[]).filter(x=>x.perfId===e.perfId),byJ={};cs.forEach(x=>byJ[x.judge]=x);
+      const f1=v=>v==null||isNaN(+v)?'—':(+v).toFixed(1),short=l=>String(l||'').replace(/\s*\(.*?\)\s*/g,'').trim(),rows=[];
+      const nIt=((sh.A&&sh.A.items)||[]).length+((sh.B&&sh.B.items)||[]).length,showIt=nIt<=12;
+      [['A','a','dropA'],['B','b','dropB']].forEach(([K,k,dk])=>{const S2=sh[K];if(!S2)return;
+        if(showIt&&S2.items&&S2.items.length){
+          S2.items.forEach(it=>rows.push({t:'it',l:short(it.label),v:r.judges.map(j=>{const x=byJ[j.judge];return f1(x&&x.items?x.items[it.k]:null);})}));}
+        rows.push({t:'sub',l:`${S2.label} 합계 (${S2.max})`,v:r.judges.map(j=>f1(j[k])),x:r.judges.map(j=>!!j[dk])});});
+      rows.push({t:'tot',l:'심판 합계',v:r.judges.map(j=>f1((+j.a||0)+(+j.b||0)))});
+      m.tbl={jn:r.judges.map(j=>j.judge),rows};}catch(x){m.tbl=null;}
     if(r&&r.judges&&m.scr==='score')m.js=r.judges.map(j=>({n:j.judge,t:((+j.a||0)+(+j.b||0)).toFixed(1),items:[{l:la,v:(+j.a).toFixed(1),x:!!j.dropA},{l:lb,v:(+j.b).toFixed(1),x:!!j.dropB}],sub:`<span class="${j.dropA?'x':'k'}">${(+j.a).toFixed(1)}</span> · <span class="${j.dropB?'x':'k'}">${(+j.b).toFixed(1)}</span>`,drop:j.dropA&&j.dropB,per:true}));}
   else{const st=g('stagesOf')(d).find(x=>x.key===cur.stage)||g('curStage')(d),ids=st.groups&&cur.group!=null?st.groups[cur.group]||[]:g('stIds')(st),RT=g('resultText');
     const rows=g('rankList')(d,st.key,ids).filter(x=>x.ok);m.top=rows.slice(0,3).map(x=>{const a=g('athlete')(x.id)||{};return {rank:x.rank,name:a.name||'',team:a.team||'',score:RT(x.r),me:x.id===cur.athleteId};});m.total=rows.length;
@@ -287,9 +297,10 @@ function lySolo(th,lay,m){const js=m.js||[],N=js.length;
   if(APP==='poomsae'&&N&&el<TT){try{setTimeout(g('schedule'),TT-el+30);}catch(e){}
     const cards=js.map((j,i)=>`<div class="ly-c stg ${j.drop?'out':''}" style="--sd:${J0+i*JS-el}ms"><div class="ly-ch"><b>${j.n}심</b><b class="ly-ct">${E(j.t)}</b></div><div class="ly-its">${(j.items||[]).map(lyIt).join('')}</div></div>`).join('');
     const nm=String(m.name||m.team||''),tm=m.name&&m.team?String(m.team):'',tmW=tm?Math.min(tm.length,12)*60+40:0,nmF=Math.max(90,Math.min(170,(1700-tmW)/Math.max(nm.length,1)));
-    return lyWrap(th,m,'ly2 lys',`${lyHead(m,th)}<div class="ly-band"><div class="ly-r1"><div class="ly-nm" style="font-size:${U(nmF)}">${E(nm)}</div>${tm?`<div class="ly-tm">${E(tm)}</div>`:''}</div>
-      <div class="lys-t"><span>JUDGES · 심판별 점수 공개</span></div>
-      <div class="ly-cs lys-cs" style="--n:${Math.max(N,3)}">${cards}</div>
+    const T=m.tbl,tb=T&&T.rows&&T.rows.length?`<table class="lyt" style="--n:${T.jn.length}"><thead><tr><th class="l">항목</th>${T.jn.map((n,i)=>`<th style="--sd:${J0+i*JS-el}ms">${n}<small>심</small></th>`).join('')}</tr></thead><tbody>${T.rows.map(r=>r.t==='grp'?`<tr class="g"><td colspan="${T.jn.length+1}">${E(r.l)}</td></tr>`:`<tr class="${r.t}"><td class="l">${E(r.l)}</td>${r.v.map((v,i)=>`<td class="${r.x&&r.x[i]?'o':''}" style="--sd:${J0+i*JS-el}ms">${E(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'';
+    return lyWrap(th,m,'ly2 lys'+(tb?' lyst':''),`${lyHead(m,th)}<div class="ly-band"><div class="ly-r1"><div class="ly-nm" style="font-size:${U(tb?Math.min(nmF,96):nmF)}">${E(nm)}</div>${tm?`<div class="ly-tm">${E(tm)}</div>`:''}</div>
+      <div class="lys-t"><span>JUDGES · 심판별 세부 점수</span></div>
+      ${tb||`<div class="ly-cs lys-cs" style="--n:${Math.max(N,3)}">${cards}</div>`}
       <div class="lys-w" style="--sd:${J0+N*JS-el}ms">합계 집계 중<i></i><i></i><i></i></div></div>
       <div class="ly-foot">${lyLegend(js)}${lyNext(m)}</div>`);}}
   if(lay==='1'){const rows=js.map((j,i)=>`<div class="ly-j ${j.drop?'out':''}" style="--d:${i*90}ms"><b class="ly-jn">${j.n}<small>심</small></b><span class="ly-its">${(j.items||[]).map(lyIt).join('')}</span><b class="ly-jt">${E(j.t)}</b></div>`).join('');
@@ -877,6 +888,22 @@ body.disp .board.sk-arena .side.win .vfinal.ar-sbig{-webkit-text-fill-color:#E2C
 @keyframes lysflip{0%{opacity:0;transform:translateY(${U(60)}) rotateX(80deg) scale(.85);filter:brightness(2.4)}60%{opacity:1;filter:brightness(1.5)}100%{opacity:1;transform:none;filter:none}}
 @keyframes lysglow{0%{box-shadow:0 0 0 0 transparent}30%{box-shadow:0 0 ${U(60)} ${U(6)} color-mix(in srgb,var(--ac) 70%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
 @keyframes lysdot{0%,100%{opacity:.2}50%{opacity:1}}
+/* v1.8.48 심판별 세부 항목 표 */
+.lyst .ly-band{gap:${U(8)};padding-top:${U(8)};padding-bottom:${U(8)};justify-content:flex-start!important;overflow:hidden;min-height:0}.lyst .ly-r1{flex:none}.lyst .ly-r1 .ly-nm{line-height:1}.lyst .ly-r1 .ly-tm{font-size:${U(44)}}.lyst .lys-t{font-size:${U(26)}}
+.lyt{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-variant-numeric:tabular-nums}
+.lyt th,.lyt td{padding:0 ${U(14)};text-align:center;border-bottom:${U(1)} solid rgba(255,255,255,.08)}
+.lyt th.l,.lyt td.l{text-align:left;width:${U(560)};font:700 ${U(28)} "Noto Sans KR";color:#C9CFDA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lyt thead th{font:900 ${U(38)}/1.1 var(--nf);color:var(--hi);border-bottom:${U(3)} solid var(--ac);padding-bottom:${U(6)}}.lyt thead th small{font:800 ${U(22)} "Noto Sans KR";margin-left:${U(3)}}
+.lyt thead th.l{font:800 ${U(24)} "Noto Sans KR";color:var(--ac);letter-spacing:.1em}
+.lyt td{font:800 ${U(36)}/1.12 var(--nf);font-stretch:85%;color:#fff}
+.lyt tr.g td{font:900 ${U(22)}/1.3 "Noto Sans KR";color:var(--ac);text-align:left;padding-top:${U(4)};border-bottom:${U(2)} solid color-mix(in srgb,var(--ac) 40%,transparent);letter-spacing:.06em}
+.lyt tr.sub td{font-size:${U(40)};color:var(--hi);background:color-mix(in srgb,var(--ac) 9%,transparent)}.lyt tr.sub td.l{color:var(--hi);font-weight:900;font-size:${U(30)}}
+.lyt tr.tot td{font-size:${U(54)};color:#fff;border-top:${U(3)} solid var(--ac);border-bottom:0;padding-top:${U(6)}}.lyt tr.tot td.l{font-size:${U(30)};color:#fff;font-weight:900}
+.lyt td.o{color:var(--out)!important}
+.lyt thead th:not(.l),.lyt td:not(.l){animation:lyscell .5s cubic-bezier(.2,1.2,.4,1) both;animation-delay:var(--sd)}
+.lyt tr.tot td:not(.l){animation:lyscell .5s cubic-bezier(.2,1.2,.4,1) both,lyscglow 1.4s ease-out both;animation-delay:var(--sd),var(--sd)}
+@keyframes lyscell{0%{opacity:0;transform:translateY(${U(18)}) scale(.8);filter:brightness(2.4)}100%{opacity:1;transform:none;filter:none}}
+@keyframes lyscglow{0%{text-shadow:0 0 0 transparent}30%{text-shadow:0 0 ${U(30)} var(--ac)}100%{text-shadow:0 0 0 transparent}}
 @media (prefers-reduced-motion:reduce){.board.sk *,.board.ky.ar *{animation:none!important}}
 `;
 const css3=`
