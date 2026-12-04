@@ -341,7 +341,7 @@ function lyTourFinal(th,m){const S=m.sides||[];const f=v=>v==null||isNaN(+v)?'�
     if(r.ded)parts.push(['감점','−'+(+r.ded).toFixed(1)]);
     return `<div class="ltf-c ${b?'b':'r'} ${s.win?'win':''} ${s.lose?'lose':''}">${s.win?'<div class="ltf-rays"></div><div class="ltf-win"><span>WINNER</span></div>':''}
       <div class="ltf-h"><span>${b?'청':'홍'}</span><em>${b?'BLUE':'RED'}</em></div>
-      <div class="ltf-nm" style="font-size:${U(Math.max(70,Math.min(140,1050/Math.max(nm.length,1))))}">${E(nm)}</div><div class="ltf-tm">${E(s.name?s.team:'')}</div>
+      <div class="ltf-nm" style="font-size:${U(Math.max(64,Math.min(118,1000/Math.max(nm.length,1))))}">${E(nm)}</div><div class="ltf-tm">${E(s.name?s.team:'')}</div>
       <div class="ltf-fin ly-fin">${f(r.final)}</div>
       <div class="ltf-ps">${parts.map(([l,v])=>`<span class="${l==='감점'?'neg':''}"><i>${E(l)}</i><b>${E(v)}</b></span>`).join('')}</div></div>`;};
   return lyWrap(th,m,'lyT ltf',`${lyHead(m,th)}<div class="ltf-main">${card(B)}<div class="ltf-vs"><b>VS</b>${dec?`<span>${m.win==='blue'?'청':'홍'} 승</span>`:''}</div>${card(R)}</div>
@@ -1030,15 +1030,15 @@ body.disp .board.sk-arena .side.win .vfinal.ar-sbig{-webkit-text-fill-color:#E2C
 .ltf-rays{position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 8%,color-mix(in srgb,var(--ac) 22%,transparent) 10% 12%,transparent 14% 33%,color-mix(in srgb,var(--ac) 22%,transparent) 35% 37%,transparent 39% 58%,color-mix(in srgb,var(--ac) 22%,transparent) 60% 62%,transparent 64% 83%,color-mix(in srgb,var(--ac) 22%,transparent) 85% 87%,transparent 89%);animation:ltfspin 14s linear infinite;pointer-events:none;mix-blend-mode:screen}
 .ltf-win{position:absolute;top:${U(-2)};left:0;right:0;margin:0 auto;width:fit-content;padding:0 ${U(30)};border-radius:0 0 ${U(16)} ${U(16)};text-align:center;z-index:2;background:linear-gradient(90deg,#9C7434,#F6E3AE,#9C7434);box-shadow:0 ${U(6)} ${U(20)} rgba(0,0,0,.5);animation:lypop .6s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--t) + 700ms)}
 .ltf-win span{font:900 ${U(40)}/1.6 var(--nf);letter-spacing:.2em;color:#1A1205}
-.ltf-h{position:relative;margin-top:${U(44)};display:flex;align-items:center;gap:${U(16)}}.ltf-h span{width:${U(76)};height:${U(76)};border-radius:50%;display:grid;place-items:center;font:900 ${U(42)} "Noto Sans KR";color:#fff;background:rgba(0,0,0,.35);border:${U(3)} solid rgba(255,255,255,.55)}
+.ltf-h{position:relative;margin-top:${U(36)};display:flex;align-items:center;gap:${U(16)}}.ltf-h span{width:${U(76)};height:${U(76)};border-radius:50%;display:grid;place-items:center;font:900 ${U(42)} "Noto Sans KR";color:#fff;background:rgba(0,0,0,.35);border:${U(3)} solid rgba(255,255,255,.55)}
 .ltf-h em{font:800 ${U(30)} var(--nf);font-style:normal;letter-spacing:.4em;color:rgba(255,255,255,.75)}
-.ltf-nm{position:relative;font-weight:900;color:#fff;line-height:1.25;margin-top:${U(6)};white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-shadow:0 ${U(6)} ${U(24)} rgba(0,0,0,.6)}
-.ltf-tm{position:relative;font:800 ${U(42)} "Noto Sans KR";color:#D5DAE3;margin-top:${U(4)}}
-.lyT .ltf-fin.ly-fin{position:relative;font:800 ${U(300)}/.9 var(--nf);font-stretch:80%;margin-top:${U(18)};text-shadow:none;background:linear-gradient(180deg,#fff 0%,#E9EEF7 60%,#B9C2D3 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 ${U(8)} ${U(24)} rgba(0,0,0,.5));animation:lfslam 1s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--t) + 200ms)}
+.ltf-nm{position:relative;font-weight:900;color:#fff;line-height:1.25;margin-top:${U(6)};white-space:nowrap;max-width:100%;padding-bottom:${U(8)};text-shadow:0 ${U(6)} ${U(24)} rgba(0,0,0,.6)}
+.ltf-tm{position:relative;font:800 ${U(36)} "Noto Sans KR";color:#D5DAE3;margin-top:${U(4)}}
+.lyT .ltf-fin.ly-fin{position:relative;font:800 ${U(240)}/.9 var(--nf);font-stretch:80%;margin-top:${U(10)};text-shadow:none;background:linear-gradient(180deg,#fff 0%,#E9EEF7 60%,#B9C2D3 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 ${U(8)} ${U(24)} rgba(0,0,0,.5));animation:lfslam 1s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--t) + 200ms)}
 .lyT .ltf-c.win .ltf-fin.ly-fin{background:linear-gradient(180deg,#FFFFFF 0%,var(--hi) 45%,var(--ac) 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 ${U(8)} ${U(40)} color-mix(in srgb,var(--ac) 70%,transparent))}
-.ltf-ps{position:relative;display:flex;gap:${U(18)};margin-top:${U(22)}}
+.ltf-ps{position:relative;display:flex;gap:${U(18)};margin-top:${U(14)}}
 .ltf-ps span{display:flex;flex-direction:column;align-items:center;padding:${U(10)} ${U(26)};border-radius:${U(18)};background:rgba(0,0,0,.35);border:${U(2)} solid rgba(255,255,255,.18)}
-.ltf-ps i{font:700 ${U(24)} "Noto Sans KR";font-style:normal;color:#C9CFDA}.ltf-ps b{font:800 ${U(60)}/1.05 var(--nf);font-stretch:85%;color:#fff}.ltf-ps .neg b{color:#FF8A95}
+.ltf-ps i{font:700 ${U(24)} "Noto Sans KR";font-style:normal;color:#C9CFDA}.ltf-ps b{font:800 ${U(50)}/1.05 var(--nf);font-stretch:85%;color:#fff}.ltf-ps .neg b{color:#FF8A95}
 .ltf-vs{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${U(20)}}
 .ltf-vs b{font:900 ${U(96)} var(--nf);font-style:italic;color:var(--ac);text-shadow:0 0 ${U(30)} color-mix(in srgb,var(--ac) 60%,transparent)}
 .ltf-vs span{font:900 ${U(36)} "Noto Sans KR";color:#1A1205;background:linear-gradient(180deg,var(--hi),var(--ac));padding:${U(8)} ${U(18)};border-radius:${U(14)};white-space:nowrap;animation:lypop .6s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--t) + 800ms)}
