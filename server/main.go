@@ -31,7 +31,7 @@ import (
 //go:embed assets
 var assets embed.FS
 
-var version = "1.8.50" // 빌드할 때 -ldflags "-X main.version=…" 로 바꿀 수 있음
+var version = "1.8.51" // 빌드할 때 -ldflags "-X main.version=…" 로 바꿀 수 있음
 
 type appInfo struct {
 	Key   string `json:"key"`
@@ -580,9 +580,12 @@ func serveApp(w http.ResponseWriter, r *http.Request, key string) {
 	var out bytes.Buffer
 	out.WriteString(skeleton)
 	out.WriteString(`<script>window.KS_FIELD=` + string(cj) + `;</script><script src="/field.js"></script>`)
-	out.WriteString(`<link rel="stylesheet" href="/vendor/ks-fields.css">`) // 입력·선택 칸 공통 색 (흰 바탕 → 진한 남색)
-	out.WriteString(`<script src="/ksen.js"></script>`)                     // v1.7.90 한글 입력 상태여도 코드·주소 칸은 영문으로 (바코드 스캐너 포함)
-	if key != "hq" {
+	heroApp := strings.HasPrefix(key, "hero") // 태권 히어로 1·2: 자체 화면·전광판을 쓰므로 품새·격파·겨루기용 덧붙임 스크립트를 넣지 않음
+	if !heroApp {
+		out.WriteString(`<link rel="stylesheet" href="/vendor/ks-fields.css">`)
+	} // 입력·선택 칸 공통 색 (흰 바탕 → 진한 남색)
+	out.WriteString(`<script src="/ksen.js"></script>`) // v1.7.90 한글 입력 상태여도 코드·주소 칸은 영문으로 (바코드 스캐너 포함)
+	if key != "hq" && !heroApp {
 		out.WriteString(`<script src="/sim.js"></script>`)   // 운영표 「가상 경기」 (가상 심판)
 		out.WriteString(`<script src="/room.js"></script>`)  // 대기실 출석·불참·추가 대기 알림
 		out.WriteString(`<script src="/jauto.js"></script>`) // 코트 심판 링크: 종목 바뀌면 채점기 자동 전환
@@ -603,7 +606,7 @@ func serveApp(w http.ResponseWriter, r *http.Request, key string) {
 	}
 	out.WriteString(`</head><body>`)
 	out.WriteString(html)
-	if key != "hq" {
+	if key != "hq" && !heroApp {
 		out.WriteString(`<link rel="stylesheet" href="/detail.css">`) // v1.7.29 점수 공개 심판별 세부 점수 색·크기 (앱 스타일 뒤에)
 	}
 	out.WriteString(`</body></html>`)
