@@ -1233,12 +1233,12 @@ const I10=[1,2,3,4,5,6,7,8,9,10];                                // 단체 자�
 const SHEETS={
   recognized:{
     label:'공인 품새', short:'공인', aMode:'ded',
-    /* v1.8.49 대한태권도협회 공식 대회 채점 기준 이름: 정확성 4.0 + 숙련도 2.0 · 완성도 2.0 · 표현성 2.0 (점수 계산은 그대로 · 저장 열쇠도 그대로) */
+    /* v1.8.50 대한태권도협회 공인 품새 채점 기준 이름: 정확성 4.0 + 표현성 6.0 (속도와 힘 · 조화 · 기의 표현 각 2.0) */
     A:{label:'정확성',max:4.0},
-    B:{label:'숙련·완성·표현',max:6.0,items:[
-      {k:'speed',label:'숙련도',s:'숙련도',opts:R_OPTS},
-      {k:'harmony',label:'완성도',s:'완성도',opts:R_OPTS},
-      {k:'energy',label:'표현성',s:'표현성',opts:R_OPTS}]}
+    B:{label:'표현성',max:6.0,items:[
+      {k:'speed',label:'속도와 힘',s:'속도·힘',opts:R_OPTS},
+      {k:'harmony',label:'조화 (강유·완급·리듬)',s:'조화',opts:R_OPTS},
+      {k:'energy',label:'기의 표현 (크기·집중·자신감·기합·태도·복장)',s:'기의 표현',opts:R_OPTS}]}
   },
   freestyle:{
     label:'자유 품새', short:'자유',
@@ -7398,7 +7398,7 @@ function model0(){
   Object.assign(m,{div:cur.divName||'',label:cur.label||'',en:stageEn(cur.label),sheet:sh.label,labA:sh.A.label,labB:sh.B.label,maxA:sh.A.max||4,maxB:sh.B.max||6,N,
     timer:g('cdText')(st.timer),limit:g('limitText')(st.timer),team:/^(gym|team100)$/.test(cur.type)||!!sh.team});
   try{const pi=g('curPinfo')(cur);if(pi&&pi.x){m.pl=pi.x.list.map((p,i)=>({nm:p,on:i===pi.idx,lab:pi.rm?'재경기':pi.P>1&&pi.x.list.length>1?`${i+1}품새`:'지정'}));m.pban=g('pbanHtml')(cur);}}catch(e){}
-  const S_=S,CBM=g('CB_SCORE_MS')||7000,CBD=7000,d=S_.divs.find(x=>x.id===cur.divId);
+  const S_=S,CBM=g('CB_SCORE_MS')||7000,CBD=CBM,d=S_.divs.find(x=>x.id===cur.divId);
   const cs=g('curScores')();
   const person=e=>({name:e.name||'',team:e.team||'',members:e.members||'',side:e.side});
   const jl=e=>{const got=new Set(cs.filter(x=>x.perfId===e.perfId).map(x=>x.judge));return Array.from({length:N},(_,i)=>({n:i+1,ok:got.has(i+1)}));};
