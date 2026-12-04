@@ -731,6 +731,13 @@ tr.mu-over td{background:rgba(201,162,77,.18)!important}
 /*@@END*/
 html body .chip.kout{background:#E5484D!important;color:#fff!important;border-color:#E5484D!important;font-weight:800}.ksout{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(229,72,77,.14);border:1.5px solid #E5484D;border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:800;color:#FFB4B4}.ksout .btn{min-height:44px}
 html body .btn.wdb{background:transparent!important;border:1.5px solid #E5484D!important;color:#FF8A8A!important;font-weight:800}
+.kcnt{position:fixed;left:50%;bottom:14vh;transform:translateX(-50%);z-index:40;background:rgba(10,14,24,.82);border:1px solid rgba(255,255,255,.18);border-radius:1vh;padding:.6vh 1.2vw;color:#fff;font-weight:800;pointer-events:none}
+.kcnt table{border-collapse:collapse}.kcnt th,.kcnt td{padding:.15vh .8vw;text-align:center;font-size:min(1.5vw,2.4vh);line-height:1.25}.kcnt tr:first-child th{font-size:min(1.1vw,1.8vh);color:#cbd5e1;font-weight:700}
+.kcnt tr.blue th{color:#60a5fa}.kcnt tr.red th{color:#f87171}.kcnt td{font-variant-numeric:tabular-nums}
+.kcnt.big{bottom:14vh;padding:1vh 2vw;border:2px solid #facc15}.kcnt.big th,.kcnt.big td{font-size:min(2.6vw,4vh);padding:.3vh 1.3vw}.kcnt.big tr:first-child th{font-size:min(1.7vw,2.6vh)}
+.kcnt .kwhy{text-align:center;color:#facc15;font-size:min(1.4vw,2.2vh);margin-top:.4vh}.kcnt .hk{background:#facc15;color:#111!important;border-radius:.6vh}
+.decide .kcnt{position:static;transform:none;margin:6px 0;display:inline-block}.decide .kcnt th,.decide .kcnt td{font-size:15px;padding:2px 10px}.decide .kcnt tr:first-child th{font-size:12px}
+.sbrk{font-size:12px}
 </style>
 
 <header class="bar">
@@ -746,8 +753,9 @@ html body .btn.wdb{background:transparent!important;border:1.5px solid #E5484D!i
    제12조 득점: 주먹 1, 몸통 발 2, 머리 발 3, 회전 몸통 4, 회전 머리 6, 상대 감점 1
    제13조 채점: 3부심제는 2명 이상, 2부심제는 2명 모두 인정 시 유효. 전자호구는 몸통·머리를 PSS가, 회전 추가점과 주먹은 부심이
    제14조 감점: 상대 1점. 10개면 반칙패, 3전다승제는 한 회전 5개면 그 회전 패
-   제15조 골든라운드: 2점 선취 승. 못 가리면 주먹 득점 → 유효타 → 회전 승리 수 → 감점 적은 선수 → 심판 우세 판정
-         3전다승제 회전 동점: 회전공격 점수 → 기술가치(머리·몸통·주먹·감점) → 유효타 → 심판 우세 판정
+   제15조 골든라운드: 2점 선취 승.
+   v1.8.44 우세 판정(모든 동점 공통 · 대회 운영 기준): 6점 횟수 → 4점 → 3점 → 2점 → 1점(주먹) → 감점 적은 선수 → 주·부심 합의 우세 판정
+         (회전 동점은 그 회전, 골든라운드는 골든라운드, 합산제는 1~3회전 합계 횟수로 비교 · 전광판에 횟수 통계 표시)
    제16조 점수차승: 2회전 종료 또는 3회전 중 20점 차 / 제16조의2 3전다승제: 한 회전 12점 차면 회전 종료 */
 const KINDS={
   p:{l:'주먹',v:1,cat:'punch'},
@@ -978,13 +986,16 @@ function rankDiv0(d){
    부심 입력(ev 문서)을 시간순으로 묶어, 같은 쪽·같은 기술을 정해진 시간(기본 1.5초) 안에
    필요한 인원 이상이 누르면 1번의 득점으로 인정합니다. 운영석 입력(전자호구 점수·감점·정정)은 바로 인정. */
 function needRefs(){const n=SET().refs;return n>=3?2:n;}
-function blankSide(){return {pts:0,head:0,body:0,punch:0,turn:0,gjPts:0,gj:0,adj:0,hits:0};}
+function blankSide(){return {pts:0,head:0,body:0,punch:0,turn:0,gjPts:0,gj:0,adj:0,hits:0,c6:0,c4:0,c3:0,c2:0,c1:0};}
 function engine(st,evs){
   const set=SET(),N=set.refs,need=needRefs(),W=set.win*1000;
   const R={};const g=r=>R[r]||(R[r]={blue:blankSide(),red:blankSide()});
   const add=(r,side,k,v)=>{const o=g(r)[side],K=KINDS[k];o.pts+=v;
     if(K.cat==='head')o.head+=v;else if(K.cat==='body')o.body+=v;else if(K.cat==='punch')o.punch+=v;else if(K.cat==='adj')o.adj+=v;
-    if(K.tv)o.turn+=K.tv;if(k==='pb'||k==='ph'||k==='b'||k==='h'||k==='tb'||k==='th')o.hits++;};
+    if(K.tv)o.turn+=K.tv;if(k==='pb'||k==='ph'||k==='b'||k==='h'||k==='tb'||k==='th')o.hits++;
+    /* v1.8.44 점수별 횟수: 전자 머리 3 + 회전 추가 3 = 6점 1번, 전자 몸통 2 + 회전 추가 2 = 4점 1번 */
+    if(k==='p')o.c1++;else if(k==='b'||k==='pb')o.c2++;else if(k==='h'||k==='ph')o.c3++;else if(k==='tb')o.c4++;else if(k==='th')o.c6++;
+    else if(k==='xb'){if(o.c2>0)o.c2--;o.c4++;}else if(k==='xh'){if(o.c3>0)o.c3--;o.c6++;}};
   const status={};const list=[...evs].sort((a,b)=>a.at-b.at);
   for(const e of list.filter(e=>!e.judge)){
     if(e.k==='gj'){const o=g(e.round)[other(e.side)];o.pts+=1;o.gjPts+=1;g(e.round)[e.side].gj+=1;}
@@ -1009,23 +1020,35 @@ let ENG=null,ENG_KEY='';
 function eng(){const st=ST(),k=(st.mid||'')+'|'+S.evs.length+'|'+S.evs.map(e=>e._id).join(',').length+'|'+Math.floor(Date.now()/500)+'|'+SET().refs+SET().win;
   if(k!==ENG_KEY){ENG=engine(st,S.evs.filter(e=>e.mid===st.mid));ENG_KEY=k;}return ENG;}
 
-/* 3전다승제 회전 동점: 회전공격 점수 → 기술가치(머리·몸통·주먹·감점) → 유효타(전자호구, 운영석 입력) */
+/* v1.8.44 우세 판정 — 모든 동점에 같은 순서: 6점 횟수 → 4점 → 3점 → 2점 → 1점(주먹) → 감점 적은 선수 (→ 전자호구 유효타는 운영석이 넣을 때만) → 주·부심 합의 */
+const CNT_ORDER=[['c6','6점'],['c4','4점'],['c3','3점'],['c2','2점'],['c1','1점']];
+function cntTieBreak(x,pre){
+  for(const [k,l] of CNT_ORDER)if(x.blue[k]!==x.red[k])return {side:x.blue[k]>x.red[k]?'blue':'red',basis:`${pre||''}${l} 횟수 ${x.blue[k]}:${x.red[k]}`,key:k};
+  if(x.blue.gj!==x.red.gj)return {side:x.blue.gj<x.red.gj?'blue':'red',basis:`${pre||''}감점 적은 선수 ${x.blue.gj}:${x.red.gj}`,key:'gj'};
+  return null;
+}
 function roundTieBreak(rs,hits){
-  const keys=[['turn','회전공격 점수'],['head','머리 득점'],['body','몸통 득점'],['punch','주먹 득점'],['gjPts','감점 득점']];
-  for(const [k,l] of keys){if(rs.blue[k]!==rs.red[k])return {side:rs.blue[k]>rs.red[k]?'blue':'red',basis:l};}
+  const t=cntTieBreak(rs);if(t)return t;
   if(hits&&(hits.blue||hits.red)&&hits.blue!==hits.red)return {side:hits.blue>hits.red?'blue':'red',basis:'유효타 수'};
   return null;
 }
-/* 골든라운드 종료 시 우세: 주먹 득점 → 유효타 → 회전 승리 수 → 감점 적은 선수 */
 function grTieBreak(E,hits){
-  const gr=E.g(4);
-  if(gr.blue.punch!==gr.red.punch)return {side:gr.blue.punch>gr.red.punch?'blue':'red',basis:'골든라운드 주먹 득점'};
+  const t=cntTieBreak(E.g(4),'골든라운드 ');if(t)return t;
   if(hits&&(hits.blue||hits.red)&&hits.blue!==hits.red)return {side:hits.blue>hits.red?'blue':'red',basis:'골든라운드 유효타 수'};
-  let wb=0,wr=0;for(const r of [1,2,3]){const x=E.g(r);if(x.blue.pts>x.red.pts)wb++;else if(x.red.pts>x.blue.pts)wr++;}
-  if(wb!==wr)return {side:wb>wr?'blue':'red',basis:'회전 승리 수'};
-  const gb=E.tot.blue.gj+gr.blue.gj,gr2=E.tot.red.gj+gr.red.gj;
-  if(gb!==gr2)return {side:gb<gr2?'blue':'red',basis:'감점 적은 선수'};
   return null;
+}
+/* 화면에 보여 줄 횟수 통계: 점수와 같은 범위(3전다승제는 지금 회전, 합산제는 합계, 골든라운드는 그 회전) */
+function shownCnt(st,E){
+  if(st.round===4)return E.g(4);
+  if(SET().system==='bo3')return E.g(st.round);
+  return E.tot;
+}
+function cntStrip(L,big){
+  if(!L||!L.round)return '';const E=eng(),x=shownCnt(L,E),res=L.result,lr=(L.roundLog||[]).slice(-1)[0],dec=L.phase==='decide'||(res&&/횟수|감점 적은/.test(res.basis||''))||(L.phase==='rest'&&lr&&lr.r===L.round&&/횟수|감점 적은/.test(lr.basis||''));
+  const hk=(()=>{const t=cntTieBreak(x);return dec&&t?t.key:'';})(),why=dec&&hk?`<div class="kwhy">우세 근거 · ${esc((res&&res.basis)||(lr&&lr.basis)||'')}</div>`:'';
+  const cols=[['gj','−1 (감점)'],['c1','+1'],['c2','+2'],['c3','+3'],['c4','+4'],['c6','+6']]; /* v1.8.44 왼쪽부터 −1 · +1 · +2 · +3 · +4 · +6 (횟수) */
+  const row=sd=>`<tr class="${sd}"><th>${sideName(sd)}</th>${cols.map(([k])=>`<td class="${k===hk?'hk':''}">${x[sd][k]||0}</td>`).join('')}</tr>`;
+  return `<div class="kcnt ${dec||big?'big':''}"><table><tr><th>횟수</th>${cols.map(([k,l])=>`<th class="${k===hk?'hk':''}">${l}</th>`).join('')}</tr>${row('blue')}${row('red')}</table>${why}</div>`;
 }
 /* 화면에 보여 줄 점수: 3전다승제는 지금 회전 점수, 합산제는 1~3회전 합계(골든라운드는 그 회전만) */
 function shownScore(st,E){
@@ -1083,7 +1106,7 @@ function render(){
   if(window.KS_FIELD&&KS_FIELD.status){const c=KS_FIELD.status().connected;$('#conn').innerHTML=c?'<span class="dot on"></span><span>현장 모드</span>':'<span class="dot off"></span><span>현장 서버 끊김</span>';}else
   $('#conn').innerHTML=off?'<span class="dot off"></span><span>인터넷 끊김</span>':MODE==='db'?'<span class="dot on"></span><span>실시간 연결</span>':MODE==='local'?'<span class="dot local"></span><span>이 기기 전용</span>':'<span class="dot"></span><span>연결 중</span>';
   let html='';
-  if(r.startsWith('admin'))html=vAdmin(r.split('-')[1]);else if(r==='judge')html=vJudge();else html=vDisplay();
+  if(r.startsWith('admin'))html=vAdmin(r.split('-')[1]);else if(r==='judge')html=vJudge();else{html=vDisplay();try{const L=live();if(L&&L.round&&L.phase!=='idle'&&SET().cntShow!==false)html+=cntStrip(L);}catch(e){}}
   /* v1.7.75 다시 그려도 안쪽 스크롤 칸(채점 항목 목록 등)과 화면 위치를 그대로 */
   const KSP=el=>{const p=[];while(el&&el!==app){const par=el.parentElement;p.unshift((el.className||el.tagName)+'#'+(par?[...par.children].indexOf(el):0));el=par;}return p.join('>');};
   const ksSc=[];app.querySelectorAll('*').forEach(el=>{if(el.scrollTop>0||el.scrollLeft>0)ksSc.push([KSP(el),el.scrollTop,el.scrollLeft]);});const ksWy=window.scrollY,ksSame=render._lr===location.hash;render._lr=location.hash;
@@ -1137,7 +1160,7 @@ function aSettings(){
     <div class="field"><span class="label">경기 방식 (제7조)</span>${segBtns('system',[['bo3','3전 다승제'],['sum','3회전 점수 합산']],s.system)}
       <span class="small muted">${s.system==='bo3'?'회전마다 승자를 정하고 2회전을 먼저 이기면 승리합니다. 한 회전 12점 차면 그 회전 종료, 한 회전 감점 5개면 그 회전 패. 회전 동점은 회전공격 점수 → 기술가치 → 유효타 → 심판 우세 순(제15조 5항).':'3회전 점수를 합산합니다. 2회전 종료 시 또는 3회전 중 20점 차면 점수차승, 감점 10개면 반칙패. 동점이면 골든라운드(켜진 경우).'}</span></div>
     ${s.system==='sum'?`<div class="field"><span class="label">골든라운드 (제15조)</span>${segBtns('golden',[['true','사용'],['false','사용 안 함 (동점 시 우세 판정)']],s.golden)}
-      <span class="small muted">골든라운드에서는 이전 점수를 지우고, 먼저 2점을 얻은 선수가 이깁니다. 못 가리면 주먹 득점 → 유효타 → 회전 승리 수 → 감점 적은 선수 → 심판 우세 판정 순입니다.</span></div>`:'<span class="small muted">3전 다승제에는 골든라운드가 없습니다(제7조 1.1).</span>'}
+      <span class="small muted">골든라운드에서는 이전 점수를 지우고, 먼저 2점을 얻은 선수가 이깁니다. 못 가리면 골든라운드의 6점 → 4점 → 3점 → 2점 → 1점 횟수 → 감점 적은 선수 → 주·부심 합의 우세 판정 순입니다.</span></div>`:'<span class="small muted">3전 다승제에는 골든라운드가 없습니다(제7조 1.1).</span>'}
     <div class="field"><span class="label">점수차승 적용</span>${segBtns('gap',[['true','적용'],['false','적용 안 함']],s.gap)}
       <span class="small muted">소년체전·전국체전·국가대표최종선발전의 준결승·결승처럼 점수차승을 쓰지 않는 경기는 "적용 안 함"으로 바꾸세요.</span></div>
   </div>
@@ -1293,7 +1316,7 @@ function runCenter(L){
       <div class="row between"><span class="chip ${side}">${sideName(side)}</span>${res&&res.side===side?'<span class="chip ok">승</span>':''}</div>
       <div class="sname">${esc(a.name)}</div><div class="steam">${esc(a.team||'')}</div>
       <div class="sscore">${sc[side]}</div>
-      <div class="sbrk">머리 <b>${x.head}</b> 몸통 <b>${x.body}</b> 주먹 <b>${x.punch}</b> 회전 <b>${x.turn}</b> 감점득 <b>${x.gjPts}</b></div>
+      <div class="sbrk">−1 <b>${x.gj}</b>회 · +1 <b>${x.c1}</b>회 · +2 <b>${x.c2}</b>회 · +3 <b>${x.c3}</b>회 · +4 <b>${x.c4}</b>회 · +6 <b>${x.c6}</b>회</div>
       <div class="smeta"><span class="small">감점 <b>${gj[side]}</b></span><span class="gjd">${Array.from({length:set.system==='bo3'&&L.round<4?5:10},(_,i)=>`<i class="${i<gj[side]?'on':''}"></i>`).join('')}</span>
         ${set.system==='bo3'?`<span class="small" style="margin-left:6px">회전승</span><span class="wins">${[0,1].map(i=>`<i class="${i<(L.roundWins||{})[side]?'on':''}"></i>`).join('')}</span>`:''}
         ${set.cards?`<span class="chip">판독 카드 ${(L.cards||{})[side]??0}</span>`:''}</div></div>`;};
@@ -1308,7 +1331,7 @@ function runCenter(L){
   if(ph==='decide'){
     const isGR=L.round===4,h=(L.hits||{})[L.round]||{};
     decide=`<div class="decide"><b>${isGR?'골든라운드 2점 선취자가 없습니다.':`${roundLabel(L.round)} 점수가 같습니다.`} ${L.decideNote?esc(L.decideNote):''}</b>
-      <span class="small">${isGR?'우세 기준(제15조 4항): 골든라운드 주먹 득점 → 유효타 수 → 회전 승리 수 → 감점 적은 선수 → 주·부심 우세 판정':'회전 동점 기준(제15조 5항): 회전공격 점수 → 기술가치(머리·몸통·주먹·감점) → 유효타 수 → 주·부심 우세 판정'}</span>
+      <span class="small">우세 기준: 6점 횟수 → 4점 → 3점 → 2점 → 1점(주먹) → 감점 적은 선수 → 주·부심 합의 우세 판정 · 횟수가 모두 같습니다</span>${cntStrip(L,true)}
       ${pss?`<div class="row"><span class="small"><b>전자호구 유효타 수</b></span><label class="row small">청 <input type="number" id="hitB" min="0" value="${h.blue??''}" style="width:70px"></label><label class="row small">홍 <input type="number" id="hitR" min="0" value="${h.red??''}" style="width:70px"></label><button class="btn sm" data-act="applyHits">유효타로 판정</button></div>`:''}
       <div class="row"><span class="small"><b>주·부심 우세 판정</b></span><button class="btn bl" data-act="superior" data-s="blue">청 우세</button><button class="btn rd" data-act="superior" data-s="red">홍 우세</button></div></div>`;
   }
@@ -1570,6 +1593,7 @@ async function endRound(reason){
   if(r<3)return saveState({...base,phase:'rest',timer:runTimer({dur:set.restSec,elapsed:0})});
   if(T.blue.pts!==T.red.pts){await saveState(base);return finish(T.blue.pts>T.red.pts?'blue':'red','최종 점수승');}
   if(set.golden)return saveState({...base,phase:'rest',timer:runTimer({dur:set.restSec,elapsed:0}),toGR:true});
+  {const tb=cntTieBreak(T);if(tb){await saveState(base);return finish(tb.side,'우세승',tb.basis);}}
   return saveState({...base,phase:'decide'});
 }
 async function roundWon(L,side,basis){
@@ -1961,6 +1985,7 @@ const ACT={
     const hits={...(L.hits||{}),[L.round]:{blue:hb,red:hr}};const st={...L,hits};S.state=st;
     if(hb===hr){saveState(st);return toast('유효타 수도 같습니다. 주·부심 우세 판정을 눌러 주세요');}
     if(L.round===4){const tb=grTieBreak(eng(),hits[4]);if(tb)return saveState(st).then(()=>finish(tb.side,'우세승',tb.basis));}
+    else if(SET().system==='sum'){const tb=cntTieBreak(eng().tot)||(hb!==hr?{side:hb>hr?'blue':'red',basis:'유효타 수'}:null);if(tb)return saveState(st).then(()=>finish(tb.side,'우세승',tb.basis));}
     else{const tb=roundTieBreak(eng().g(L.round),hits[L.round]);if(tb)return roundWon(st,tb.side,tb.basis);}},
   superior:b=>{const L=live();if(!L||L.phase!=='decide')return;const s=b.dataset.s;
     if(L.round===4||SET().system==='sum')return finish(s,'우세승','주·부심 우세 판정');
