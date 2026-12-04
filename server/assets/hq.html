@@ -473,7 +473,7 @@ const JLEGEND='<div class="small muted jleg"><span class="jch ok"><i></i>연결�
 
 /* ---------- 코트 진행 · 시작 전 부문 옮기기 ---------- */
 const PER={poomsae:2.5,gyeokpa:2,kyorugi:6};     /* 진행 기록이 모자랄 때 1경기(호출) 예상 분 */
-const APPN={poomsae:'품새',gyeokpa:'격파',kyorugi:'겨루기'};
+const APPN={poomsae:'품새·체조·경연',gyeokpa:'격파',kyorugi:'겨루기'};
 const HIST={};
 function sample(){const t=NOW();for(const c of courtList()){if(!c.online)continue;for(const [app,v] of Object.entries(c.apps||{})){const b=v&&v.board;if(!b||!Array.isArray(b.divs))continue;
   const done=b.divs.reduce((a,x)=>a+(x.done||0),0),key=c.court+'|'+app,h=HIST[key]||(HIST[key]=[]);
@@ -495,7 +495,7 @@ window.KS_HQOPEN=k=>{HSEL=k;render();scrollTo({top:0});};
 const MVST={req:'원래 코트 확인 중',sending:'명단·음원 보내는 중',sent:'받는 코트에 넣는 중',done:'옮김',err:'못 옮김',cancel:'취소됨'};
 function mvLine(m){const age=NOW()-(m.at||0),slow=m.state==='req'&&age>20000;
   const site=m.site==='ok'?' · 홈페이지 대진표도 고침':m.site==='local'?' · 본부 앱 코트 나누기 고침 (홈페이지에 올린 대진표 없음)':m.site==='err'?` · 홈페이지 대진표 다시 올리기 실패: ${m.siteErr||''}`:m.state==='done'||m.state==='sent'?' · 본부 노트북 경기 앱을 열면 코트 나누기·홈페이지 대진표가 고쳐집니다':'';
-  return `<tr><td class="small muted" style="white-space:nowrap;width:1%">${hhmm(m.at)}</td><td><b>${esc(m.from)}→${esc(m.to)}코트</b> <span class="chip">${esc(APPN[m.app]||m.app)}</span> ${esc(m.div)}${m.n?` <span class="small muted">${m.n}건${m.music?` · 음원 ${m.music}곡`:''}</span>`:''}</td>
+  return `<tr><td class="small muted" style="white-space:nowrap;width:1%">${hhmm(m.at)}</td><td><b>${esc(m.from)}→${esc(m.to)}코트</b> <span class="chip">${esc(m.div?MONG_EV(m.app,m.div):(APPN[m.app]||m.app))}</span> ${esc(m.div)}${m.n?` <span class="small muted">${m.n}건${m.music?` · 음원 ${m.music}곡`:''}</span>`:''}</td>
     <td><span class="chip ${m.state==='done'?'ok':m.state==='err'?'bad':'warn'}"><i class="dot"></i>${MVST[m.state]||esc(m.state)}</span><div class="small ${m.state==='err'?'':'muted'}">${m.state==='err'?esc(m.err||''):slow?`${esc(m.from)}코트 노트북에서 ${esc(APPN[m.app]||'')} 앱 화면(운영석 또는 전광판)이 열려 있어야 옮겨집니다 <button class="btn sm" data-a="mvCancel" data-id="${esc(m.id)}">이 옮기기 취소</button>`:m.state==='sent'?`${m.taken?'✓ ':''}${esc(m.to)}코트 받음 · ${m.removed?'✓ ':''}${esc(m.from)}코트에서 뺌${!m.taken&&NOW()-(m.updated||m.at)>20000?` · ${esc(m.to)}코트 노트북에서 ${esc(APPN[m.app]||'')} 앱 화면을 열어 주세요`:''}`:''}${esc(site)}${m.musicErr?` · 음원 ${m.musicErr}곡 못 보냄`:''}</div></td></tr>`;}
 /* v1.4.48 옮기기 추천: 코트마다 끝나는 시각(종목을 차례로 하면 모두 더함)을 어림하고,
    가장 늦게 끝나는 코트의 「뒤쪽 시작 전 부문」을 가장 먼저 끝나는 코트로 하나씩 옮겨 보며 차이가 줄어드는 만큼만 추천합니다 */
@@ -1748,11 +1748,11 @@ function vRoom(id){
    종목마다 정한 시상 인원(3위 또는 4위까지 · 처음 값 4위)만큼 이름·소속을 보여 줍니다.
    요원: 선수 도착 체크 → 「입상자 호출」(본부 방송) → 「시상 완료」. 본부 「🚪 대기실 연결 → 🏅 시상식 대기실」에서 같은 현황을 봅니다.
    저장: award/* (도착·완료) · hqcfg/main 의 awardN {poomsae,kyorugi,gyeokpa,gym,team100} */
-const AW_EV=[['poomsae','품새'],['kyorugi','겨루기'],['gyeokpa','격파'],['gym','태권체조'],['team100','팀 경연']];
+const AW_EV=[['recognized','공인 품새'],['freestyle','자유 품새'],['kyorugi','겨루기'],['gyeokpa','격파'],['gym','태권체조'],['team100','팀 경연']]; /* v1.8.55 종목 여섯 개 (공인·자유 품새 따로) */
 const AWS={tab:'wait',unlocked:false,seen:null,first:(()=>{try{return JSON.parse(localStorage.getItem('ks_awfirst')||'{}');}catch(e){return {};}})()};
-const awEvOf=(app,div)=>{const e=MONG_EV(app,div);return e==='태권체조'?'gym':e==='팀 경연'?'team100':e==='격파'?'gyeokpa':e==='겨루기'?'kyorugi':'poomsae';};
+const awEvOf=(app,div)=>{const e=MONG_EV(app,div);return e==='태권체조'?'gym':e==='팀 경연'?'team100':e==='격파'?'gyeokpa':e==='겨루기'?'kyorugi':e==='자유 품새'?'freestyle':'recognized';};
 /* 시상 인원: 본부에서 고른 값 → 없으면 코트 앱이 홈페이지 「대회 설계」에서 받아 온 값 → 없으면 4위 */
-const awN=k=>{const h=(CFG().awardN||{})[k];if(h===3||h===4)return h;for(const c of courtList())for(const v of Object.values(c.apps||{})){const a=v&&v.results&&v.results.awardN;if(a&&(a[k]===3||a[k]===4))return a[k];}return 4;};
+const awN=k0=>{const ks=k0==='recognized'||k0==='freestyle'?[k0,'poomsae']:[k0];for(const k of ks){const h=(CFG().awardN||{})[k];if(h===3||h===4)return h;}for(const k of ks)for(const c of courtList())for(const v of Object.values(c.apps||{})){const a=v&&v.results&&v.results.awardN;if(a&&(a[k]===3||a[k]===4))return a[k];}return 4;};
 function awList(){const out=[];courtList().forEach(c=>{for(const [k,v] of Object.entries(c.apps||{})){const r=v&&v.results;if(!r||!r.divs)continue;
     r.divs.forEach(d=>{if(!d.done)return;const ev=awEvOf(k,d.div),N=awN(ev),ppl=[...(d.podium||[]),...(d.fourth||[])].filter(p=>p.rank<=N).sort((a,b)=>a.rank-b.rank);
       const id=attKey(c.court,k,d.div);if(!AWS.first[id]){AWS.first[id]=NOW();try{localStorage.setItem('ks_awfirst',JSON.stringify(AWS.first));}catch(e){}}const st=(S.awd||{})[id]||{};
@@ -2227,7 +2227,7 @@ const SEND={open:false,sim:false,gev:'comp',speed:30,res:{},busy:false,simOn:nul
 const L8='ABCDEFGH';
 const GEV=[['air','체공 도약 격파'],['vert','수직축 회전 격파'],['horz','수평축 회전 격파'],['comp','종합 격파'],['hjump','높이 뛰어차기'],['cbk','제자리 연속 뒤 후려차기'],['fist','주먹 격파'],['foot','발 격파']];
 const appOf=e=>/격파|종합경연/.test(e)?'gyeokpa':/겨루기/.test(e)?'kyorugi':'poomsae';   /* 요강: 팀 종합경연은 격파 단일 종목 → 격파 앱 「기술격파 단체전」 */
-const APPN={poomsae:'품새',gyeokpa:'격파',kyorugi:'겨루기'};
+const APPN={poomsae:'품새·체조·경연',gyeokpa:'격파',kyorugi:'겨루기'};
 
 /* ---------- 명단 → 경기 카드 ---------- */
 function hdParse(h){const t=String(h||'').replace(/\s+/g,' ').trim(),gm=/ (유품자부|유급자부|[A-Z]조)$/.exec(t),rest=gm?t.slice(0,gm.index):t;
@@ -3309,7 +3309,7 @@ window.KS_AUDIO={ctx:C,play,preload,stopAll,unlocked:running,keepAlive:startKeep
 <script>/* v1.4.57 본부 맨 위 「🔋 태블릿」 배지: 평소엔 정상, 20% 아래(충전 중이 아닐 때)는 빨갛게 깜빡이고 알림음 한 번.
    누르면 A~E 코트별로 심판 태블릿 배터리·충전 중 표시를 크게 펼쳐 봅니다. (안드로이드 크롬 태블릿만 배터리를 알려 줍니다) */
 (function(){
-  const LOW=0.2,WARN=0.35,APPN={poomsae:'품새',gyeokpa:'격파',kyorugi:'겨루기'};let OPEN=false,ALERTED={};
+  const LOW=0.2,WARN=0.35,APPN={poomsae:'품새·체조·경연',gyeokpa:'격파',kyorugi:'겨루기'};let OPEN=false,ALERTED={};
   const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   function chime(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),t=c.currentTime;[[988,0],[740,.22],[988,.44]].forEach(([f,d])=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;o.type='square';g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.12,t+d+.02);g.gain.linearRampToValueAtTime(0,t+d+.2);o.connect(g).connect(c.destination);o.start(t+d);o.stop(t+d+.22);});}catch(e){}}
   function data(){const out={};try{const S=window.KS_HQS?KS_HQS():{courts:{}};Object.values(S.courts||{}).forEach(doc=>{const b=Array.isArray(doc.bat)?doc.bat:[];const ct=doc.court;if(!ct||ct==='?')return;

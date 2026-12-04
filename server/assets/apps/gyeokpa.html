@@ -3022,6 +3022,9 @@ function commPanel(){
     
   </div>`;
 }
+/* v1.8.55 현장에서 이름·소속을 고치면 이미 나온 결과(전광판·결과·상장·홈페이지로 보내는 자료)도 같이 고침 */
+async function fixResNames(id,name,team){let n=0;for(const r of Object.values(S.results||{})){if(!r||r.athleteId!==id)continue;if(r.name===name&&(r.team||'')===(team||''))continue;
+  const c={...r};delete c._id;delete c._pending;c.name=name;c.team=team;try{await store.put('results/'+(r._id||r.perfId),c);n++;}catch(e){}}return n;}
 const ACT={
   sepSet:b=>sepSet(b.dataset.v==='1'),
   commSet:b=>commSet({[b.dataset.k]:b.dataset.k==='comm'?b.dataset.v==='1':b.dataset.v}),
@@ -3168,6 +3171,7 @@ const ACT={
     delete n.gGuess;const moved=divKey(a)!==divKey(n);
     rosterSnap(`${a.name} 수정`);await saveRoster(S.roster.map(x=>x.id===id?n:x));
     addLog('선수 정보 수정',a.name,`${a.name} (${a.team}) ${divKey(a)} → ${name} (${n.team}) ${divKey(n)}`);
+    {const fr=await fixResNames(id,name,n.team);if(fr)toast(`이미 나온 결과 ${fr}건의 이름·소속도 고쳤습니다`);}
     ui.editAth=null;toast(moved?'저장했습니다 · 부문을 다시 편성합니다':'저장했습니다');if(moved)await regenerateDivs();render();
   },
 

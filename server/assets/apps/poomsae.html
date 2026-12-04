@@ -3553,6 +3553,9 @@ function jcExport(){if(!window.XLSX)return toast('엑셀 도구를 불러오지 
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset)return;
   if(t.dataset.jcn){const C=jcLoad();C.names=C.names||{};C.names[t.dataset.jcn]=t.value.trim();jcSave(C);render();}
   else if(t.hasAttribute('data-jct')){ui.jcmp={...(ui.jcmp||{}),type:t.value};render();}});
+/* v1.8.55 현장에서 이름·소속을 고치면 이미 나온 결과(전광판·결과·상장·홈페이지로 보내는 자료)도 같이 고침 */
+async function fixResNames(id,name,team){let n=0;for(const r of Object.values(S.results||{})){if(!r||r.athleteId!==id)continue;if(r.name===name&&(r.team||'')===(team||''))continue;
+  const c={...r};delete c._id;delete c._pending;c.name=name;c.team=team;try{await store.put('results/'+(r._id||r.perfId),c);n++;}catch(e){}}return n;}
 const ACT={
   jcmpT:()=>{ui.jcmp=ui.jcmp?null:{type:'freestyle'};render();},jcmpX:()=>jcExport(),
   jcmpSwap:()=>{const f=Number(document.getElementById('jcFrom').value),k=Number(document.getElementById('jcSeat').value),nm=document.getElementById('jcName').value.trim();if(!f||!k||!nm)return toast('몇 번부터 · 몇 심 · 학생 이름을 모두 넣어 주세요');const C=jcLoad();C.swaps=[...(C.swaps||[]),{from:f,seat:k,name:nm}];jcSave(C);render();},
@@ -3621,6 +3624,7 @@ const ACT={
     b.disabled=true;
     try{rosterSnap(`${a.name} 수정`);const list=S.roster.map(x=>x.id===id?n:x);await saveRoster(list);S.roster=list;S.athIdx=null;
       addLog('선수 정보 수정',a.name,`${a.name} (${a.team}) ${k0} → ${name} (${n.team}) ${k1}`);
+      {const fr=await fixResNames(id,name,n.team);if(fr)toast(`이미 나온 결과 ${fr}건의 이름·소속도 고쳤습니다`);}
       ui.editAth=null;toast(k0!==k1?'저장했습니다 · 부문을 다시 편성합니다':'저장했습니다');if(k0!==k1)await regenAfterRoster([k0]);render();}catch(e){b.disabled=false;}
   },
   divLater:async b=>{const id=b.dataset.id,d=S.divs.find(x=>x.id===id);if(!d)return;const L={...(SET().later||{})};const on=!L[id];if(on)L[id]=Date.now();else delete L[id];

@@ -3509,6 +3509,8 @@ function compForm(c){const E=!!c;const c0=c;c=c||{sports:Object.keys(SPORTS),fee
   <div class="dsg-save">${UI.err?`<span class="err">${esc(UI.err)}</span>`:''}<span class="small mute">${E?'고친 설계는 저장해야 반영됩니다':'저장하면 「대회 일정」에 바로 보입니다'}</span><button class="btn gold" type="submit">${E?'💾 설계 저장':'💾 대회 만들기'}</button></div></form>`;}
 
 /* ---------- 결과 · 상장 ---------- */
+/* v1.8.55 결과·상장 종목 이름 여섯 가지: 품새 안의 공인·자유·태권체조·팀 경연을 부문 이름으로 나눠 표시 */
+const evName=r=>{const sp=SPORTS[r.sport]?SPORTS[r.sport].n:(r.sport||'');if(r.sport!=='poomsae')return sp;const d=String(r.div||'');return /자유|프리스타일/.test(d)?'자유 품새':/체조/.test(d)?'태권체조':/경연|종합/.test(d)?'팀 경연':'공인 품새';};
 const MEDAL={1:['금','GOLD','#E9CB7A','#A47C2C','#5A4210'],2:['은','SILVER','#E4E8EE','#9AA2AD','#3E4550'],3:['동','BRONZE','#E7B28A','#9A5E33','#4A2A12']};
 function awardTitle(r){if(r.kind==='team')return r.rank===1?'종합 우승':r.rank===2?'종합 준우승':'종합 3위';return `${MEDAL[r.rank]?MEDAL[r.rank][0]+'메달 · ':''}제${r.rank}위`;}
 function medalChip(r){const m=MEDAL[r.rank];return `<span class="mdl r${r.rank}" aria-label="${r.rank}위">${r.kind==='team'?'종합 ':''}${m?m[0]:r.rank+'위'}</span>`;}
@@ -3521,7 +3523,7 @@ function vAwards(){const u=me();const C=D().comps.filter(c=>c.resultsOpen&&D().r
         <span class="small mute">대회에서 받은 상장 종이를 프린터에 넣고 PDF를 인쇄하면 <b>글씨만</b> 빈자리에 찍힙니다. 먼저 <b>흰 A4 종이에 1장 시험 인쇄</b>해서 상장 종이와 겹쳐 보고, 어긋나면 아래에서 위치를 맞춰 주세요.</span>
         ${certOffBox()}<div class="row" style="gap:8px"><button class="btn sm" type="button" data-a="certTest" data-c="${c.id}">🧪 흰 종이 시험 인쇄 (종이 그림 포함 1장)</button></div></div>
         <canvas class="paperprev" data-c="${c.id}" width="310" height="438" aria-label="상장 미리보기"></canvas></div>`:''}
-      <div class="awl">${L.map(r=>`<div class="awr">${medalChip(r)}<div><b>${esc(r.name)}</b><div class="small mute">${r.kind==='team'?'팀 종합 순위':`<span data-notr>${esc(r.div)}</span>`} · <span>${SPORTS[r.sport].n}</span></div></div><button class="btn sm" type="button" data-a="certOne" data-id="${r.id}">상장 PDF</button></div>`).join('')}</div></section>`;}).join('')
+      <div class="awl">${L.map(r=>`<div class="awr">${medalChip(r)}<div><b>${esc(r.name)}</b><div class="small mute">${r.kind==='team'?'팀 종합 순위':`<span data-notr>${esc(r.div)}</span>`} · <span>${evName(r)}</span></div></div><button class="btn sm" type="button" data-a="certOne" data-id="${r.id}">상장 PDF</button></div>`).join('')}</div></section>`;}).join('')
     :'<div class="empty">아직 공개된 결과가 없습니다. 대회가 끝나고 대회 본부가 결과를 공개하면 여기에 나옵니다.</div>'}</div>`;}
 function vAdminResults(c){const L=resultsOf(c),coaches=D().users.filter(x=>x.role==='coach');const cf={host:'',title:'',rep:'',date:'',serial:'',...c.cert};
   return vLiveAdmin(c)+vAdminResults0(c,L,coaches,cf);}
@@ -3573,7 +3575,7 @@ function vAdminResults0(c,L,coaches,cf){
     ${L.length?`<div class="kpis"><div><b>${L.length}</b><span>입상 결과</span></div><div><b>${byCoach.size}</b><span>입상한 지도자(도장)</span></div><div><b style="color:${un?'var(--warn)':'var(--ok)'}">${un}</b><span>지도자 연결 안 됨</span></div><div><b>${c.resultsOpen?'공개':'비공개'}</b><span>지도자 화면</span></div></div>
     <div class="row"><button class="btn gold" type="button" data-a="certAll" data-c="${c.id}">🏅 전체 상장 ${L.length}장 PDF</button>${byCoach.size?`<button class="btn" type="button" data-a="certNotice">입상 도장 ${byCoach.size}곳 안내문 복사</button>`:''}</div>
     <div class="tablewrap"><table><tr><th>종목</th><th>순위</th><th>부문</th><th>이름 · 소속</th><th>연결된 지도자</th><th></th></tr>
-    ${L.map(r=>`<tr><td><span class="chip ${SPORTS[r.sport].c}">${SPORTS[r.sport].n}</span></td><td>${medalChip(r)}</td><td class="small">${r.kind==='team'?'팀 종합 순위':`<span data-notr>${esc(r.div)}</span>`}</td><td><b>${esc(r.name)}</b>${r.nameEn?` <span class="small mute" data-notr>${esc(r.nameEn)}</span>`:''}<div class="small mute">${r.nat?flagChip(r.nat)+' ':''}${esc(r.team)}</div></td>
+    ${L.map(r=>`<tr><td><span class="chip ${SPORTS[r.sport].c}">${evName(r)}</span></td><td>${medalChip(r)}</td><td class="small">${r.kind==='team'?'팀 종합 순위':`<span data-notr>${esc(r.div)}</span>`}</td><td><b>${esc(r.name)}</b>${r.nameEn?` <span class="small mute" data-notr>${esc(r.nameEn)}</span>`:''}<div class="small mute">${r.nat?flagChip(r.nat)+' ':''}${esc(r.team)}</div></td>
       <td>${sel('rc_'+r.id,[{v:'',l:'— 연결 안 됨 —'},...coaches.map(x=>({v:x.id,l:`${x.org} · ${x.name}`}))],r.coachId||'',`data-on="resCoach" data-id="${r.id}" aria-label="지도자 선택 · ${esc(r.name)}" style="${r.coachId?'':'border-color:var(--warn)'}"`)}</td>
       <td style="white-space:nowrap"><button class="btn sm" type="button" data-a="certOne" data-id="${r.id}">상장</button>${r.coachId?` <button class="btn sm ghost" type="button" data-a="contact" data-id="${r.coachId}" data-t="cert">💬</button>`:''}</td></tr>`).join('')}</table></div>`
     :'<div class="empty">아직 받은 결과가 없습니다. 대회 앱 「결과·시상」에서 결과를 보내 주세요.</div>'}`;}
@@ -3620,7 +3622,7 @@ function drawCert(ctx,r,comp,no){
     else{ctx.font=`600 38px ${SERIF}`;ctx.fillStyle='#1C1C1C';const ls=wrapT(ctx,v,maxW);ls.forEach((l,i)=>ctx.fillText(l,vx,y+i*50));y+=ls.length*50+40;}};
   const isPair=!team&&r.name.includes(',');
   row('대회',comp.name);
-  if(!team)row('부문',`${SPORTS[r.sport].n} · ${r.div}`);
+  if(!team)row('부문',`${evName(r)} · ${r.div}`);
   row(team?'팀명':'성명',isPair?r.name.replace(/,/g,' · '):r.name,true);
   if(!team)row('소속',r.team);else if(r.coach)row('지도자',r.coach);
   /* 본문 */
@@ -3691,7 +3693,7 @@ function centerText(ctx,r,comp,no,T){
   /* 내용 */
   ctx.fillStyle=T.gold;ctx.globalAlpha=.7;ctx.fillRect(X-70,606,140,3);ctx.globalAlpha=1;
   let y=680;const line=(k,v)=>{if(!v)return;ctx.font=`700 22px ${SANS}`;ctx.fillStyle=T.mute;ctx.fillText(k,X,y);ctx.font=`600 36px ${SERIF}`;ctx.fillStyle=T.text;const ls=wrapT(ctx,v,CW-420);ls.forEach((l,i)=>ctx.fillText(l,X,y+46+i*44));y+=46+ls.length*44+28;};
-  line('대 회',comp.name);if(!team)line('부 문',`${SPORTS[r.sport].n} · ${r.div}`);
+  line('대 회',comp.name);if(!team)line('부 문',`${evName(r)} · ${r.div}`);
   ctx.font=`700 22px ${SANS}`;ctx.fillStyle=T.mute;ctx.fillText(team?'팀 명':'성 명',X,y);
   const nm=isPair?r.name.replace(/,/g,' · '):r.name,s=fitFont(ctx,nm,900,100,SERIF,CW-420);ctx.fillStyle=T.name;ctx.fillText(nm,X,y+s+4);y+=s+70;
   if(!team)line('소 속',r.team);else if(r.coach)line('지 도 자',r.coach);
@@ -3804,7 +3806,7 @@ function centerTextL(ctx,r,comp,no,T){
   ctx.fillStyle=m[4];ctx.font=`800 26px ${DISP}`;ctx.fillText(String(r.rank),cx,cy+9);ctx.fillStyle=T.award;ctx.font=`700 42px ${SERIF}`;ctx.fillText(aw,X+24,cy+15);
   ctx.fillStyle=T.gold;ctx.globalAlpha=.7;ctx.fillRect(X-60,460,120,3);ctx.globalAlpha=1;
   /* 대회 · 부문 한 줄 */
-  ctx.font=`600 32px ${SERIF}`;ctx.fillStyle=T.text;ctx.fillText(team?comp.name:`${comp.name}  ·  ${SPORTS[r.sport].n} ${r.div}`.slice(0,90),X,525);
+  ctx.font=`600 32px ${SERIF}`;ctx.fillStyle=T.text;ctx.fillText(team?comp.name:`${comp.name}  ·  ${evName(r)} ${r.div}`.slice(0,90),X,525);
   ctx.font=`700 20px ${SANS}`;ctx.fillStyle=T.mute;ctx.fillText(team?'팀 명':'성 명',X,585);
   const nm=isPair?r.name.replace(/,/g,' · '):r.name,s=fitFont(ctx,nm,900,92,SERIF,CW-600);ctx.fillStyle=T.name;ctx.fillText(nm,X,585+s+2);
   let y=585+s+52;ctx.font=`600 32px ${SERIF}`;ctx.fillStyle=T.text;const sub=team?(r.coach?`지도자 ${r.coach}`:''):r.team;if(sub){ctx.fillText(sub,X,y);y+=56;}else y+=10;
@@ -4287,7 +4289,7 @@ function drawAssocCert(ctx,r,comp,no,thumb){
   const d=/^\d{4}-\d{2}-\d{2}$/.test(cf.date||'')?new Date(cf.date+'T00:00:00'):new Date((comp.date||'2026-01-01')+'T00:00:00');
   ctx.save();ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,CW,CH);
   if(a.bg||thumb)drawAssoc(ctx,{},{},{logo:assocImg(ASSOC_LOGO)},CW,CH,{...F,bgOnly:true});
-  const rr={sport:team?'종합':(SPORTS[r.sport]?SPORTS[r.sport].n:''),div:team?'':(r.div||''),rankText:team?awardTitle(r):`${r.rank}위`,org:team?(r.name||''):(r.team||''),name:team?'':(r.name||''),members:team?'':(r.members||'')};
+  const rr={sport:team?'종합':evName(r),div:team?'':(r.div||''),rankText:team?awardTitle(r):`${r.rank}위`,org:team?(r.name||''):(r.team||''),name:team?'':(r.name||''),members:team?'':(r.members||'')};
   drawAssocText(ctx,rr,{host:a.host,title:a.title,rep:a.rep,dateText:`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`,body:a.body,serial:no?`제 ${no} 호`:''},{seal:a.noSeal?null:(cf.aSeal&&assocImg(cf.aSeal))||assocImg(ASSOC_SEAL)},CW,CH,F);
   ctx.restore();}
 
@@ -4321,7 +4323,7 @@ function drawPaperCert(ctx,r,comp,no,show){
   ctx.strokeStyle=GOLD;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(X-240,602);ctx.lineTo(X-16,602);ctx.moveTo(X+16,602);ctx.lineTo(X+240,602);ctx.stroke();
   ctx.save();ctx.translate(X,602);ctx.rotate(Math.PI/4);ctx.fillStyle=GOLD;ctx.fillRect(-5,-5,10,10);ctx.restore();
   /* 이름표 */
-  const sport=team?'종합':(SPORTS[r.sport]?SPORTS[r.sport].n:''),div=team?'':(r.div||''),rankText=team?awardTitle(r):`${r.rank}위`,org=team?(r.name||''):(r.team||''),name=team?'':(r.name||'');
+  const sport=team?'종합':evName(r),div=team?'':(r.div||''),rankText=team?awardTitle(r):`${r.rank}위`,org=team?(r.name||''):(r.team||''),name=team?'':(r.name||'');
   const mem=team?[]:(Array.isArray(r.members)?r.members.filter(Boolean):String(r.members||'').split(/[,·、\n]+/).map(x=>x.trim()).filter(Boolean));
   const LX=300,CX=440,VX=474,VW=CW-VX-170;let y=684;const ROW=mem.length?66:74;
   const lab=(t,yy)=>{ctx.textAlign='left';ctx.font=`700 29px ${SERIF}`;ctx.fillStyle=LAB;sp('16px');ctx.fillText(t,LX,yy);sp('0px');ctx.fillStyle=GOLD;ctx.fillText(':',CX,yy);};
