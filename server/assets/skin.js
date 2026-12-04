@@ -296,7 +296,7 @@ function lyWrap(th,m,cls,body){if(m.el==null)m.el=since('ly|'+(m.key||''));
 function lyFinal(th,m,js){const r=m.res||{},f3=v=>v==null||isNaN(+v)?'—':(+v).toFixed(3),f1=v=>(+v||0).toFixed(1),N=js.length;
   const nm=String(m.name||m.team||''),tm=m.name&&m.team?String(m.team):'',nmF=Math.max(80,Math.min(150,1500/Math.max(nm.length,1)));
   const fin=r.avg!=null?r.avg:r.final,pa=Math.max(0,Math.min(1,(+r.a||0)/(+m.maxA||4))),pb=Math.max(0,Math.min(1,(+r.b||0)/(+m.maxB||6)));
-  const cards=js.map((j,i)=>`<div class="lf-j ${j.drop?'out':''}" style="--d:${i*70}ms"><b>${j.n}<small>심</small></b><span>${(j.items||[]).map(it=>`<em class="${it.x?'o':''}">${E(it.v)}</em>`).join('<i>·</i>')}</span><strong>${E(j.t)}</strong></div>`).join('');
+  const cards=js.map((j,i)=>`<div class="lf-j ${j.drop?'out':''}" style="--d:${i*70}ms"><b>J${j.n}</b><span>${(j.items||[]).map(it=>`<em class="${it.x?'o':''}">${E(it.v)}</em>`).join('<i>·</i>')}</span><strong>${E(j.t)}</strong></div>`).join('');
   return lyWrap(th,m,'lyf',`${lyHead(m,th)}<div class="lf-main">
     <div class="lf-who"><div class="lf-nm" style="font-size:${U(nmF)}">${E(nm)}</div>${tm?`<div class="lf-tm">${E(tm)}</div>`:''}</div>
     <div class="lf-hero"><div class="lf-ring"></div><div class="lf-cap">FINAL SCORE<span>${r.avg!=null?'두 품새 평균':'최종 점수 · 평균'}</span></div><div class="lf-fin ly-fin">${f3(fin)}</div></div>
@@ -312,9 +312,9 @@ function lySolo(th,lay,m,only){const js=m.js||[],N=js.length;
   /* v1.8.47 품새 점수 공개: 로고 → 심판별 세부 점수를 한 명씩(0.7초 간격) → 그다음 합계·총점 */
   {const J0=1300,JS=700,TT=J0+N*JS+700,el=m.el||0;
   if(APP==='poomsae'&&N&&el<TT){try{setTimeout(g('schedule'),TT-el+30);}catch(e){}
-    const cards=js.map((j,i)=>`<div class="ly-c stg ${j.drop?'out':''}" style="--sd:${J0+i*JS-el}ms"><div class="ly-ch"><b>${j.n}심</b><b class="ly-ct">${E(j.t)}</b></div><div class="ly-its">${(j.items||[]).map(lyIt).join('')}</div></div>`).join('');
+    const cards=js.map((j,i)=>`<div class="ly-c stg ${j.drop?'out':''}" style="--sd:${J0+i*JS-el}ms"><div class="ly-ch"><b>J${j.n}</b><b class="ly-ct">${E(j.t)}</b></div><div class="ly-its">${(j.items||[]).map(lyIt).join('')}</div></div>`).join('');
     const nm=String(m.name||m.team||''),tm=m.name&&m.team?String(m.team):'',tmW=tm?Math.min(tm.length,12)*60+40:0,nmF=Math.max(90,Math.min(170,(1700-tmW)/Math.max(nm.length,1)));
-    const T=m.tbl,tb=T&&T.rows&&T.rows.length?`<table class="lyt" data-r="${T.rows.length<=7?'s':'m'}" style="--n:${T.jn.length}"><thead><tr><th class="l">항목</th>${T.jn.map((n,i)=>`<th style="--sd:${J0+i*JS-el}ms">${n}<small>심</small></th>`).join('')}</tr></thead><tbody>${T.rows.map(r=>r.t==='grp'?`<tr class="g"><td colspan="${T.jn.length+1}">${E(r.l)}</td></tr>`:`<tr class="${r.t}"><td class="l">${E(r.l)}</td>${r.v.map((v,i)=>`<td class="${r.x&&r.x[i]?'o':''}" style="--sd:${J0+i*JS-el}ms">${E(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'';
+    const T=m.tbl,tb=T&&T.rows&&T.rows.length?`<table class="lyt" data-r="${T.rows.length<=7?'s':'m'}" style="--n:${T.jn.length}"><thead><tr><th class="l">항목</th>${T.jn.map((n,i)=>`<th style="--sd:${J0+i*JS-el}ms">J${n}</th>`).join('')}</tr></thead><tbody>${T.rows.map(r=>r.t==='grp'?`<tr class="g"><td colspan="${T.jn.length+1}">${E(r.l)}</td></tr>`:`<tr class="${r.t}"><td class="l">${E(r.l)}</td>${r.v.map((v,i)=>`<td class="${r.x&&r.x[i]?'o':''}" style="--sd:${J0+i*JS-el}ms">${E(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'';
     return lyWrap(th,m,'ly2 lys'+(tb?' lyst':''),`${lyHead(m,th)}<div class="ly-band"><div class="ly-r1"><div class="ly-nm" style="font-size:${U(tb?Math.min(nmF,96):nmF)}">${E(nm)}</div>${tm?`<div class="ly-tm">${E(tm)}</div>`:''}</div>
       <div class="lys-t"><span>JUDGES · 심판별 세부 점수</span></div>
       ${tb||`<div class="ly-cs lys-cs" style="--n:${Math.max(N,3)}">${cards}</div>`}
@@ -322,12 +322,12 @@ function lySolo(th,lay,m,only){const js=m.js||[],N=js.length;
       <div class="ly-foot">${lyLegend(js)}${lyNext(m)}</div>`);}}
   if(only)return null;
   if(APP==='poomsae'&&m.res)return lyFinal(th,m,js);
-  if(lay==='1'){const rows=js.map((j,i)=>`<div class="ly-j ${j.drop?'out':''}" style="--d:${i*90}ms"><b class="ly-jn">${j.n}<small>심</small></b><span class="ly-its">${(j.items||[]).map(lyIt).join('')}</span><b class="ly-jt">${E(j.t)}</b></div>`).join('');
+  if(lay==='1'){const rows=js.map((j,i)=>`<div class="ly-j ${j.drop?'out':''}" style="--d:${i*90}ms"><b class="ly-jn">J${j.n}</b><span class="ly-its">${(j.items||[]).map(lyIt).join('')}</span><b class="ly-jt">${E(j.t)}</b></div>`).join('');
     return lyWrap(th,m,'ly1',`${lyHead(m,th)}<div class="ly-main"><div class="ly-js" style="--n:${Math.max(N,3)}">${rows}</div>
       <div class="ly-me"><div class="ly-nm" style="font-size:${U(fit(m.name||m.team,180,5))}">${E(m.name||m.team)}</div>${m.name&&m.team?`<div class="ly-tm">${E(m.team)}</div>`:''}
       <div class="ly-fin">${E(m.final)}</div><div class="ly-parts">${lyParts(m)}</div>${m.note?`<div class="ly-note">${E(m.note)}</div>`:''}</div></div>
       <div class="ly-foot">${lyLegend(js)}${lyNext(m)}</div>`);}
-  const cards=js.map((j,i)=>`<div class="ly-c ${j.drop?'out':''}" style="--d:${i*90}ms"><div class="ly-ch"><b>${j.n}심</b><b class="ly-ct">${E(j.t)}</b></div><div class="ly-its">${(j.items||[]).map(lyIt).join('')}</div></div>`).join('');
+  const cards=js.map((j,i)=>`<div class="ly-c ${j.drop?'out':''}" style="--d:${i*90}ms"><div class="ly-ch"><b>J${j.n}</b><b class="ly-ct">${E(j.t)}</b></div><div class="ly-its">${(j.items||[]).map(lyIt).join('')}</div></div>`).join('');
   /* v1.7.35 ② 위쪽 띠를 꽉 채움: 1줄 = 선수(팀) 이름 + 소속 · 2줄 = 세부(정확성·표현성 등) + 아주 큰 총점 */
   const nm=String(m.name||m.team||''),tm=m.name&&m.team?String(m.team):'',tmW=tm?Math.min(tm.length,12)*78+40:0,nmF=Math.max(110,Math.min(230,(1700-tmW)/Math.max(nm.length,1)));
   return lyWrap(th,m,'ly2',`${lyHead(m,th)}<div class="ly-band"><div class="ly-r1"><div class="ly-nm" style="font-size:${U(nmF)}">${E(nm)}</div>${tm?`<div class="ly-tm">${E(tm)}</div>`:''}</div>
@@ -363,7 +363,7 @@ function lyTourStage(th,m){const S=m.sides||[];if(S.length!==2)return null;const
   /* 청·홍 각자 표: 위 칸 = 1심 … N심, 줄 = 세부 점수 · 합계 (대한태권도협회 전광판처럼) · 같은 심판 칸이 청·홍 동시에 열림 */
   const tbl=s=>{const js=s.js||[];const rowsH=cols.map(c0=>`<tr>${js.map((j,i)=>{const x=sc(s.side,j.n);return `<td class="${j[c0.d]?'o':''}" style="--sd:${J0+i*JS-el}ms">${E(c0.f(j,x))}</td>`;}).join('')}</tr>`).join('');
     const tot=`<tr class="t">${js.map((j,i)=>`<td style="--sd:${J0+i*JS-el}ms">${f1((+j.a||0)+(+j.b||0))}</td>`).join('')}</tr>`;
-    return `<table class="lts-t2 ${s.side==='blue'?'b':'r'}"><thead><tr>${js.map((j,i)=>`<th style="--sd:${J0+i*JS-el}ms">${j.n}<small>심</small></th>`).join('')}</tr></thead><tbody>${rowsH}${tot}</tbody></table>`;};
+    return `<table class="lts-t2 ${s.side==='blue'?'b':'r'}"><thead><tr>${js.map((j,i)=>`<th style="--sd:${J0+i*JS-el}ms">J${j.n}</th>`).join('')}</tr></thead><tbody>${rowsH}${tot}</tbody></table>`;};
   const who=s=>`<div class="lts-p ${s.side==='blue'?'b':'r'}"><span>${s.side==='blue'?'청':'홍'}</span><b style="font-size:${U(Math.max(54,Math.min(96,900/Math.max(String(s.name||s.team).length,1))))}">${E(s.name||s.team)}</b><small>${E(s.name?s.team:'')}</small></div>`;
   return lyWrap(th,m,'lyT lts',`${lyHead(m,th)}<div class="lts-main">
     <div class="lts-who">${who(B)}<div class="lts-vs">VS</div>${who(R)}</div>
@@ -373,7 +373,7 @@ function lyTourStage(th,m){const S=m.sides||[];if(S.length!==2)return null;const
     <div class="ly-foot">${lyLegend(B.js)}${m.note?`<span class="ly-nx">${E(m.note)}</span>`:''}</div>`);}
 function lyTour(th,m){const S=m.sides||[];if(S.length!==2)return null;const f=v=>v==null?'—':(+v).toFixed(2);
   if(APP==='poomsae'){const st0=lyTourStage(th,m);if(st0)return st0;return lyTourFinal(th,m);}
-  const col=s=>{const js=(s.js||[]);return `<div class="lt-js ${s.side==='blue'?'b':'r'}">${js.map((j,i)=>`<div class="lt-j ${j.dA&&j.dB?'out':''}" style="--d:${i*90}ms"><b class="ly-jn">${j.n}<small>심</small></b><span class="${j.dA?'o':''}">${(+j.a).toFixed(1)}</span><span class="${j.dB?'o':''}">${(+j.b).toFixed(1)}</span></div>`).join('')}</div>`;};
+  const col=s=>{const js=(s.js||[]);return `<div class="lt-js ${s.side==='blue'?'b':'r'}">${js.map((j,i)=>`<div class="lt-j ${j.dA&&j.dB?'out':''}" style="--d:${i*90}ms"><b class="ly-jn">J${j.n}</b><span class="${j.dA?'o':''}">${(+j.a).toFixed(1)}</span><span class="${j.dB?'o':''}">${(+j.b).toFixed(1)}</span></div>`).join('')}</div>`;};
   const pl=s=>{const b=s.side==='blue',r=s.res||{};return `<div class="lt-p ${b?'b':'r'} ${s.win?'win':''} ${s.lose?'lose':''}"><div class="lt-h">${b?'청':'홍'}${s.win?'<em>WIN</em>':''}</div>
     <div class="ly-nm" style="font-size:${U(fit(s.name||s.team,120,4))}">${E(s.name||s.team)}</div><div class="ly-tm">${E(s.name?s.team:'')}</div>
     <div class="ly-fin">${f(r.final)}</div><div class="ly-parts">${r.parts?`<span><i>1품새</i>${f(r.parts[0])}</span><span><i>2품새</i>${f(r.parts[1])}</span>`:`<span><i>${E(m.labA||'정확성')}</i>${f(r.a)}</span><span><i>${E(m.labB||'표현성')}</i>${f(r.b)}</span>`}${r.ded?`<span class="neg"><i>감점</i>−${(+r.ded).toFixed(1)}</span>`:''}</div></div>`;};

@@ -1212,6 +1212,7 @@ body.disp .board.ksb-solo.cbstage .cbjn{color:#F6E3AE;font-size:min(2.2vw,4vh)!i
 body.disp .board.ksb-solo.cbstage .cbji b{font-size:min(3.6vw,6.4vh)!important}
 body.disp .board.ksb-solo.cbstage .cbjt{font-size:min(4.2vw,7.4vh)!important;color:#fff}
 .evbn{margin:8px 0;padding:10px 14px;border-radius:12px;background:#3A2A08;border:1px solid #C9A262;color:#F6E3AE;font-weight:700;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chip.dfix{cursor:pointer;border:1px dashed currentColor}.chip.dfix:hover{filter:brightness(1.2)}.chip.dfix.armed{background:#7A1E1E;color:#fff}
 </style>
 
 <header class="bar">
@@ -1872,6 +1873,9 @@ const dedAdmin=perfId=>{const v=(ST().deduction||{})[perfId];return Array.isArra
 /* v1.8.0 태권체조·팀 경연 감점은 1심 패드에서 넣음 (점수와 함께 옴) · 운영석 감점은 예비 */
 const dedJ1=perfId=>{try{const s=curScores().find(x=>x.perfId===perfId&&x.judge===1);return s&&Array.isArray(s.deds)?s.deds.map(x=>({r:x.r,v:Number(x.v)||0,j1:1})):[];}catch(e){return [];}};
 const dedOf=perfId=>[...dedAdmin(perfId),...dedJ1(perfId)];
+/* v1.8.54 점수 공개 뒤에도 잘못 들어간 감점(예: 시간을 늦게 눌러 생긴 시간 위반)을 운영석에서 바로 취소 — 두 번 눌러 실행 · 기록에 남김 */
+function dedChips(perfId,dl,revealed){const r=revealed?S.results[perfId]:null,L=r&&Array.isArray(r.dedList)?r.dedList:dl;
+  return L.map((x,i)=>r?`<button class="chip warn dfix" data-act="armed" data-do="dedFix" data-p="${perfId}" data-i="${i}" title="이 감점을 취소하고 점수를 다시 계산합니다">${esc(x.r)} −${fmt1(x.v)} ✕</button>`:`<span class="chip warn">${esc(x.r)} −${fmt1(x.v)}</span>`).join('');}
 function outV(){try{return Number(SET().outPts)||5;}catch(e){return 5;}}
 /* v1.8.42 자유 품새 감점은 1심 채점기와 운영석(기록원)에서만 — 2~5심 채점기에는 감점 단추 없음 · 1심 감점은 최종 점수에서 한 번 뺌 */
 const FS_PENS=[{r:'서기 미시연',v:0.3,s:'각'},{r:'바닥 닿음',v:0.3,s:'1회당'},{r:'경계선 이탈',v:0.3,s:'1회당'}];
@@ -2427,7 +2431,7 @@ function aBoard(){
         <div class="bscore ${pv?'':'wait'}">${pv?fmt3(pv.final):'점수 대기'}</div>
         ${pv?`<div class="small">${sh.A.label} <b>${fmt3(pv.a)}</b> · ${sh.B.label} <b>${fmt3(pv.b)}</b>${pv.deduction?` · 감점 −${fmt1(pv.deduction)}`:''} ${revealed?'<span class="chip ok">공개됨</span>':'<span class="chip warn">미공개</span>'}</div>`:''}
         ${mv.two?`<div class="pavg">${mv.aggs&&mv.aggs[e.side]?`1품새 <b>${fmt3(mv.per[e.side][0].final)}</b> · 2품새 <b>${fmt3(mv.per[e.side][1].final)}</b> → 평균 <b class="av">${fmt3(mv.aggs[e.side].final)}</b>`:mv.stage===1?'1품새 점수 · 승패는 2품새 후 두 품새 평균으로 결정':`1품새 <b>${(()=>{const r=S.results[e.perfId.replace(/_\d+$/,'_1')];return r?fmt3(r.final):'—';})()}</b> · 2품새 채점 중`}</div>`:''}
-        <div class="row" style="gap:6px;${revealed&&!dl.length?'display:none':''}">${dl.map(x=>`<span class="chip warn">${esc(x.r)} −${fmt1(x.v)}</span>`).join('')}
+        <div class="row" style="gap:6px;${revealed&&!dl.length&&!((S.results[e.perfId]||{}).dedList||[]).length?'display:none':''}">${dedChips(e.perfId,dl,revealed)}
           ${penBtns(cur,e,dl,flag,revealed,true)}
           ${dl.length&&!revealed?`<button class="btn sm" data-act="dedUndo" data-p="${e.perfId}">감점 취소</button>`:''}</div>
       </div>`;}).join('');
@@ -2503,7 +2507,7 @@ function runPanel(st,cur){
         return `<div class="jcell ${x?'done':''}"><b>${j}심</b><div class="v">${x?`<span class="${q&&q.dropA?'drop':''}">${fmt1(x.a)}</span> / <span class="${q&&q.dropB?'drop':''}">${fmt1(x.b)}</span>`:'대기'}</div></div>`;}).join('')}</div>
       <span class="small muted">${sh.A.label} / ${sh.B.label}${N>=5?(SH(cur.type).trim==='total'?' · 줄 그은 점수는 합계 최고·최저 심판으로 제외':' · 줄 그은 점수는 항목별 최고·최저로 제외'):''}</span>
       <div class="row"><span class="label">최종 점수 감점</span><b style="font-family:var(--f-num)">${dsum?'−'+fmt1(dsum):'0'}</b>
-        ${dl.map(x=>`<span class="chip warn">${esc(x.r)} −${fmt1(x.v)}</span>`).join('')}</div>
+        ${dedChips(e.perfId,dl,revealed)}${revealed&&((S.results[e.perfId]||{}).dedList||[]).length?'<span class="small muted">잘못 들어간 감점은 눌러서 취소 (두 번)</span>':''}</div>
       <div class="row">
         ${penBtns(cur,e,dl,flag,revealed,false)}
         <button class="btn" data-act="dedUndo" data-p="${e.perfId}" ${revealed||!dl.length?'disabled':''}>마지막 감점 취소</button></div>
@@ -2927,7 +2931,7 @@ function vDisplay(){
   const t=st.timer,cs=curScores();
   const clock=`<div class="clockrow"><div class="clock" data-timer>${cdText(ST().timer)}</div><span class="lim">제한 ${limitText(t)}</span></div>`;
   const sent=e=>new Set(cs.filter(x=>x.perfId===e.perfId).map(x=>x.judge));
-  const dots=e=>{const g=sent(e);return `<div class="bdots">${Array.from({length:N},(_,i)=>`<div class="bdot ${g.has(i+1)?'done':''}">${i+1}심<span class="small">${g.has(i+1)?'완료':'채점 중'}</span></div>`).join('')}</div>`;};
+  const dots=e=>{const g=sent(e);return `<div class="bdots">${Array.from({length:N},(_,i)=>`<div class="bdot ${g.has(i+1)?'done':''}">J${i+1}<span class="small">${g.has(i+1)?'완료':'채점 중'}</span></div>`).join('')}</div>`;};
   const jrow=res=>`<div class="bdots">${res.judges.map(j=>`<div class="bdot done">${j.judge}심<span class="sc"><span class="${j.dropA?'drop':'cnt'}">${fmt1(j.a)}</span> · <span class="${j.dropB?'drop':'cnt'}">${fmt1(j.b)}</span></span></div>`).join('')}</div>`;
   const head=`<div class="dhead"><span class="div">${esc(cur.divName)} · ${esc(cur.label)}</span><span class="div">${sh.label} · ${N}심제</span></div>`;
   if(cur.grp){/* v1.8.37 4명 동시 시연 전광판: 선수마다 합계 · 공개 뒤 순위 · 심판 점수 */
@@ -3712,6 +3716,13 @@ const ACT={
   timerReset:()=>{clearTimeout(READY_T);const st=ST();saveState({...st,readyAt:null,timer:{...st.timer,running:false,elapsed:0,startedAt:0,stoppedAt:null}});},
   timerMax:b=>{const st=ST();saveState({...st,timer:{...st.timer,max:Number(b.dataset.t)}});},
   ded:b=>{const st=ST(),p=b.dataset.p,d={...(st.deduction||{})};d[p]=[...dedAdmin(p),{r:b.dataset.r,v:Number(b.dataset.v)||0.3}];saveState({...st,deduction:d});},
+  dedFix:async b=>{const p=b.dataset.p,i=Number(b.dataset.i),r=S.results[p];if(!r)return;const list=[...(r.dedList||[])],x=list.splice(i,1)[0];if(!x)return;
+    const meta=clean(r);delete meta.judges;const judges=(r.judges||[]).map(j=>({judge:j.judge,a:j.a,b:j.b}));
+    const nr={...scoreFrom(meta,judges,list),at:r.at,edited:Date.now()};
+    const st=ST(),d={...(st.deduction||{})},adm=dedAdmin(p),k=adm.findIndex(y=>y.r===x.r&&Number(y.v)===Number(x.v));if(k>=0){d[p]=adm.filter((_,j)=>j!==k);await saveState({...st,deduction:d});}
+    await store.put('results/'+p,nr);
+    await addLog('감점 취소 (공개 뒤)',`${r.name} · ${r.label}`,`${x.r} −${fmt1(x.v)} 취소 · 최종 ${fmt3(r.final)}→${fmt3(nr.final)}`);
+    toast(`${x.r} −${fmt1(x.v)} 감점을 취소했습니다 · 최종 ${fmt3(nr.final)}`);render();},
   dedUndo:b=>{const st=ST(),p=b.dataset.p,d={...(st.deduction||{})};d[p]=dedAdmin(p).slice(0,-1);saveState({...st,deduction:d});},
   reveal:async b=>{if(b)b.disabled=true;try{await doReveal();}catch(e){if(b)b.disabled=false;}},
   toggleAutoNext:()=>saveSettings({...SET(),autoNext:SET().autoNext==='manual'?'auto':'manual'}),
