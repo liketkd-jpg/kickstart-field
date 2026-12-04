@@ -1233,11 +1233,12 @@ const I10=[1,2,3,4,5,6,7,8,9,10];                                // 단체 자�
 const SHEETS={
   recognized:{
     label:'공인 품새', short:'공인', aMode:'ded',
-    A:{label:'정확도',max:4.0},
-    B:{label:'표현력',max:6.0,items:[
-      {k:'speed',label:'속도와 힘',s:'속도·힘',opts:R_OPTS},
-      {k:'harmony',label:'조화 (강유·완급·리듬)',s:'조화',opts:R_OPTS},
-      {k:'energy',label:'기의 표현 (크기·집중·자신감·기합·태도·복장)',s:'기의 표현',opts:R_OPTS}]}
+    /* v1.8.49 대한태권도협회 공식 대회 채점 기준 이름: 정확성 4.0 + 숙련도 2.0 · 완성도 2.0 · 표현성 2.0 (점수 계산은 그대로 · 저장 열쇠도 그대로) */
+    A:{label:'정확성',max:4.0},
+    B:{label:'숙련·완성·표현',max:6.0,items:[
+      {k:'speed',label:'숙련도',s:'숙련도',opts:R_OPTS},
+      {k:'harmony',label:'완성도',s:'완성도',opts:R_OPTS},
+      {k:'energy',label:'표현성',s:'표현성',opts:R_OPTS}]}
   },
   freestyle:{
     label:'자유 품새', short:'자유',
@@ -7429,7 +7430,7 @@ function model0(){
   const stg=d&&cur.stage?g('stagesOf')(d).find(x=>x.key===cur.stage):null;
   let ag=null;if(d&&stg)ag=g('agg')(g('stagePerfIds')(d,stg.key,e.athleteId));
   const el=since('r'+cur.callId+'#'+st.epoch,st.revealedAt);m.el=el;
-  m.res={final:res.final,a:res.a,b:res.b,ded:res.deduction||0,avg:d&&g('pCount')(d)>1&&ag&&!cur.rm?ag.final:null};m.js=jr(res);
+  m.res={final:res.final,a:res.a,b:res.b,ded:res.deduction||0,sum:res.sumAll,avg:d&&g('pCount')(d)>1&&ag&&!cur.rm?ag.final:null};m.js=jr(res);
   let rows=null;try{if(d&&stg&&ag)rows=g('stageRanked')(d,stg);}catch(x){}
   if(rows){const me=rows.find(x=>x.id===e.athleteId);m.rank=me?{rank:me.rank,total:rows.length}:null;}
   if(el<CBM||!rows){if(el<CBM&&rows)setTimeout(sched,CBM-el+40);m.scr='score';m.key='score'+cur.callId+'#'+st.epoch;return m;}
