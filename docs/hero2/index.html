@@ -3125,7 +3125,7 @@ function lfxOf(h,i,mode){let m=LFX.get(h);if(!m){m=[];LFX.set(h,m)}const r=m[i],
 const LFX_EL='<div class="lfx" aria-hidden="true"><i class="ls"></i><i class="ls"></i><i class="ls"></i><i class="ls"></i><i class="ls"></i><i class="lrays"></i><i class="lwave"></i><i class="lwave w2"></i><i class="lflash"></i></div>';
 /* LFX:END */
 function boardLive(h){
-  const occ=h.f3&&h.f3.tri||h.rep||S.cfg.one&&h.pair?[0,1,2,3].filter(i=>h.lanes[i]!=null):[0,1,2,3];
+  const nOcc=h.lanes.filter(x=>x!=null).length,occ=h.f3&&h.f3.tri||h.rep||(S.cfg.one||h.grp||h.pair)&&nOcc<=2?[0,1,2,3].filter(i=>h.lanes[i]!=null):[0,1,2,3];
   const o=heatOrder(h);
   const lanes=occ.map(i=>{
     const pid=h.lanes[i],H=HEROES[i];
