@@ -2843,7 +2843,7 @@ function viewSetup(){
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="kcd" data-in="cfg.kcd" ${S.cfg.kcd?'checked':''} ${f3Race()&&!triOn()?'':'disabled'}>${esc(t('kcd'))}</label><p class="note">${esc(t(f3Race()&&!triOn()?'kcdD':'kcdNo'))}</p>
     ${kcdOn()?`<label class="f" style="width:11rem">${esc(t('kcdN'))}<input type="number" id="kcdN" min="1" max="99" data-in="cfg.kcdN" value="${kcdN()}"></label>`:''}
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="one" data-in="cfg.one" ${S.cfg.one?'checked':''} ${commAnyRes()?'disabled':''}>${esc(t('one'))}</label><p class="note">${esc(t('oneD'))}</p>
-    ${triOn()||kcdOn()||S.cfg.f3&&f3Race()&&S.mode!=='cut'?`<div class="row" style="margin-top:6px"><button class="btn gold" data-act="btOpen">🦶 ${esc(t('btBtn'))}</button></div>`:''}
+    ${f3Race()?`<div class="row" style="margin-top:6px"><button class="btn gold" data-act="btOpen">🦶 ${esc(t('btBtn'))}</button></div>`:''}
     ${S.cfg.f3&&f3Race()?`<label class="f" style="width:13rem">${esc(t('f3Sec'))}<input type="number" id="f3Sec" min="5" max="60" data-in="cfg.f3Sec" value="${+S.cfg.f3Sec||20}"></label><label class="f" style="width:13rem">${esc(t('f3BrkSec'))}<input type="number" id="f3BrkSec" min="5" max="120" data-in="cfg.f3BrkSec" value="${+S.cfg.f3BrkSec||20}"></label>`:''}
     ${isComm()?`<label class="f" style="width:11rem;margin-top:8px">${esc(t('grpN'))}<select id="grpN" data-in="cfg.grpN" ${commAnyRes()?'disabled':''}>${[2,3,4].map(n=>`<option value="${n}" ${grpN()===n?'selected':''}>${esc(t('grpNn',{n}))}</option>`).join('')}</select></label><p class="note">${esc(t('grpND'))}</p>`:''}
     ${isComm()?`<label class="f" style="width:min(30rem,100%);margin-top:8px">${esc(t('grpKO'))}<select id="grpKO" data-in="cfg.grpKO" ${commAnyRes()?'disabled':''}><option value="0" ${S.cfg.grpKO?'':'selected'}>${esc(t('grpKO0'))}</option><option value="1" ${S.cfg.grpKO?'selected':''}>${esc(t('grpKO1'))}</option></select></label><p class="note">${esc(t('grpKOD'))}</p>`:''}
@@ -2993,7 +2993,7 @@ function viewRun(){
     <div class="screens">${[['intro','sIntro'],['live','sLive'],['standings','sStand'],['bracket','sBracket'],['champion','sChamp'],['cards','sCards']].concat(f3Of(h)?[['f3res','sF3Res']]:[]).map(([v,k])=>`<button data-act="screen" data-v="${v}" aria-pressed="${S.board===v}">${esc(t(k))}</button>`).join('')}</div>
     <button class="btn ghost" data-act="tab" data-v="board">⛶ ${esc(t('tBoard'))}</button>
     <button class="btn" data-act="linkOpen">📱 ${esc(t('lkBtn'))}</button>
-    ${sensNow()||isBoss()||f3Of(h)?`<button class="btn" data-act="btOpen">🦶 ${esc(t('btBtn'))}${BT.lanes.some(l=>l&&l.st==='on')?` <b style="color:#b6ff3b">${BT.lanes.filter(l=>l&&l.st==='on').length}</b>`:''}</button>`:''}
+    ${f3Race()||isBoss()||sensNow()?`<button class="btn" data-act="btOpen">🦶 ${esc(t('btBtn'))}${BT.lanes.some(l=>l&&l.st==='on')?` <b style="color:#b6ff3b">${BT.lanes.filter(l=>l&&l.st==='on').length}</b>`:''}</button>`:''}
     ${S.cfg.fx.cheer?`<button class="btn" data-act="cheerOpen">📣 ${esc(t('cheerT'))}</button>`:''}
     ${r.kind==='tour'&&r.final?`<button class="btn gold" data-act="pwup">⚡ ${esc(t('pwBtn'))}</button>`:''}
    </div>
