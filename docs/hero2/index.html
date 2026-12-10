@@ -1845,7 +1845,9 @@ function drawFor(players){
   let ids=players.map(p=>p.id); if(S.shuffle) ids=shuffle(ids);
   const rounds=[];
   if(ids.length&&isComm()){const gh=commGroups(players),groups=gh.map(h=>h.lanes.filter(x=>x!=null));
-    if(gKO()&&groups.some(g=>g.length>=3))rounds.push(gkoSemi(groups));else rounds.push({kind:'grp',heats:gh});
+    if(gKO()&&groups.some(g=>g.length>=3)){const sem=gkoSemi(groups);rounds.push(sem);
+      if(groups.some(g=>g.length<3)){const g2={kind:'grp',ko:true,heats:[],need:groups.length};groups.forEach((g,gi)=>{if(g.length<3){const h=newHeat(g.slice());h.grp=true;h.g=gi;g2.heats.push(h)}});rounds.push(g2)}} // 2명 조는 첫 판 없이 바로 조 결승
+    else rounds.push({kind:'grp',heats:gh});
     return {players,rounds,cur:{r:0,h:0},champ:null,lastHeat:null}}
   if(ids.length&&isKO()){if(ids.length<2)rounds.push({kind:'tour',final:true,heats:[newHeat(ids)]});else rounds.push(kokRoundOf(kokSlots(ids),Date.now()));
     return {players,rounds,cur:{r:0,h:0},champ:null,lastHeat:null}}
@@ -2071,6 +2073,7 @@ function divOpts(){return divKeys().map(k=>{const d=S.divs[k],cur=k===S.dkey,rr=
   const sem=d.rounds.find(x=>x.kind==='gsemi');
   if(sem&&(rr===sem||rr.kind==='grp'&&rr.ko)){const g=d.rounds.find(x=>x.kind==='grp'&&x.ko),si=d.rounds.indexOf(sem),gi2=g?d.rounds.indexOf(g):-1;
     return head+sem.groups.map((_,gi)=>{const L=[];sem.heats.forEach((h,hi)=>{if(h.g===gi)L.push([si,hi,h,'v'])});if(g)g.heats.forEach((h,hi)=>{if(h.g===gi)L.push([gi2,hi,h,'f'])});
+      if(!L.length){const nm2=(sem.groups[gi]||[]).map(nm).join(' vs ');return`<option disabled>\u3000└ ${esc(_heatLabel(gi))} · ${esc(nm2)}</option>`}
       return L.map(([ri,hi,h,ty])=>{const on=cur&&ri===S.cur.r&&hi===S.cur.h;return`<option value="${esc(k)}§${hi}§${ri}">\u3000└ ${on?'▶ ':''}${h.done?'✓ ':''}${esc(_heatLabel(gi))}${ty==='f'?' '+esc(t('gfinS')):''} · ${esc(h.lanes.filter(x=>x!=null).map(nm).join(ty==='f'?' vs ':' vs '))}</option>`}).join('')}).join('')}
   return head+rr.heats.map((h,hi)=>{const lab=cur?heatLabel(hi):(rr.kind==='gsemi'&&h.g!=null?_heatLabel(h.g):_heatLabel(hi));
     return`<option value="${esc(k)}§${hi}" ${cur&&hi===S.cur.h?'selected':''}>　└ ${h.done?'✓ ':''}${esc(lab)} · ${esc(h.lanes.filter(x=>x!=null).map(nm).join(' · '))}</option>`}).join('')}).join('')}
