@@ -1445,6 +1445,12 @@ main.wrap.runmode{max-width:none;padding-block:10px;display:flex;flex-direction:
 .skinsw button{background:none;border:0;color:var(--muted);padding:3px 9px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .skinsw button[aria-pressed="true"]{background:var(--gold);color:var(--ink)}
 /* SKINS:END */
+/* 1 · 2레인 전광판: 이름 크고 진하게, 소속은 금색 */
+.board.v3 .blanes[style*="--n:1"] .bl .bn,.board.v3 .blanes[style*="--n:2"] .bl .bn{font-size:calc(7.4*var(--u))!important;font-weight:900!important;letter-spacing:.02em!important;color:#fff!important;text-shadow:0 .3vw 0 rgba(0,0,0,.6),0 0 1.6vw rgba(0,0,0,.45)!important}
+.board.v3 .blanes[style*="--n:1"] .bl .bt,.board.v3 .blanes[style*="--n:2"] .bl .bt{font-size:calc(2.4*var(--u))!important;font-weight:800!important;color:var(--gold)!important;letter-spacing:.12em!important;margin-top:.4vh}
+:root[data-skin="2"] .board.v3 .blanes[style*="--n:1"] .bl .bn,:root[data-skin="2"] .board.v3 .blanes[style*="--n:2"] .bl .bn{font-weight:700!important;letter-spacing:.04em!important;color:#fbf6e6!important;text-shadow:0 .2vw 1.2vw rgba(0,0,0,.8)!important;-webkit-text-stroke:0}
+:root[data-skin="2"] .board.v3 .blanes[style*="--n:1"] .bl .bt,:root[data-skin="2"] .board.v3 .blanes[style*="--n:2"] .bl .bt{color:#d8b25a!important;font-weight:600!important;letter-spacing:.2em!important}
+
 </style>
 
 <header class="top" id="top"></header>
