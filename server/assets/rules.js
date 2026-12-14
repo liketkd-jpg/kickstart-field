@@ -62,7 +62,10 @@
           p.typeJView={};PT.forEach(t=>{const v=(T[t]||{}).jView;if(v)p.typeJView[t]=v;});
           if(C.std==='comm'&&m)p.typePoom.recognized=+m[1];else if(C.std==='comm'&&/^[12]$/.test(String(rc.pstage||'')))p.typePoom.recognized=+rc.pstage;}
         else if(APPK==='gyeokpa'){const G=R.gyeokpa||{};['judges','preMin','grpSize','finalN'].forEach(k=>{if(G[k]!=null&&G[k]!=='')p[k]=num(G[k],set[k]);});if(G.jView)p.jView=G.jView;}
-        else if(APPK==='kyorugi'){const K=R.kyorugi||{};['refs','roundSec','restSec'].forEach(k=>{if(K[k]!=null&&K[k]!=='')p[k]=num(K[k],set[k]);});if(K.system)p.system=K.system;}
+        else if(APPK==='kyorugi'){const K=R.kyorugi||{};['refs','roundSec','restSec'].forEach(k=>{if(K[k]!=null&&K[k]!=='')p[k]=num(K[k],set[k]);});if(K.system)p.system=K.system;
+          /* v1.8.85 홈페이지 「겨루기 학년별 (생활체육)」: 체급 없이 부별·학년·남녀 → n명 1조 토너먼트 (아직 경기 결과가 없을 때만 다시 편성) */
+          if(K.by==='grade'){const n=Math.min(8,Math.max(2,Number(K.grpN)||4)),cs=g('commSet'),noRes=!Object.keys(S.results||{}).length;
+            if((!set.comm||Number(set.commN||4)!==n)&&typeof cs==='function'&&noRes){await cs({comm:true,commN:n});Object.assign(set,{comm:true,commN:n});}}}
         const ns={...set,...p};await g('saveSettings')(ns);S.settings=ns;
         /* 대회 기준: 생활체육(4명 1조)·협회·세계연맹 — 바뀌면 부문을 다시 편성 (앱의 「생활체육 대회」 버튼과 같은 동작) */
         if(C.std&&APPK!=='kyorugi'){const wantComm=C.std==='comm',cs=g('commSet');

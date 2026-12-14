@@ -762,6 +762,9 @@ const clsSp=(sp,type)=>sp==='kyorugi'||sp==='gyeokpa'||(sp==='poomsae'&&!isTeamT
 const needCls=(c,sp,type)=>clsOn(c)&&clsSp(sp,type);
 /* v1.8.85 생년월일 받지 않기 (생활체육): 대회 설정 fee.noBirth · 접수 화면·엑셀 양식에서 생년월일을 안 적어도 됨 (부별·학년은 지도자가 고름) */
 const birthOff=c=>!!(c&&(c.fee||{}).noBirth===true);
+/* v1.8.85 겨루기 나누는 기준: 체급별(기본) · 학년별(체급 없이 부별·학년·남녀 → 경기장에서 n명 1조 토너먼트) — 대회 설정 fee.kyBy · fee.kyN */
+const kyByGrade=c=>!!(c&&(c.fee||{}).kyBy==='grade');
+const kyGrpN=c=>Math.min(8,Math.max(2,Number((c&&(c.fee||{}).kyN)||4)));
 /* 팀대항 종합경연 「여자 1명 이상」: 대회마다 고름 (대회 설정 fee.teamW · 기본 꺼짐 = 성별 제한 없음) */
 const teamW=(c,T)=>!!(T&&T.w&&c&&(c.fee||{}).teamW===true);
 /* v1.5.8 대회 종류: 생활체육 대회(comm) · 승인 대회(kta) — 엑셀 양식·부 나누기 처음 설정이 달라짐 */
@@ -1355,8 +1358,8 @@ function entryForm(c,tab,a){const f=UI.form||defaults(tab,a);UI.form=f;if(tab===
     const named=['초등부','중등부','고등부'].includes(f.div),WL=kyW(f.div,f.grade,a.gender),list=[{v:'',l:WL.length?'체급 고르기':f.div==='초등부'?'학년을 먼저 고르세요':'체급 고르기'},...WL];
     h=`<div class="grid3"><label class="f"><span>부별</span>${sel('eDiv',KY_DIV,f.div,'data-on="ef" data-k="div"')}</label>
       <label class="f"><span>학년${f.div==='초등부'?' <i>*</i>':''}</span>${sel('eGrade',['','1학년','2학년','3학년','4학년','5학년','6학년'],f.grade,'data-on="ef" data-k="grade"')}</label>
-      <label class="f"><span>체급 <i>*</i></span>${sel('eWeight',list,f.weight,'data-on="ef" data-k="weight"')}</label></div>
-      <span class="small mute"><span>2026 겨루기 경기규칙 제5조 · ${f.div}${f.div==='초등부'?' '+({초저:'저학년부(1·2학년)',초중:'중학년부(3·4학년)'}[kyKey(f.div,f.grade,a.gender)]||'고학년부(5·6학년)'):''} ${a.gender}자 체급입니다.</span> <span>${a.weight?`등록 체중 ${a.weight}kg${kyGuess(WL,a.weight)?` → ${kyGuess(WL,a.weight)} 추천`:''}`:''}</span></span>`;
+      ${kyByGrade(c)?'':`<label class="f"><span>체급 <i>*</i></span>${sel('eWeight',list,f.weight,'data-on="ef" data-k="weight"')}</label>`}</div>
+      ${kyByGrade(c)?`<span class="small mute">이 대회 겨루기는 <b>체급 없이 부별·학년·남녀</b>로 나누고, 경기장에서 ${kyGrpN(c)}명씩 조를 만들어 토너먼트로 진행합니다.</span>`:`<span class="small mute"><span>2026 겨루기 경기규칙 제5조 · ${f.div}${f.div==='초등부'?' '+({초저:'저학년부(1·2학년)',초중:'중학년부(3·4학년)'}[kyKey(f.div,f.grade,a.gender)]||'고학년부(5·6학년)'):''} ${a.gender}자 체급입니다.</span> <span>${a.weight?`등록 체중 ${a.weight}kg${kyGuess(WL,a.weight)?` → ${kyGuess(WL,a.weight)} 추천`:''}`:''}</span></span>`}`;
   }else if(sport==='hero'){
     h=`<div class="grid2"><label class="f"><span>부별 <i>*</i></span>${sel('eDiv',HR_DIV,f.div,'data-on="ef" data-k="div"')}</label>
       <label class="f"><span>성별 (선수 정보)</span><input type="text" value="${esc(a.gender)}자부" disabled></label></div>
@@ -1420,10 +1423,12 @@ async function tplTailor(u,c){const JZ=await loadZip(),z=await JZ.loadAsync(u);
   z.file('xl/workbook.xml',wbx);
   if(gpFile&&z.file(gpFile)&&offers(c,'gyeokpa')){const L=gpEvs(c).map(x=>x.n);if(L.length<GP_EV.length){let sx=await z.file(gpFile).async('string');sx=sx.replace(/<formula1>[^<]*\$T\$2:\$T\$\d+<\/formula1>/,`<formula1>"${xEsc(L.join(','))}"</formula1>`);z.file(gpFile,sx);}}
   /* v1.8.85 생년월일을 안 받는 대회 · 실력조를 안 나누는 대회: 그 칸을 숨김 (안 적어도 접수됨) */
-  {const hideB=birthOff(c),hideC=!clsOn(c);if(hideB||hideC){const dec=t=>t.replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/<[^>]+>/g,'');
+  {const hideB=birthOff(c),hideC=!clsOn(c),hideW=kyByGrade(c);if(hideB||hideC||hideW){const dec=t=>t.replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/<[^>]+>/g,'');
     const ci=L=>L.split('').reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0);
     for(const fn of Object.keys(z.files).filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n))){let sx=await z.file(fn).async('string');const hid=[];
-      sx.replace(/<c r="([A-Z]+)1"[^>]*>([\s\S]*?)<\/c>/g,(m,col,inner)=>{const t=dec(inner).trim();if((hideB&&/^생년월일/.test(t))||(hideC&&/^실력조/.test(t)))hid.push(ci(col));return m;});
+      const hd=[];sx.replace(/<c r="([A-Z]+)1"[^>]*>([\s\S]*?)<\/c>/g,(m,col,inner)=>{hd.push([col,dec(inner).trim()]);return m;});
+      const isKy=hd.some(([,t])=>/^체급/.test(t)); /* 체급 칸이 있는 시트 = 겨루기 (격파의 체중 칸은 그대로) */
+      hd.forEach(([col,t])=>{if((hideB&&/^생년월일/.test(t))||(hideC&&/^실력조/.test(t))||(hideW&&isKy&&/^(체급|체중)/.test(t)))hid.push(ci(col));});
       if(!hid.length)continue;
       sx=sx.replace(/<col\b([^>]*?)\/>/g,(m,a)=>{const mn=+(/min="(\d+)"/.exec(a)||[])[1],mx=+(/max="(\d+)"/.exec(a)||[])[1];if(mn&&mn===mx&&hid.includes(mn)&&!/hidden=/.test(a))return `<col hidden="1"${a}/>`;return m;});
       z.file(fn,sx);}}}
@@ -1490,7 +1495,7 @@ function bulkParse(wb,c){
           if(cls&&G.f.cls!==cls){errs.push([sh,ri,`${nm}: 같은 팀(${team})인데 실력조가 다릅니다 (${G.f.cls} · ${cls})`]);continue;}
           if(TT&&tg&&G.f.tg!==tg){if(G.P.length&&G.tgSet){errs.push([sh,ri,`${nm}: 같은 팀(${team})인데 팀 성별이 다릅니다`]);continue;}G.f.tg=tg;}if(TT&&tg)G.tgSet=true;
           if(G.f.kind!==kind){errs.push([sh,ri,`${nm}: 같은 팀(${team})인데 종목이 다릅니다`]);continue;}if(!G.P.includes(p)){G.P.push(p);G.rows.push(ri);}}}
-      else if(meta.sp==='kyorugi'){const w=String(g('weight')||'').trim();if(!w){errs.push([sh,ri,`${nm}: 체급을 골라 주세요`]);continue;}
+      else if(meta.sp==='kyorugi'){const w=kyByGrade(c)?'':String(g('weight')||'').trim();if(!w&&!kyByGrade(c)){errs.push([sh,ri,`${nm}: 체급을 골라 주세요`]);continue;}
         if(!KY_DIV.includes(div)){errs.push([sh,ri,`${nm}: 「${div}」는 겨루기 부별 목록에 없습니다`]);continue;}
         if(div==='초등부'&&!kyKey(div,grade,p.gender)){errs.push([sh,ri,`${nm}: 초등부는 학년을 적어 주세요 (체급이 저·중·고학년마다 다릅니다)`]);continue;}
         const WL=kyW(div,grade,p.gender),wn=kyNorm(w);if(!WL.some(x=>x.v===wn)){errs.push([sh,ri,`${nm}: ${div}${div==='초등부'?' '+grade:''} ${p.gender}자에는 「${w}」 체급이 없습니다 (${WL.map(x=>x.v).join('·')})`]);continue;}
@@ -3373,6 +3378,8 @@ function grLive(){const ck=k=>!!(document.getElementById('dE_'+k)||{}).checked,r
 /* 본부로 보낼 최종 규칙: 저장한 경기 규칙 + 대회 설계의 종목·대회 종류·경기 방식 */
 function grFull(c){const G=grOf(c),d=dsgOf(c)||{},fm={'공인 품새':'t','자유 품새':'o',...(d.fmt||{})};
   GR_EV.forEach(([k,,,ek])=>{G.events[k]=dsgEvOn(c,ek);});G.common.std=ctypeOf(c)==='kta'?'kta':'comm';
+  /* v1.8.85 겨루기 학년별(체급 없음) → 경기장에서 n명 1조 (본부·코트 겨루기 앱이 받아 「생활체육 n명 1조」를 켬) */
+  G.kyorugi=G.kyorugi||{};G.kyorugi.by=kyByGrade(c)?'grade':'weight';G.kyorugi.grpN=kyGrpN(c);
   G.poomsae.types.recognized.format=fm['공인 품새']==='t'?'tournament':'cutoff';G.poomsae.types.freestyle.format=fm['자유 품새']==='t'?'tournament':'cutoff';
   G.gyeokpa.preMin=(G.gyeokpa.flow||'two')==='one'?999:Math.max(2,(Number(G.gyeokpa.finalN)||8)+1);
   try{const sv=UI.grFor;UI.grFor=c.id;const sR=UI.dsgR;if(UI.dsgRFor!==c.id)UI.dsgR=null;const PG=grPfGroups();UI.dsgR=sR;UI.grFor=sv;if(PG&&PG.length)G.poomsae.types.recognized.pfGroups=PG;}catch(x){}
@@ -3469,7 +3476,7 @@ function dsgSumm(){const f=document.getElementById('fComp');if(!f)return;const v
   const ty=(document.querySelector('input[name=cType]:checked')||{}).value;
   set(1,v('cName')?`${v('cName')} · ${v('cDate')||'날짜 미정'} · ${ty==='kta'?'승인 대회':'생활체육 대회'}`:'대회 이름·장소·날짜를 넣어 주세요',!!(v('cName')&&v('cPlace')&&v('cDate')&&v('cDead')));
   const evs=EV5.filter(([k])=>ck('dE_'+k)).map(x=>x[1]);set(2,evs.length?evs.join(' · '):'받을 종목을 체크해 주세요',evs.length>0);
-  set(3,`실력조 ${ck('cO_cls')?'A·B조로 나눔':'안 나눔'} · 생년월일 ${ck('cO_noBirth')?'안 받음':'받음'}${ck('cO_teamW')?' · 팀 경연 여자 1명 이상':''} · 복식 ${v('cP_pair')==='any'?'성별 상관없음':'남녀 혼성'} · 예비 ${[v('cP_rPair'),v('cP_rTeam'),v('cP_rFree')].some(x=>+x)?'있음':'없음'}`,true);
+  set(3,`실력조 ${ck('cO_cls')?'A·B조로 나눔':'안 나눔'} · 생년월일 ${ck('cO_noBirth')?'안 받음':'받음'} · 겨루기 ${(document.querySelector('input[name=cKyBy]:checked')||{}).value==='grade'?'학년별':'체급별'}${ck('cO_teamW')?' · 팀 경연 여자 1명 이상':''} · 복식 ${v('cP_pair')==='any'?'성별 상관없음':'남녀 혼성'} · 예비 ${[v('cP_rPair'),v('cP_rTeam'),v('cP_rFree')].some(x=>+x)?'있음':'없음'}`,true);
   set(4,`${evs.filter(x=>x!=='겨루기').length}개 종목 · 부·남녀·실력조 나누는 방법`,true);
   set(5,v('cAcct')?`입금 ${v('cAcct').slice(0,22)}`:'입금 계좌·안내·요강',!!v('cAcct'));
   const L=grLive(),R=UI.gr,n=GR_EV.filter(([k])=>L.ev[k]).length;set(6,R?`${(R.common.apply||'hq')==='court'?'코트별 설정':'본부 일괄'} · ${L.std==='comm'?`${R.common.commN||4}명 1조 · `:''}${n}개 종목`:'종목별 경기 규칙',true);}
@@ -3494,6 +3501,9 @@ function compForm(c){const E=!!c;const c0=c;c=c||{sports:Object.keys(SPORTS),fee
   ${secC}${secO(3)}
   <label class="check"><input type="checkbox" id="cO_cls" ${(c.fee||{}).cls!==false?'checked':''}><span><b>실력별 A조 · B조로 나누어 받기</b> <span class="small mute">품새·겨루기·격파 (태권체조·팀 경연 제외). 켜면 지도자가 접수할 때 꼭 고르고, 경기 앱 부문 이름 끝에 A조·B조가 붙습니다. 끄면 접수 화면과 엑셀 양식에서 실력조 칸이 빠집니다</span></span></label>
   <label class="check"><input type="checkbox" id="cO_noBirth" ${(c.fee||{}).noBirth===true?'checked':''}><span><b>생년월일 받지 않기 (생활체육 대회)</b> <span class="small mute">켜면 접수 화면과 엑셀 양식에서 생년월일을 적지 않아도 됩니다. 부별·학년은 지도자가 직접 고릅니다 (생년월일로 학년을 확인하는 점검은 하지 않습니다). 실버부는 생년월일이 필요합니다</span></span></label>
+  <div class="stack" style="gap:6px;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px"><b>겨루기 나누는 기준</b>
+    <label class="check"><input type="radio" name="cKyBy" value="weight" ${(c.fee||{}).kyBy!=='grade'?'checked':''}><span><b>체급별</b> <span class="small mute">지도자가 체급을 고릅니다 (2026 겨루기 경기규칙)</span></span></label>
+    <label class="check"><input type="radio" name="cKyBy" value="grade" ${(c.fee||{}).kyBy==='grade'?'checked':''}><span><b>학년별 (생활체육)</b> <span class="small mute">체급을 받지 않고 부별·학년·남녀로 나눕니다. 경기장에서 <input type="number" id="cKyN" min="2" max="8" value="${esc(String((c.fee||{}).kyN||4))}" style="width:56px"> 명씩 조를 만들어 토너먼트로 진행합니다. 접수 화면과 엑셀 양식에서 체급·체중 칸이 빠집니다</span></span></label></div>
   ${(()=>{const P=psRule(c),sel2=(id,opts,v)=>`<select id="${id}">${opts.map(([x,l])=>`<option value="${x}" ${String(v)===String(x)?'selected':''}>${l}</option>`).join('')}</select>`;
     return `<div class="dsg-psr"><b>품새 복식·단체 남녀 구성과 예비 인원</b> <span class="small mute">처음 값은 대한태권도협회 품새 경기규칙입니다. 생활체육 대회 등 요강이 다르면 바꾸세요</span>
     <div class="grid3"><label class="f"><span>복식전 남녀</span>${sel2('cP_pair',[['mix','남녀 혼성 (남 1·여 1)'],['any','성별 상관없음']],P.pair)}</label>
@@ -4591,7 +4601,8 @@ document.addEventListener('click',e=>{
       f.kind='단체';f.team=String(f.team).trim();}
     else if(sp==='poomsae'){if(!/복식|단체/.test(f.kind||'')&&ids.length!==1){UI.err='개인전은 1명입니다';render();return;}
       const msg=psCheck(f,ids.map(id=>D().athletes.find(a=>a.id===id)||{}),c);if(msg){UI.err=msg;render();return;}}
-    if(sp==='kyorugi'&&!f.weight){UI.err=f.div==='초등부'&&!f.grade?'초등부는 학년을 먼저 골라 주세요':'체급을 골라 주세요';render();return;}
+    if(sp==='kyorugi'&&kyByGrade(c)){if(!f.div){UI.err='부별을 골라 주세요';render();return;}if(f.div==='초등부'&&!f.grade){UI.err='초등부는 학년을 골라 주세요';render();return;}delete f.weight;}
+    else if(sp==='kyorugi'&&!f.weight){UI.err=f.div==='초등부'&&!f.grade?'초등부는 학년을 먼저 골라 주세요':'체급을 골라 주세요';render();return;}
     if(sp==='gyeokpa'){const ev=GP_EV.find(x=>x.n===f.ev);if(ev.k==='power'&&!f.weight){UI.err='위력격파는 체중을 적어 주세요';render();return;}if(ev.k==='height'&&!f.height){UI.err='높이 뛰어차기는 신장을 적어 주세요';render();return;}
       if(ev.k==='team'&&(ids.length<5||ids.length>10)){UI.err='단체전은 5~10명입니다';render();return;}}
     if(silverOf(f.div,f.grade)){for(const id of ids){const x=S.athletes.find(z=>z.id===id)||{};const m=silverErr(f.div,x.birth,x.name||'',f.grade);if(m){UI.err=m;render();return;}}}
@@ -4815,7 +4826,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=id=
     const old=editId?D().comps.find(x=>x.id===editId):null,link=v('cDocUrl').trim(),file=(document.getElementById('cDoc')||{}).files,del=document.getElementById('cDocDel');
     if(link&&!/^https?:\/\//i.test(link)){formErr(f,'요강 링크는 https:// 로 시작하는 주소로 넣어 주세요');return;}
     if(file&&file[0]&&file[0].size>20*1024*1024){formErr(f,'요강 파일은 20MB까지 올릴 수 있습니다');return;}
-    const c={name:v('cName').trim(),place:v('cPlace').trim(),date:v('cDate'),deadline:v('cDead'),sports,fee:{poomsae:on('poomsae')?fv('poomsae'):on('freestyle')?fv('freestyle'):on('gym')?fv('gym'):fv('team100'),fs:on('freestyle'),fsFee:fv('freestyle'),kyorugi:fv('kyorugi'),gyeokpa:fv('gyeokpa'),...(document.getElementById('cF_hero')?{hero:Math.max(0,Number(v('cF_hero'))||0)}:{}),gym:on('gym'),team100:on('team100'),ps:on('poomsae'),gymFee:fv('gym'),team100Fee:fv('team100'),design,cls:!!(document.getElementById('cO_cls')||{}).checked,noBirth:!!(document.getElementById('cO_noBirth')||{}).checked,teamW:!!(document.getElementById('cO_teamW')||{}).checked,psr:(()=>{const g=id=>(document.getElementById(id)||{}).value;return {pair:g('cP_pair')||'mix',tteam:g('cP_tteam')||'split',fmin:+(g('cP_fmin')??2),rPair:+(g('cP_rPair')??1),rTeam:+(g('cP_rTeam')??1),rFree:+(g('cP_rFree')??1)};})(),ctype:((document.querySelector('input[name=cType]:checked')||{}).value==='kta'?'kta':'comm')},account:v('cAcct').trim()||'입금 계좌를 적어 주세요',note:v('cNote').trim(),notice:v('cNotice').trim(),contact:v('cContact').trim()};
+    const c={name:v('cName').trim(),place:v('cPlace').trim(),date:v('cDate'),deadline:v('cDead'),sports,fee:{poomsae:on('poomsae')?fv('poomsae'):on('freestyle')?fv('freestyle'):on('gym')?fv('gym'):fv('team100'),fs:on('freestyle'),fsFee:fv('freestyle'),kyorugi:fv('kyorugi'),gyeokpa:fv('gyeokpa'),...(document.getElementById('cF_hero')?{hero:Math.max(0,Number(v('cF_hero'))||0)}:{}),gym:on('gym'),team100:on('team100'),ps:on('poomsae'),gymFee:fv('gym'),team100Fee:fv('team100'),design,cls:!!(document.getElementById('cO_cls')||{}).checked,noBirth:!!(document.getElementById('cO_noBirth')||{}).checked,kyBy:((document.querySelector('input[name=cKyBy]:checked')||{}).value==='grade'?'grade':'weight'),kyN:Math.min(8,Math.max(2,Number(v('cKyN'))||4)),teamW:!!(document.getElementById('cO_teamW')||{}).checked,psr:(()=>{const g=id=>(document.getElementById(id)||{}).value;return {pair:g('cP_pair')||'mix',tteam:g('cP_tteam')||'split',fmin:+(g('cP_fmin')??2),rPair:+(g('cP_rPair')??1),rTeam:+(g('cP_rTeam')??1),rFree:+(g('cP_rFree')??1)};})(),ctype:((document.querySelector('input[name=cType]:checked')||{}).value==='kta'?'kta':'comm')},account:v('cAcct').trim()||'입금 계좌를 적어 주세요',note:v('cNote').trim(),notice:v('cNotice').trim(),contact:v('cContact').trim()};
     c.host=(document.getElementById('cHost')?v('cHost').trim():'')||(editId?((D().comps.find(x=>x.id===editId)||{}).host||''):'KICKSTART UP');
     if(M.musicOk&&document.getElementById('cMusDue')){const md=v('cMusDue');if(md&&md>v('cDate')){formErr(f,'음원 제출 마감일은 대회일보다 앞이어야 합니다');return;}c.music_due=md||null;}
     if(old){const nE=D().entries.filter(e=>e.compId===old.id&&e.status!=='cancel').length,od=dsgOf(old)||{},sig=d=>JSON.stringify([EV5.map(([k])=>{const x=(d.ev||{})[k]||(k==='freestyle'&&(d.ev||{}).poomsae)||{};return [!!x.on,x.fee,x.award,(x.items||[]).join()];}),d.rules||{}]);
