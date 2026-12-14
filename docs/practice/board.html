@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05080F">
+<title>KICKSTART UP · 겨루기 전광판 (연습)</title>
+<link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<style>
+:root{--bg:#05080F;--line:#1E2A48;--ink:#F4F6FF;--mute:#8E9AC0;--gold:#C9A35A;--blue:#1F5BFF;--blue2:#0A2A86;--red:#E5303A;--red2:#7E1017}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif;overflow:hidden}
+#b{display:grid;grid-template-rows:auto 1fr auto;height:100dvh;padding:1.6vh 1.6vw;gap:1.4vh}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.brand{font-weight:900;letter-spacing:.1em;color:var(--gold);font-size:2.2vh}
+.brand small{display:block;color:var(--mute);letter-spacing:0;font-weight:600;font-size:1.6vh}
+.mid{text-align:center}
+.rnd{font-weight:900;color:var(--gold);font-size:3.2vh;letter-spacing:.08em}
+.time{font-variant-numeric:tabular-nums;font-weight:900;font-size:15vh;line-height:1;padding:.6vh 3vw;border-radius:2vh;background:#000;border:.3vh solid var(--line);display:inline-block;min-width:3.6em}
+.time.run{border-color:#3BE38B}.time.rest{color:#FFD27A;border-color:#FFD27A}.time.end{color:var(--red);border-color:var(--red)}
+.st{justify-self:end;font-size:1.8vh;font-weight:700;color:var(--mute);text-align:right}
+.st b{color:#3BE38B}.st b.off{color:var(--red)}
+.arena{display:grid;grid-template-columns:1fr 1fr;gap:1.6vw;min-height:0}
+.side{border-radius:3vh;display:grid;grid-template-rows:auto 1fr auto;padding:2vh 2vw;position:relative;overflow:hidden;min-height:0}
+.blue{background:linear-gradient(160deg,var(--blue),var(--blue2))}.red{background:linear-gradient(200deg,var(--red),var(--red2))}
+.nm{display:flex;align-items:center;gap:1.4vw;font-weight:900;font-size:5.4vh;min-width:0}
+.nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{margin-left:auto;display:flex;gap:.8vw}.dots i{width:3.4vh;height:3.4vh;border-radius:50%;border:.45vh solid rgba(255,255,255,.75)}.dots i.on{background:var(--gold);border-color:var(--gold)}
+.sc{font-weight:900;font-size:min(42vh,26vw);line-height:.9;text-align:center;align-self:center;font-variant-numeric:tabular-nums;text-shadow:0 1vh 5vh rgba(0,0,0,.4);transition:transform .15s}
+.sc.bump{transform:scale(1.08)}
+.cnt{display:flex;justify-content:center;gap:.8vw;flex-wrap:wrap;font-weight:800;font-size:2.6vh}
+.cnt span{background:rgba(0,0,0,.28);border-radius:1vh;padding:.4vh 1vw}
+.cnt .gj{background:#FFD27A;color:#3A2500}
+.win::after{content:"WIN";position:absolute;top:2vh;right:2vw;font-weight:900;font-size:5vh;letter-spacing:.15em;background:rgba(0,0,0,.35);border:.4vh solid var(--gold);border-radius:999px;padding:.4vh 2.4vw}
+.foot{text-align:center;color:var(--mute);font-size:1.8vh;font-weight:600}
+.join{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(3,6,15,.92);z-index:5}
+.join.on{display:flex}
+.join .box{background:#121A33;border:1px solid var(--line);border-radius:24px;padding:28px;display:grid;gap:14px;width:min(460px,92vw);text-align:center}
+.join input{font:inherit;font-size:34px;font-weight:900;letter-spacing:.3em;text-align:center;text-transform:uppercase;background:#0B1226;color:var(--ink);border:2px solid var(--line);border-radius:14px;padding:10px}
+.join button{font:inherit;font-weight:900;font-size:18px;background:var(--gold);color:#241800;border:0;border-radius:14px;padding:14px;cursor:pointer}
+.res{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);background:rgba(0,0,0,.75);border:.3vh solid var(--gold);border-radius:3vh;padding:1.4vh 3vw;font-size:4vh;font-weight:900;display:none}
+.res.on{display:block}
+</style>
+</head>
+<body>
+<div id="b"></div>
+<div class="res" id="res"></div>
+<div class="join" id="join"><div class="box"><b style="font-size:22px">📺 전광판 연결</b><span style="color:var(--mute);font-size:14px;line-height:1.5">채점기 화면의 「📺 전광판」을 누르면 나오는 코드 5글자를 넣어 주세요.</span>
+  <input id="code" maxlength="5" autocomplete="off" placeholder="ABCDE"><button onclick="go()">연결</button></div></div>
+<script src="../supabase.js"></script>
+<script>
+/* KICKSTART UP 겨루기 연습 전광판 — 채점기(practice/)가 보내는 점수를 받아서 크게 보여 줌 (보기 전용) */
+const SUPA_URL='https://nwdptjumclgzbwbsaoxr.supabase.co',SUPA_KEY='sb_publishable_IdccZOLa0qHGA80kLLD15g__obCiOiG';
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ROOM=(new URLSearchParams(location.search).get('r')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
+let D=null,at=0,ON=false,CH=null,lastPts={blue:-1,red:-1};
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
+function nowLeft(){if(!D)return 0;const el=(performance.now()-at)/1000;if(D.phase==='run')return D.left-el;if(D.phase==='rest')return D.restLeft-el;return D.phase==='rest'?D.restLeft:D.left;}
+function side(x){const t=D?D.t[x]:{pts:0,gj:0,c:{1:0,2:0,3:0,4:0,6:0}},w=D?D.wins[x]:0,won=D&&D.done&&D.done.w===x,nm=D?(D[x]||(x==='blue'?'청':'홍')):(x==='blue'?'청':'홍');
+  return `<section class="side ${x}${won?' win':''}"><div class="nm"><span>${esc(nm)}</span><div class="dots"><i class="${w>=1?'on':''}"></i><i class="${w>=2?'on':''}"></i></div></div>
+    <div class="sc" id="sc_${x}">${t.pts}</div>
+    <div class="cnt"><span class="gj">감점 ${t.gj}</span><span>+1 ×${t.c[1]}</span><span>+2 ×${t.c[2]}</span><span>+3 ×${t.c[3]}</span><span>+4 ×${t.c[4]}</span><span>+6 ×${t.c[6]}</span></div></section>`;}
+function draw(){
+  document.getElementById('b').innerHTML=`<div class="top"><div class="brand">KICKSTART UP<small>겨루기 연습 전광판</small></div>
+    <div class="mid"><div class="rnd">${!D?'채점기를 기다리는 중':D.done?'경기 끝':D.phase==='rest'?`쉬는 시간 · 다음 ${D.round}회전`:`${D.round}회전`}</div><div class="time" id="tm">0:00</div></div>
+    <div class="st">코드 ${esc(ROOM)}<br>${ON?'<b>● 연결됨</b>':'<b class="off">● 연결 중…</b>'}</div></div>
+    <div class="arena">${side('blue')}${side('red')}</div>
+    <div class="foot">채점은 채점기 화면에서 합니다 · 이 화면은 보기 전용입니다</div>`;
+  ['blue','red'].forEach(x=>{const v=D?D.t[x].pts:0;if(lastPts[x]>=0&&v!==lastPts[x]){const e=document.getElementById('sc_'+x);e.classList.add('bump');setTimeout(()=>e.classList.remove('bump'),180);}lastPts[x]=v;});
+  const r=document.getElementById('res');if(D&&D.done){r.textContent=`🏆 ${D[D.done.w]||(D.done.w==='blue'?'청':'홍')} 승 · ${D.wins.blue} : ${D.wins.red}`;r.classList.add('on');}else r.classList.remove('on');
+  clock();}
+function clock(){const e=document.getElementById('tm');if(!e)return;e.textContent=fmt(nowLeft());e.className='time'+(D&&D.phase==='run'?' run':D&&D.phase==='rest'?' rest':D&&D.left<=0?' end':'');}
+setInterval(clock,200);
+function connect(){if(!window.supabase){ON=false;draw();return;}
+  const sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:false}});
+  CH=sb.channel('ks-practice-'+ROOM,{config:{broadcast:{self:false},presence:{key:'board-'+Math.random().toString(36).slice(2,7)}}});
+  CH.on('broadcast',{event:'s'},({payload})=>{D=payload;at=performance.now();draw();})
+    .subscribe(async st=>{ON=st==='SUBSCRIBED';draw();if(ON){try{await CH.track({role:'board'});}catch(e){}try{CH.send({type:'broadcast',event:'hello',payload:{}});}catch(e){}}});
+  try{if('wakeLock' in navigator)navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}}
+function go(){const v=document.getElementById('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(v.length!==5)return;history.replaceState(null,'','?r='+v);ROOM=v;document.getElementById('join').classList.remove('on');connect();}
+document.getElementById('code').addEventListener('keydown',e=>{if(e.key==='Enter')go();});
+document.addEventListener('dblclick',()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}catch(e){}});
+draw();
+if(ROOM.length===5)connect();else document.getElementById('join').classList.add('on');
+</script>
+</body>
+</html>

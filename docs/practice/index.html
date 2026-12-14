@@ -81,6 +81,7 @@ input[type=text],input[type=number]{background:#0B1226;border:1.5px solid var(--
 </head>
 <body>
 <div id="app"></div>
+<script src="../supabase.js"></script>
 <div class="toast" id="toast"></div>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <script>
@@ -164,29 +165,51 @@ function showResult(){const d=S.done;if(!d)return;
 function modal(h,lock){$('#sheet').innerHTML=h;const m=$('#modal');m.classList.add('on');m.onclick=lock?null:(e=>{if(e.target===m)closeModal();});}
 function closeModal(){$('#modal').classList.remove('on');}
 function fs(){const d=document.documentElement;try{if(!document.fullscreenElement)(d.requestFullscreen||d.webkitRequestFullscreen).call(d);else document.exitFullscreen();}catch(e){toast('이 기기는 전체 화면을 지원하지 않습니다');}}
+/* 전광판 연결: 이 기기(채점기)가 점수를 실시간으로 보내고, 전광판 링크(board.html?r=코드)가 받아서 크게 보여 줌 */
+const SUPA_URL='https://nwdptjumclgzbwbsaoxr.supabase.co',SUPA_KEY='sb_publishable_IdccZOLa0qHGA80kLLD15g__obCiOiG';
+function roomCode(){let c='';try{c=localStorage.getItem('ks-practice-room')||'';}catch(e){}if(!/^[A-Z2-9]{5}$/.test(c)){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';c=Array.from({length:5},()=>A[Math.floor(Math.random()*A.length)]).join('');try{localStorage.setItem('ks-practice-room',c);}catch(e){}}return c;}
+const ROOM=roomCode(),BOARD_URL=location.href.replace(/[?#].*$/,'').replace(/index\.html$/,'').replace(/\/?$/,'/')+'board.html?r='+ROOM;
+let CH=null,LINK=false,PEERS=0;
+function snap(){const T=tally(S.round);return {v:1,blue:S.blue,red:S.red,round:S.round,phase:S.phase,left:S.left,restLeft:S.restLeft,done:S.done,rw:S.rw,set:{roundSec:S.set.roundSec},
+  t:{blue:{pts:T.blue.pts,gj:T.blue.gj,c:T.blue.c},red:{pts:T.red.pts,gj:T.red.gj,c:T.red.c}},wins:{blue:wins('blue'),red:wins('red')}};}
+let pushT=0;function push(){if(!CH||!LINK)return;const now=Date.now();if(now-pushT<60){clearTimeout(push._t);push._t=setTimeout(push,70);return;}pushT=now;try{CH.send({type:'broadcast',event:'s',payload:snap()});}catch(e){}}
+function link(){try{if(!window.supabase)return;const sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:false}});
+  CH=sb.channel('ks-practice-'+ROOM,{config:{broadcast:{self:false},presence:{key:'pad-'+Math.random().toString(36).slice(2,7)}}});
+  CH.on('broadcast',{event:'hello'},()=>push()).on('presence',{event:'sync'},()=>{const st=CH.presenceState();PEERS=Object.keys(st).filter(k=>k.startsWith('board')).length;drawLink();})
+    .subscribe(async st=>{LINK=st==='SUBSCRIBED';if(LINK){try{await CH.track({role:'pad'});}catch(e){}push();}drawLink();});}catch(e){}}
+function drawLink(){const e=document.getElementById('lnk');if(e)e.innerHTML=PEERS?`📺 전광판 ${PEERS}대 연결됨`:'📺 전광판';const b=document.getElementById('lnkS');if(b)b.textContent=!LINK?'인터넷 연결을 기다리는 중…':PEERS?`✓ 전광판 ${PEERS}대가 이 채점기 점수를 보고 있습니다`:'아직 연결된 전광판이 없습니다';}
+function boardInfo(){modal(`<h2>📺 전광판 연결</h2>
+  <div class="mute">도장 TV·노트북·태블릿의 인터넷 창(크롬 등)에서 아래 링크를 열면, 이 채점기에서 누르는 점수와 시간이 그대로 크게 나옵니다. 인터넷(와이파이·데이터)이 두 기기 모두 연결되어 있어야 합니다.</div>
+  <div style="font-size:15px;font-weight:800;word-break:break-all;background:#0B1226;border:1.5px solid var(--line);border-radius:12px;padding:12px">${esc(BOARD_URL)}</div>
+  <div class="row"><span class="mute">또는 전광판 화면에서 코드 입력:</span><b style="font-size:30px;letter-spacing:.2em;color:var(--gold)">${ROOM}</b></div>
+  <div class="mute" id="lnkS"></div>
+  <div class="row"><button class="big gold" style="flex:1" onclick="cp()">링크 복사</button>${navigator.share?`<button class="big" style="flex:1" onclick="navigator.share({title:'KICKSTART UP 전광판',url:BOARD_URL}).catch(()=>{})">보내기 (카톡 등)</button>`:''}<button class="big" style="flex:1" onclick="window.open(BOARD_URL,'_blank')">이 기기에서 열기</button></div>
+  <button class="big" onclick="closeModal()">닫기</button>`);drawLink();}
+function cp(){const t=BOARD_URL;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('전광판 링크를 복사했습니다'),()=>{prompt('이 링크를 복사하세요',t);});}
 /* 그리기 */
 function sideHtml(x){const T=tally(S.round),t=T[x],c=t.c,won=S.done&&S.done.w===x;
   return `<section class="side ${x}${won?' win':''}">
     <div class="nm"><span class="tag">${x==='blue'?'청':'홍'}</span><span class="who" onclick="rename('${x}')" title="눌러서 이름 바꾸기">${esc(NM(x))} ✎</span><span class="dots"><i class="${wins(x)>=1?'on':''}"></i><i class="${wins(x)>=2?'on':''}"></i></span></div>
     <div class="score" id="sc_${x}">${t.pts}</div>
-    <div class="meta"><span class="gj">감점 ${t.gj}</span><span>+1 ${c[1]}</span><span>+2 ${c[2]}</span><span>+3 ${c[3]}</span><span>+4 ${c[4]}</span><span>+6 ${c[6]}</span></div>
+    <div class="meta"><span class="gj">감점 ${t.gj}</span><span>+1 ×${c[1]}</span><span>+2 ×${c[2]}</span><span>+3 ×${c[3]}</span><span>+4 ×${c[4]}</span><span>+6 ×${c[6]}</span></div>
     <div class="btns">${PTS.map(([k,v,l])=>`<button class="pt" onclick="add('${x}','${k}')">+${v}<small>${l}</small></button>`).join('')}
       <button class="pt gj" onclick="add('${x}','gj')">감점<small>상대 +1</small></button>
       <button class="pt fix" onclick="add('${x}','fix')" style="grid-column:span 3;padding:6px">−1 점수 정정</button></div></section>`;}
 function drawClock(){const e=$('#time');if(!e)return;
   if(S.phase==='rest'){e.textContent=fmt(S.restLeft);e.className='time rest';}
   else{e.textContent=fmt(S.left);e.className='time'+(S.phase==='run'?' run':S.left<=0?' end':'');}
+  if(S.phase==='run'||S.phase==='rest'){const n=Date.now();if(!drawClock._p||n-drawClock._p>1000){drawClock._p=n;push();}}
   const b=$('#ss');if(b){b.textContent=S.phase==='run'?'⏸ 멈춤':S.phase==='rest'?'⏭ 쉬는 시간 건너뛰기':'▶ 시작';}}
 function draw(){
   $('#app').innerHTML=`<div class="top"><div class="brand">KICKSTART UP<small>겨루기 연습 채점기 · 1인 심판</small></div>
     <div class="clock"><div class="rnd">${S.done?'<b>경기 끝</b>':S.phase==='rest'?`쉬는 시간 · 다음 <b>${S.round}회전</b>`:`<b>${S.round}회전</b> · 3전 다승제`}</div><div class="time" id="time"></div></div>
-    <div class="tools"><button class="ib" onclick="settings()">⚙ 설정</button><button class="ib" onclick="fs()">⛶</button></div></div>
+    <div class="tools"><button class="ib" id="lnk" onclick="boardInfo()">📺 전광판</button><button class="ib" onclick="settings()">⚙ 설정</button><button class="ib" onclick="fs()">⛶</button></div></div>
     <div class="arena">${sideHtml('blue')}${sideHtml('red')}</div>
     <div class="bar"><button class="big go" id="ss" onclick="startStop()" ${S.done?'disabled':''}></button><button class="big" onclick="undo()">↶ 되돌리기</button><button class="big" onclick="endNow()" ${S.done||S.phase==='rest'?'disabled':''}>회전 끝내기</button>${S.done?`<button class="big gold" onclick="showResult()">🏆 결과</button>`:''}<button class="big" onclick="if(confirm('지금 경기를 지우고 새 경기를 시작할까요?'))newMatch(true)">새 경기</button></div>`;
-  drawClock();}
+  drawClock();drawLink();push();}
 if(S.phase==='run')S.phase='pause';
 if(!S.ev.length&&!S.rw.length&&S.phase==='ready')S.left=S.set.roundSec;
-draw();startTick();
+draw();startTick();link();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.phase==='run')wake();});
 </script>
 </body>
