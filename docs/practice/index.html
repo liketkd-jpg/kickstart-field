@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0B1020">
+<title>KICKSTART UP · 겨루기 연습 채점기 (1인 심판)</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<style>
+:root{--bg:#0B1020;--card:#121A33;--line:#24304F;--ink:#EEF2FF;--mute:#8E9AC0;--gold:#C9A35A;--blue:#1F5BFF;--blue2:#0E2F8F;--red:#E5303A;--red2:#8A1219;--ok:#3BE38B}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+#app{display:grid;grid-template-rows:auto 1fr auto;height:100dvh;padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))}
+/* 맨 위 */
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.brand{font-weight:900;letter-spacing:.06em;font-size:13px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand small{display:block;color:var(--mute);font-weight:600;letter-spacing:0;font-size:11px}
+.clock{display:flex;flex-direction:column;align-items:center;gap:2px}
+.rnd{font-size:13px;font-weight:800;color:var(--mute);letter-spacing:.08em}
+.rnd b{color:var(--gold)}
+.time{font-variant-numeric:tabular-nums;font-weight:900;font-size:clamp(40px,9vw,92px);line-height:1;padding:4px 18px;border-radius:16px;background:#060A16;border:1.5px solid var(--line);min-width:3.6em;text-align:center}
+.time.run{border-color:var(--ok);box-shadow:0 0 0 3px rgba(59,227,139,.15)}
+.time.rest{color:#FFD27A;border-color:#FFD27A}
+.time.end{color:var(--red);border-color:var(--red)}
+.tools{display:flex;gap:6px;justify-content:flex-end}
+.ib{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+/* 청 · 홍 */
+.arena{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0;margin:8px 0}
+.side{border-radius:20px;padding:10px;display:grid;grid-template-rows:auto auto auto 1fr;gap:6px;min-height:0;position:relative;overflow:hidden}
+.side.blue{background:linear-gradient(160deg,var(--blue) 0%,var(--blue2) 100%)}
+.side.red{background:linear-gradient(200deg,var(--red) 0%,var(--red2) 100%)}
+.side.win::after{content:"WIN";position:absolute;top:10px;right:14px;font-weight:900;font-size:22px;letter-spacing:.12em;color:#fff;background:rgba(0,0,0,.35);border:2px solid var(--gold);border-radius:999px;padding:2px 14px}
+.nm{display:flex;align-items:center;gap:8px;font-weight:800;font-size:clamp(16px,2.6vw,24px)}
+.nm .tag{background:rgba(0,0,0,.28);border-radius:999px;padding:2px 10px;font-size:.75em}
+.nm .who{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.dots{display:flex;gap:5px}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.7)}.dots i.on{background:var(--gold);border-color:var(--gold)}
+.score{font-weight:900;font-size:clamp(72px,16vw,190px);line-height:.95;text-align:center;font-variant-numeric:tabular-nums;text-shadow:0 6px 30px rgba(0,0,0,.35)}
+.meta{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700}
+.meta span{background:rgba(0,0,0,.25);border-radius:8px;padding:2px 7px}
+.meta .gj{background:#FFD27A;color:#3A2500}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-content:end}
+.pt{background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.35);border-radius:14px;padding:clamp(8px,1.6vh,16px) 4px;font-weight:900;font-size:clamp(18px,3vw,28px);line-height:1.05}
+.pt small{display:block;font-size:clamp(10px,1.4vw,13px);font-weight:700;opacity:.85;margin-top:2px}
+.pt:active{transform:scale(.96);background:rgba(255,255,255,.3)}
+.pt.gj{background:#FFD27A;color:#3A2500;border-color:#FFD27A}
+.pt.fix{background:rgba(0,0,0,.3)}
+/* 맨 아래 */
+.bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.big{border-radius:14px;padding:12px 20px;font-weight:900;font-size:17px;background:var(--card);border:1.5px solid var(--line)}
+.big.go{background:var(--ok);color:#03210F;border-color:var(--ok);min-width:150px}
+.big.gold{background:var(--gold);color:#241800;border-color:var(--gold)}
+.big:disabled{opacity:.4}
+/* 알림 · 설정 */
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:92vw;text-align:center}
+.toast.on{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(3,6,15,.78);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+.modal.on{display:flex}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;width:min(520px,100%);max-height:92dvh;overflow:auto;display:grid;gap:14px}
+.sheet h2{margin:0;font-size:20px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.seg button{background:#0B1226;border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:800;font-size:14px}
+.seg button.on{background:var(--gold);color:#241800;border-color:var(--gold)}
+label.f{display:grid;gap:6px;font-weight:800;font-size:14px}
+input[type=text],input[type=number]{background:#0B1226;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);font:inherit;font-size:16px;width:100%}
+.mute{color:var(--mute);font-size:12.5px;font-weight:500;line-height:1.5}
+.res{text-align:center;display:grid;gap:8px}
+.res .w{font-size:34px;font-weight:900}
+.res table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.res td,.res th{border-bottom:1px solid var(--line);padding:6px;font-size:14px}
+@media (orientation:portrait) and (max-width:700px){
+  .arena{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+  .side{grid-template-rows:auto 1fr auto;grid-template-columns:1fr 1.25fr;column-gap:10px}
+  .side .nm{grid-column:1/3}.side .score{grid-column:1;grid-row:2;align-self:center;font-size:clamp(64px,22vw,120px)}
+  .side .meta{grid-column:1;grid-row:3}.side .btns{grid-column:2;grid-row:2/4;align-content:center}
+  .side .dots{display:none}
+  .brand small{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<script>
+/* KICKSTART UP 겨루기 연습 채점기 (1인 심판) — 선수 등록·노트북 없이 링크만 열면 바로 씀
+   점수: 주먹 1 · 몸통 2 · 머리 3 · 회전 몸통 4 · 회전 머리 6 · 감점 = 상대 +1 (2026 겨루기 경기규칙)
+   3전 다승제: 회전마다 승자 · 2회전 먼저 이기면 승리 · 한 회전 12점 차면 그 회전 끝 · 한 회전 감점 5개면 그 회전 패
+   회전 점수가 같으면 6점 → 4점 → 3점 → 2점 → 1점 많은 쪽 → 감점 적은 쪽 → 심판이 고름 */
+const KEY='ks-practice-v1';
+const PTS=[['p',1,'주먹'],['b',2,'몸통'],['h',3,'머리'],['tb',4,'회전 몸통'],['th',6,'회전 머리']];
+const DEF={set:{roundSec:90,restSec:30,gap:12,gjLose:5,sound:true},blue:'청',red:'홍',round:1,ev:[],rw:[],left:90,phase:'ready',restLeft:0,done:null};
+let S=load();
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.set)return {...DEF,...j,set:{...DEF.set,...j.set}};}catch(e){}return JSON.parse(JSON.stringify(DEF));}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const other=x=>x==='blue'?'red':'blue';
+const NM=x=>x==='blue'?S.blue||'청':S.red||'홍';
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200);}
+/* 회전 계산 */
+function tally(r){const o={blue:{pts:0,gj:0,c:{1:0,2:0,3:0,4:0,6:0}},red:{pts:0,gj:0,c:{1:0,2:0,3:0,4:0,6:0}}};
+  S.ev.filter(e=>e.r===r).forEach(e=>{if(e.k==='gj'){o[e.s].gj++;o[other(e.s)].pts+=1;}else if(e.k==='fix'){o[e.s].pts-=1;}else{const p=PTS.find(x=>x[0]===e.k);if(p){o[e.s].pts+=p[1];o[e.s].c[p[1]]++;}}});
+  o.blue.pts=Math.max(0,o.blue.pts);o.red.pts=Math.max(0,o.red.pts);return o;}
+function decide(r){const T=tally(r),b=T.blue,d=T.red;
+  if(b.pts!==d.pts)return {w:b.pts>d.pts?'blue':'red',why:'점수'};
+  for(const v of [6,4,3,2,1])if(b.c[v]!==d.c[v])return {w:b.c[v]>d.c[v]?'blue':'red',why:`${v}점 횟수`};
+  if(b.gj!==d.gj)return {w:b.gj<d.gj?'blue':'red',why:'감점 적음'};
+  return {w:null,why:'심판 판정'};}
+const wins=x=>S.rw.filter(w=>w&&w.w===x).length;
+/* 소리 */
+let AC=null;
+function beep(f=880,ms=600,n=1){if(!S.set.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f;o.connect(g);g.connect(AC.destination);const t=AC.currentTime+i*(ms/1000+0.12);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+ms/1000);o.start(t);o.stop(t+ms/1000+.05);}}catch(e){}}
+/* 화면 꺼짐 막기 */
+let WL=null;async function wake(){try{if('wakeLock' in navigator&&!WL)WL=await navigator.wakeLock.request('screen');WL&&WL.addEventListener('release',()=>WL=null);}catch(e){}}
+/* 시계 */
+let TK=null,last=0;
+function tick(){const now=performance.now(),dt=(now-last)/1000;last=now;
+  if(S.phase==='run'){S.left=Math.max(0,S.left-dt);if(S.left<=0){S.phase='pause';endRound('시간 종료');}}
+  else if(S.phase==='rest'){S.restLeft=Math.max(0,S.restLeft-dt);if(S.restLeft<=0){S.phase='ready';beep(660,300,2);toast(`${S.round}회전 준비 · 「시작」을 누르세요`);}}
+  drawClock();}
+function startTick(){if(!TK){last=performance.now();TK=setInterval(tick,100);}}
+const fmt=s=>{s=Math.ceil(s);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
+/* 동작 */
+function add(side,k){if(S.done){toast('경기가 끝났습니다 · 「새 경기」를 누르세요');return;}if(S.phase==='rest'){toast('쉬는 시간입니다');return;}
+  S.ev.push({r:S.round,s:side,k,t:Date.now()});save();if(navigator.vibrate)navigator.vibrate(25);
+  const T=tally(S.round);
+  if(S.set.gjLose&&T[side].gj>=S.set.gjLose&&k==='gj'){S.phase='pause';endRound(`감점 ${S.set.gjLose}개`,other(side));return;}
+  if(S.set.gap&&Math.abs(T.blue.pts-T.red.pts)>=S.set.gap){S.phase='pause';endRound(`${S.set.gap}점 차`);return;}
+  draw();}
+function endRound(why,force){beep(440,900,1);const d=force?{w:force,why}:decide(S.round);
+  if(!d.w){pickWinner(why);return;}
+  closeRound(d.w,d.why===('점수')?why:d.why);}
+function closeRound(w,why){S.rw[S.round-1]={w,why};save();
+  if(wins(w)>=2){S.done={w,why:`${S.round}회전 · ${why}`};S.phase='pause';save();draw();showResult();return;}
+  S.round++;S.left=S.set.roundSec;S.phase=S.set.restSec>0?'rest':'ready';S.restLeft=S.set.restSec;save();
+  toast(`${S.round-1}회전 ${NM(w)} 승 (${why})${S.set.restSec>0?` · 쉬는 시간 ${S.set.restSec}초`:''}`);draw();}
+function pickWinner(why){modal(`<h2>${S.round}회전 판정</h2><div class="mute">점수·횟수·감점이 모두 같습니다 (${esc(why)}). 이긴 선수를 골라 주세요.</div>
+  <div class="row"><button class="big" style="background:var(--blue);flex:1" onclick="closeModal();closeRound('blue','심판 판정')">${esc(NM('blue'))}</button><button class="big" style="background:var(--red);flex:1" onclick="closeModal();closeRound('red','심판 판정')">${esc(NM('red'))}</button></div>`,true);}
+function undo(){for(let i=S.ev.length-1;i>=0;i--){if(S.ev[i].r===S.round){const e=S.ev.splice(i,1)[0];save();draw();const p=PTS.find(x=>x[0]===e.k);toast(`되돌림: ${NM(e.s)} ${e.k==='gj'?'감점':e.k==='fix'?'정정':p?p[2]+' +'+p[1]:''}`);return;}}toast('이 회전에 되돌릴 점수가 없습니다');}
+function startStop(){if(S.done)return;wake();
+  if(S.phase==='run'){S.phase='pause';}else if(S.phase==='rest'){S.phase='ready';S.restLeft=0;}else{if(S.left<=0)S.left=S.set.roundSec;S.phase='run';beep(1000,150,1);}
+  save();startTick();draw();}
+function endNow(){if(S.done||S.phase==='rest')return;S.phase='pause';endRound('회전 끝내기');}
+function newMatch(keep){const set=S.set,b=S.blue,r=S.red;S=JSON.parse(JSON.stringify(DEF));S.set=set;if(keep){S.blue=b;S.red=r;}S.left=set.roundSec;save();closeModal();draw();toast('새 경기를 준비했습니다');}
+function rename(side){const v=prompt(`${side==='blue'?'청':'홍'} 선수 이름 (비워 두면 「${side==='blue'?'청':'홍'}」)`,side==='blue'?(S.blue==='청'?'':S.blue):(S.red==='홍'?'':S.red));if(v===null)return;S[side]=v.trim()||(side==='blue'?'청':'홍');save();draw();}
+/* 설정 */
+function settings(){const s=S.set,seg=(k,L)=>`<div class="row seg">${L.map(([v,l])=>`<button class="${s[k]===v?'on':''}" onclick="S.set.${k}=${JSON.stringify(v)};save();settings()">${l}</button>`).join('')}</div>`;
+  modal(`<h2>⚙ 연습 설정</h2>
+  <label class="f">회전 시간 ${seg('roundSec',[[40,'40초'],[45,'45초'],[60,'1분'],[90,'1분 30초'],[120,'2분']])}<div class="row"><input type="number" min="10" max="600" value="${s.roundSec}" onchange="S.set.roundSec=Math.min(600,Math.max(10,+this.value||90));if(S.phase!=='run'&&!S.ev.some(e=>e.r===S.round))S.left=S.set.roundSec;save();settings()" style="width:110px"> <span class="mute">초 (직접 넣기)</span></div></label>
+  <label class="f">쉬는 시간 ${seg('restSec',[[0,'없음'],[30,'30초'],[60,'1분']])}</label>
+  <label class="f">점수 차로 회전 끝내기 ${seg('gap',[[0,'안 씀'],[12,'12점 차'],[20,'20점 차']])}</label>
+  <label class="f">한 회전 감점 몇 개면 그 회전 패 ${seg('gjLose',[[0,'안 씀'],[5,'5개'],[10,'10개']])}</label>
+  <label class="f">소리 ${seg('sound',[[true,'켜기'],[false,'끄기']])}</label>
+  <div class="mute">점수: 주먹 1 · 몸통 2 · 머리 3 · 회전 몸통 4 · 회전 머리 6 · 감점은 상대에게 1점.<br>3전 다승제: 회전마다 승자를 정하고 2회전을 먼저 이기면 승리합니다. 점수가 같으면 6·4·3·2·1점 횟수 → 감점 적은 쪽 → 심판 판정 순입니다.<br>이 기록은 이 기기에만 남고, 어디로도 보내지지 않습니다.</div>
+  <div class="row"><button class="big gold" style="flex:1" onclick="closeModal();draw()">닫기</button></div>`);}
+function showResult(){const d=S.done;if(!d)return;
+  const rows=[1,2,3].filter(r=>S.ev.some(e=>e.r===r)||S.rw[r-1]).map(r=>{const T=tally(r),w=S.rw[r-1];return `<tr><td>${r}회전</td><td style="color:#7FA6FF;font-weight:900">${T.blue.pts}</td><td style="color:#FF8A92;font-weight:900">${T.red.pts}</td><td>${w?esc(NM(w.w))+' · '+esc(w.why):''}</td></tr>`;}).join('');
+  modal(`<div class="res"><div class="mute">경기 결과</div><div class="w" style="color:${d.w==='blue'?'#7FA6FF':'#FF8A92'}">🏆 ${esc(NM(d.w))} 승</div><div class="mute">${esc(d.why)} · 회전 ${wins('blue')} : ${wins('red')}</div>
+    <table><tr><th></th><th>${esc(NM('blue'))}</th><th>${esc(NM('red'))}</th><th>회전 승</th></tr>${rows}</table></div>
+    <div class="row"><button class="big gold" style="flex:1" onclick="newMatch(false)">새 경기</button><button class="big" style="flex:1" onclick="newMatch(true)">같은 선수로 다시</button></div>
+    <button class="big" onclick="closeModal()">닫기 (점수 보기)</button>`);}
+function modal(h,lock){$('#sheet').innerHTML=h;const m=$('#modal');m.classList.add('on');m.onclick=lock?null:(e=>{if(e.target===m)closeModal();});}
+function closeModal(){$('#modal').classList.remove('on');}
+function fs(){const d=document.documentElement;try{if(!document.fullscreenElement)(d.requestFullscreen||d.webkitRequestFullscreen).call(d);else document.exitFullscreen();}catch(e){toast('이 기기는 전체 화면을 지원하지 않습니다');}}
+/* 그리기 */
+function sideHtml(x){const T=tally(S.round),t=T[x],c=t.c,won=S.done&&S.done.w===x;
+  return `<section class="side ${x}${won?' win':''}">
+    <div class="nm"><span class="tag">${x==='blue'?'청':'홍'}</span><span class="who" onclick="rename('${x}')" title="눌러서 이름 바꾸기">${esc(NM(x))} ✎</span><span class="dots"><i class="${wins(x)>=1?'on':''}"></i><i class="${wins(x)>=2?'on':''}"></i></span></div>
+    <div class="score" id="sc_${x}">${t.pts}</div>
+    <div class="meta"><span class="gj">감점 ${t.gj}</span><span>+1 ${c[1]}</span><span>+2 ${c[2]}</span><span>+3 ${c[3]}</span><span>+4 ${c[4]}</span><span>+6 ${c[6]}</span></div>
+    <div class="btns">${PTS.map(([k,v,l])=>`<button class="pt" onclick="add('${x}','${k}')">+${v}<small>${l}</small></button>`).join('')}
+      <button class="pt gj" onclick="add('${x}','gj')">감점<small>상대 +1</small></button>
+      <button class="pt fix" onclick="add('${x}','fix')" style="grid-column:span 3;padding:6px">−1 점수 정정</button></div></section>`;}
+function drawClock(){const e=$('#time');if(!e)return;
+  if(S.phase==='rest'){e.textContent=fmt(S.restLeft);e.className='time rest';}
+  else{e.textContent=fmt(S.left);e.className='time'+(S.phase==='run'?' run':S.left<=0?' end':'');}
+  const b=$('#ss');if(b){b.textContent=S.phase==='run'?'⏸ 멈춤':S.phase==='rest'?'⏭ 쉬는 시간 건너뛰기':'▶ 시작';}}
+function draw(){
+  $('#app').innerHTML=`<div class="top"><div class="brand">KICKSTART UP<small>겨루기 연습 채점기 · 1인 심판</small></div>
+    <div class="clock"><div class="rnd">${S.done?'<b>경기 끝</b>':S.phase==='rest'?`쉬는 시간 · 다음 <b>${S.round}회전</b>`:`<b>${S.round}회전</b> · 3전 다승제`}</div><div class="time" id="time"></div></div>
+    <div class="tools"><button class="ib" onclick="settings()">⚙ 설정</button><button class="ib" onclick="fs()">⛶</button></div></div>
+    <div class="arena">${sideHtml('blue')}${sideHtml('red')}</div>
+    <div class="bar"><button class="big go" id="ss" onclick="startStop()" ${S.done?'disabled':''}></button><button class="big" onclick="undo()">↶ 되돌리기</button><button class="big" onclick="endNow()" ${S.done||S.phase==='rest'?'disabled':''}>회전 끝내기</button>${S.done?`<button class="big gold" onclick="showResult()">🏆 결과</button>`:''}<button class="big" onclick="if(confirm('지금 경기를 지우고 새 경기를 시작할까요?'))newMatch(true)">새 경기</button></div>`;
+  drawClock();}
+if(S.phase==='run')S.phase='pause';
+if(!S.ev.length&&!S.rw.length&&S.phase==='ready')S.left=S.set.roundSec;
+draw();startTick();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.phase==='run')wake();});
+</script>
+</body>
+</html>
