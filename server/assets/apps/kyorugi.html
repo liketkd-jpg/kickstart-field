@@ -1935,7 +1935,7 @@ function commApply(groups,getIds,make){
   if(!COMM())return;
   const out=[];
   groups.forEach((g,k)=>{const ids=getIds(g);
-    if(/^왕중왕/.test(k)){out.push([k,make(g,k,ids)]);return;} /* v1.8.82 왕중왕전은 조를 나누지 않고 한 대진표 */
+    if(/^왕중왕/.test(k)||COMM_RE.test(k)){out.push([k,make(g,k,ids)]);return;} /* v1.8.82 왕중왕전은 한 대진표 · 본부가 이미 나눈 조(「… · 1조」)는 다시 나누지 않음 */
     const prev=S.divs.map(d=>{const m=COMM_RE.exec(d.key||'');return m&&d.key.slice(0,m.index)===k?{no:+m[1],d,ids:(d.order||[]).filter(x=>ids.includes(x))}:null;}).filter(Boolean);
     let parts=null;
     if(prev.length){

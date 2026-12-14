@@ -2214,7 +2214,10 @@ function divSumHtml(ds){const n=divCounts(ds);return `<span class="dsum"><b clas
 const DIVOPT_ST={done:'color:#0f6b3a;background:#dff5e7',later:'color:#8a4b00;background:#ffe9c7;font-weight:700',run:'color:#0b3d91;background:#e3edff;font-weight:700',wait:''};
 const DIVOPT_PRE={done:'✓ ',later:'⏸ 늦음 · ',run:'▶ 하는 중 · ',wait:''};
 const divEndAt=d=>Math.max(0,...callsOf(d).map(c=>(S.results[c.perfId]||{}).at||0));
-function divOptions(sel){const all=divsOfCat(),opt=d=>{const s=divStat(d);return `<option value="${d.id}" ${d.id===sel?'selected':''} style="${DIVOPT_ST[s]}">${DIVOPT_PRE[s]}${esc(d.name)} (${(d.order||[]).length})</option>`;};
+/* v1.8.82 공유 코트: 조 고르기 칸에 「🔒 B코트 진행 중」·「✓ B코트 끝」·「이 코트」 */
+function kcTag(d){const kc=window.KS_CLAIM&&KS_CLAIM.shared()?KS_CLAIM:null;if(!kc)return '';const o=kc.owner(d.name);if(!o)return '';
+  return o.court===kc.court()?'[이 코트] ':o.st==='done'?`[✓ ${o.court}코트 끝] `:`[🔒 ${o.court}코트 진행 중] `;}
+function divOptions(sel){const all=divsOfCat(),opt=d=>{const s=divStat(d);return `<option value="${d.id}" ${d.id===sel?'selected':''} style="${DIVOPT_ST[s]}">${DIVOPT_PRE[s]}${kcTag(d)}${esc(d.name)} (${(d.order||[]).length})</option>`;};
   const left=all.filter(d=>divStat(d)!=='done'),done=all.filter(d=>divStat(d)==='done').sort((a,b)=>divEndAt(a)-divEndAt(b));
   return (left.length?`<optgroup label="⏳ 남은 조 (${left.length}) · 원래 순서">${left.map(opt).join('')}</optgroup>`:'')+(done.length?`<optgroup label="✓ 끝난 조 (${done.length}) · 끝난 차례">${done.map(opt).join('')}</optgroup>`:'');}
 function stageChip(d){const st=curStage(d),calls=callsOf(d),done=calls.filter(callDone).length;
@@ -2746,6 +2749,7 @@ const jclean=o=>JSON.parse(JSON.stringify(o));
 function patchState(p){const n={...ST(),...p};S.state=n;schedule();return saveState(n);}
 async function callIt(callId){
   const f=findCall(callId);if(!f)return;
+  {const kc=KC();if(kc&&!kc.mine(f.d.name)){const r=await kc.claim(f.d.name);if(!r.ok){toast('🔒 '+r.error);render();return;}}} /* v1.8.82 공유 코트: 조를 잡은 뒤에만 호출 */
   const {c,d}=f,s=SET(),st=ST(),a=athlete(c.athleteId)||{},kind=kindOf(d);
   if(!EV[d.ev]){ui.div=d.id;toast(`「${d.name}」은(는) 종목이 정해지지 않아 채점표를 만들 수 없습니다. 「부문·조 편성」에서 이 부문의 종목을 먼저 골라 주세요`);render();return;}
   const lim=d.ev==='team'?300:evTime(d.ev,d.level),prev=S.results[c.perfId];
@@ -2816,7 +2820,11 @@ function flowEnded(d){const c=callsOf(d);if(!c.length||!c.every(callDone))return
   if(stagesOf(d).length===1&&st.key==='pre'&&advancePlan(d))return false;return !rematchNeed(d);}
 /* v1.7.85 「⏸ 이 조 나중에」: 표시한 조는 건너뛰고, 뒤쪽 조를 다 마치면 앞에서 건너뛴 조 → 미뤄 둔 조 순서로 다시 부름 */
 const isLater=d=>!!(d&&(SET().later||{})[d.id]);
-function flowNextDiv(d){const L=flowOrder(),i=L.findIndex(x=>x.id===d.id),rem=x=>x.id!==d.id&&callsOf(x).some(c=>!callDone(c));
+/* v1.8.82 공유 코트: 다른 코트가 잡은 조는 건너뜀 */
+const KC=()=>window.KS_CLAIM&&KS_CLAIM.shared()?KS_CLAIM:null;
+const kcLock=d=>{const kc=KC();return kc&&d?kc.lockedBy(d.name):'';};
+try{window.KS_CLAIM&&KS_CLAIM.setDoneFn(()=>S.divs.filter(d=>{try{return flowEnded(d);}catch(e){return false;}}).map(d=>d.name));}catch(e){}
+function flowNextDiv(d){const L=flowOrder(),i=L.findIndex(x=>x.id===d.id),rem=x=>x.id!==d.id&&!kcLock(x)&&callsOf(x).some(c=>!callDone(c));
   return L.slice(i+1).find(x=>rem(x)&&!isLater(x))||L.find(x=>rem(x)&&!isLater(x))||L.slice(i+1).find(rem)||L.find(rem)||null;}
 const flowTitle=(d,c)=>d.name.replace(/^\d{1,3}\s+/,'')+(c&&c.group!=null&&(curStage(d).groups||[]).length>1?` ${c.group+1}조`:'')+(c&&c.stage==='final'&&stagesOf(d).length>1?' 결선':'');
 function flowInfo(){const st=ST(),cur=curOf();if(!cur||st.status!=='revealed'||!S.results[cur.perfId])return null;const d=divById(cur.divId);if(!d)return null;
@@ -2988,6 +2996,7 @@ function commApply(groups,getIds,make){
   if(!COMM())return;
   const out=[];
   groups.forEach((g,k)=>{const ids=getIds(g);
+    if(COMM_RE.test(k)){out.push([k,make(g,k,ids)]);return;} /* v1.8.82 본부가 이미 나눈 조(「… · 1조」, 공유 코트 명단)는 다시 나누지 않음 */
     const prev=S.divs.map(d=>{const m=COMM_RE.exec(d.key||'');return m&&d.key.slice(0,m.index)===k?{no:+m[1],d,ids:(d.order||[]).filter(x=>ids.includes(x))}:null;}).filter(Boolean);
     let parts=null;
     if(prev.length){

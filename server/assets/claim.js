@@ -4,7 +4,7 @@
    - 조가 끝나면 「끝남」으로 바뀝니다. 잘못 잡은 조는 「🔓 놓기」(아직 점수가 없을 때).
    - 본부 연결이 끊기면 새 조는 잡을 수 없고, 이미 잡은 조는 계속 진행합니다. */
 window.KS_CLAIM=(function(){
-  {const st=document.createElement('style');st.textContent=`#ksClaimBar{position:fixed;left:12px;bottom:52px;z-index:9980;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center;
+  {const st=document.createElement('style');st.textContent=`#ksClaimBar{position:fixed;left:12px;bottom:138px;z-index:9980;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center;
     background:#0F1A33;color:#E8EEFF;border:1.5px solid #3D6BFF;border-radius:999px;padding:5px 14px;font:700 12.5px/1.3 "Noto Sans KR",sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;max-width:96vw}
     #ksClaimBar .ok{color:#3BE38B}#ksClaimBar .bad{color:#FF6B6B}#ksClaimBar.off{border-color:#FF6B6B;background:#3A0E12}
     .kclk{display:inline-block;background:#ECEEF2;color:#5A6172;border:1px solid #D5D9E2;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:800}
