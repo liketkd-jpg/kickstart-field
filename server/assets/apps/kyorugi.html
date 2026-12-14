@@ -935,10 +935,13 @@ function allMatchesOf(div){
 /* v1.4.72 코트 경기 순서
    라운드별(기본, 협회 방식): 모든 체급의 16강을 체급 순서대로 → 모든 체급의 8강 → 준결승 → 결승
    체급별: 한 체급을 결승까지 마치고 다음 체급 */
+/* v1.8.80 체급 「⏸ 나중에」: 선수가 아직 안 왔을 때 그 체급을 뒤로 미뤘다가, 다른 체급을 마친 뒤 부름 */
+const isLater=d=>!!(d&&(SET().later||{})[d.id]);
 function courtSeq(){
   const mode=SET().order==='div'?'div':'round',out=[];
-  S.divs.forEach((d,di)=>allMatchesOf(d).forEach(m=>out.push({...m,di})));
-  out.sort(mode==='round'?(a,b)=>b.size-a.size||a.di-b.di||a.no-b.no:(a,b)=>a.di-b.di||a.no-b.no);
+  S.divs.forEach((d,di)=>{const lt=isLater(d)?1:0;allMatchesOf(d).forEach(m=>out.push({...m,di,lt}));});
+  /* v1.8.80 「⏸ 나중에」 체급은 같은 라운드(체급별 진행이면 전체)의 맨 뒤로 */
+  out.sort(mode==='round'?(a,b)=>b.size-a.size||a.lt-b.lt||a.di-b.di||a.no-b.no:(a,b)=>a.lt-b.lt||a.di-b.di||a.no-b.no);
   out.forEach((m,i)=>m.seq=i+1);return out;
 }
 const stageName=(m,mode)=>mode==='div'?m.divName:m.rn;
@@ -1235,7 +1238,7 @@ async function setRoster(list){await saveRoster(list);S.roster=list;S.athIdx=nul
 function seqList(L){const q=courtSeq(),mode=SET().order==='div'?'div':'round';if(!q.length)return '<div class="empty">진행할 경기가 없습니다.</div>';
   let last='',h='';q.forEach(m=>{const st=stageName(m,mode);if(st!==last){last=st;h+=`<div class="small" style="margin:10px 2px 2px;font-weight:900;color:var(--gold,#B8904E)">▸ ${esc(st)}</div>`;}
     const isCur=L&&L.matchId===m.id,nm=id=>id?esc(aName(id))+(!m.res&&isOut(m.divName,aName(id),(athlete(id)||{}).team)?' <span class="chip kout">미출석</span>':''):'<span class="muted">앞 경기 승자</span>';
-    h+=`<div class="bitem ${isCur?'cur':''} ${m.res?'done':''}"><div class="bmain"><span class="small muted">${m.seq}. ${esc(mode==='div'?m.label:m.divName+' · '+m.label)}${m.res?' · '+esc(m.res.how):''}</span>
+    h+=`<div class="bitem ${isCur?'cur':''} ${m.res?'done':''}"><div class="bmain"><span class="small muted">${m.seq}. ${esc(mode==='div'?m.label:m.divName+' · '+m.label)}${m.res?' · '+esc(m.res.how):''}${m.lt&&!m.res?' <span class="chip warn">⏸ 나중에</span>':''}</span>
       <b class="blue">청 ${nm(m.blue)}${m.res?` ${m.res.score.blue}`:''}</b><b class="red">홍 ${nm(m.red)}${m.res?` ${m.res.score.red}`:''}</b></div>
       ${isCur?'<span class="chip live">진행</span>':m.ready?`<button class="btn sm" data-act="${L&&L.phase!=='end'?'armed':'callMatch'}" data-do="callMatch" data-id="${m.id}">${m.res?'다시':'호출'}</button>`:'<span class="small muted">대기</span>'}</div>`;});
   return h;}
@@ -1247,7 +1250,7 @@ function aDraw(){
   return `<div class="stack"><div class="row between"><label class="field" style="flex:1;min-width:240px"><span class="label">체급</span><select data-on="drawDiv">${divOptions(ui.drawDiv)}</select></label>
     <div class="row"><button class="btn" data-act="template">📥 빈 양식 내려받기</button><button class="btn" data-act="pdfAll">📄 전체 대진표 PDF</button><button class="btn" data-act="regen">명단 변경 반영</button><button class="btn primary" data-act="armed" data-do="drawAll">전체 랜덤 추첨</button></div></div>
   <div class="panel"><div class="row between"><h3>${esc(d.name)} <span class="small muted">${(d.order||[]).length}명</span></h3>
-    <div class="row"><button class="btn" data-act="pdfDiv" data-id="${d.id}">📄 이 체급 PDF</button><button class="btn" data-act="${has?'armed':'drawDiv'}" data-do="drawDiv" data-id="${d.id}">랜덤 추첨</button><button class="btn" data-act="${has?'armed':'orderDiv'}" data-do="orderDiv" data-id="${d.id}">등록순</button></div></div>
+    <div class="row"><button class="btn ${isLater(d)?'primary':''}" data-act="divLater" data-id="${d.id}" title="선수가 아직 안 왔을 때: 이 체급을 뒤로 미뤘다가 다른 체급을 마친 뒤 부릅니다">${isLater(d)?'⏸ 나중에 하는 중 · 원래 순서로':'⏸ 이 체급 나중에'}</button><button class="btn" data-act="pdfDiv" data-id="${d.id}">📄 이 체급 PDF</button><button class="btn" data-act="${has?'armed':'drawDiv'}" data-do="drawDiv" data-id="${d.id}">랜덤 추첨</button><button class="btn" data-act="${has?'armed':'orderDiv'}" data-do="orderDiv" data-id="${d.id}">등록순</button></div></div>
     ${(d.order||[]).length<4?'<span class="chip warn">4명 미만 · 공식 결과로 인정되지 않습니다 (제6조 4항)</span>':''}
     ${sepChip(d.order||[],true)}
     ${has?'<span class="small" style="color:var(--warn)">이미 결과가 있는 체급입니다. 대진을 바꾸면 버튼을 두 번 눌러야 합니다.</span>':''}
@@ -1954,8 +1957,13 @@ const ACT={
     const n={...a,name,team:g('team')??a.team,gender:g('gender')||a.gender,...(g('group')!==undefined&&g('group')!==buEff(a).group?{group:g('group'),grade:'',rawGroup:undefined,rawGrade:undefined}:{}),weight:g('weight')??a.weight,coach:g('coach')??a.coach,division:g('division')??a.division};
     const k0=divKey(a),k1=divKey(n);b.disabled=true;
     try{rosterSnap(`${a.name} 수정`);await setRoster(S.roster.map(x=>x.id===id?n:x));addLog('선수 정보 수정',a.name,`${a.name} (${a.team}) ${k0} → ${name} (${n.team}) ${k1}`);
+      /* v1.8.80 지금 경기 중인 선수면 전광판 이름도 바로 바꿈 (결과·대진표·상장은 선수 번호로 이름을 다시 찾아서 저절로 바뀜) */
+      {const L=live();if(L&&L.phase!=='end'){const up={};['blue','red'].forEach(sd=>{if(L[sd]&&L[sd].id===id)up[sd]={...L[sd],name,team:n.team};});if(Object.keys(up).length)await saveState({...L,...up});}}
       ui.editAth=null;toast(k0!==k1?'저장했습니다 · 체급을 다시 편성합니다':'저장했습니다');if(k0!==k1)await regenAfterRoster([k0]);render();}catch(e){b.disabled=false;}},
   regen:()=>regenerateDivs(),
+  divLater:async b=>{const id=b.dataset.id,d=S.divs.find(x=>x.id===id);if(!d)return;const L={...(SET().later||{})};const on=!L[id];if(on)L[id]=Date.now();else delete L[id];
+    S.settings={...SET(),later:L};await saveSettings(S.settings);addLog(on?'체급 미룸':'체급 미룸 해제',d.name,on?'다른 체급을 마친 뒤 부름':'원래 순서로');
+    toast(on?`「${d.name}」은(는) 뒤로 미뤘습니다 · 다른 체급을 마친 뒤 부릅니다`:`「${d.name}」을(를) 원래 순서로 되돌렸습니다`);render();},
   drawDiv:b=>{const d=S.divs.find(x=>x.id===b.dataset.id);const order=sepDraw(d.order||[],true);saveDivs(S.divs.map(x=>x.id===d.id?{...x,order,round1:buildRound1(order)}:x));addLog('대진 추첨',d.name,'랜덤');},
   orderDiv:b=>{const d=S.divs.find(x=>x.id===b.dataset.id);const order=S.roster.filter(a=>(d.order||[]).includes(a.id)).map(a=>a.id);saveDivs(S.divs.map(x=>x.id===d.id?{...x,order,round1:buildRound1(order)}:x));},
   drawAll:()=>{saveDivs(S.divs.map(d=>divHasResults(d)?d:(o=>({...d,order:o,round1:buildRound1(o)}))(sepDraw(d.order||[],true))));addLog('대진 추첨','전체','결과 없는 체급 랜덤');toast('결과가 없는 체급을 모두 추첨했습니다');},
@@ -6199,3 +6207,24 @@ setTimeout(tick,2500);(function loop(){setTimeout(async()=>{await tick();loop();
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-take]');if(!b||b.disabled)return;const k=b.dataset.take;
   if(k==='go')take();else if(k==='hide'){HIDE=true;banner();}else if(k==='check'){meta().then(()=>{try{(g('schedule')||g('render'))();}catch(e){}banner();});}});
 })();</script>
+
+<script>/* v1.8.80 운영석 경고: 경기 중 부심 채점기 연결이 8초 넘게 끊기면 화면 위에 크게 알리고 소리 — 「확인」으로 닫기 (다시 끊기면 또 알림) */
+(function(){const OFF={},DIS=new Set();let lastKey='';
+  function hide(){const el=document.getElementById('kyJAlert');if(el)el.remove();}
+  function chk(){try{if((typeof KIOSK!=='undefined'&&KIOSK)||!/^#admin/.test(location.hash||'#admin')){hide();return;}
+    const L=live(),now=Date.now(),N=SET().refs||3,bad=[];
+    if(L&&L.phase&&L.phase!=='end'&&typeof ROOM!=='undefined'&&ROOM&&PEERS0&&now-PEERS0>6000){
+      for(let j=1;j<=N;j++){const seat=S.seats&&S.seats[j];
+        if(!seat){bad.push({j,t:-1});continue;}
+        if(!deviceOnline(seat.device)){OFF[j]=OFF[j]||now;const sec=Math.round((now-OFF[j])/1000);if(sec>=8)bad.push({j,t:sec,d:seat.device});}else delete OFF[j];}}
+    const key=bad.map(b=>b.j+(b.d||'')).join('|');
+    for(const k of [...DIS])if(k!==key)DIS.delete(k);
+    if(!bad.length||DIS.has(key)){hide();lastKey='';return;}
+    let el=document.getElementById('kyJAlert');if(!el){el=document.createElement('div');el.id='kyJAlert';el.className='kyja';document.body.appendChild(el);
+      el.addEventListener('click',e=>{if(e.target.closest('[data-kyja]')){DIS.add(el.dataset.key);hide();}});}
+    el.dataset.key=key;
+    el.innerHTML=`<b>⚠ 부심 채점기 연결 확인</b><span>${bad.map(b=>b.t<0?`${b.j}심 채점기에 아무도 들어오지 않았습니다`:`${b.j}심 채점기 연결이 끊겼습니다 (${b.t}초째)`).join(' · ')} — 태블릿 화면이 꺼졌거나 와이파이가 약할 수 있습니다. 공유기 가까이 두거나 화면을 켜 주세요.</span><button class="btn" data-kyja="1">확인</button>`;
+    if(key!==lastKey){lastKey=key;try{const c=actx();if(c){const t0=c.currentTime+.02;[0,.25].forEach(x=>tone(c,c.destination,'square',880,t0+x,t0+x+.18,.15));}}catch(e){}}
+  }catch(e){}}
+  setInterval(chk,2000);})();</script>
+<style>.kyja{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;max-width:min(96vw,1100px);display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:#5B1212;border:2px solid #FF6B6B;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:15px;line-height:1.4}.kyja b{white-space:nowrap;color:#FFD2D2}.kyja .btn{flex:none}</style>
