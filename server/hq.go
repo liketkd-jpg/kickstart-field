@@ -452,7 +452,7 @@ type feedMsg struct {
 func pollCourt(addr string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1800*time.Millisecond)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "GET", "http://"+addr+"/api/hqfeed", nil)
+	req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://%s/api/hqfeed?hqport=%d", addr, port), nil)
 	resp, err := httpCli.Do(req)
 	var body []byte
 	var fm feedMsg

@@ -356,6 +356,9 @@ body.nxm{background:#0B0D12}body.nxm header,body.nxm .tabs,body.nxm #hqtabs{disp
 .rmc{padding:14px 20px;overflow:auto;display:flex;flex-direction:column;gap:10px}.rmf{padding:12px 20px;border-top:1px solid var(--line,#333)}
 .pfed{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}.pft{border-collapse:collapse;width:100%}.pft th{font-size:12.5px;text-align:left;opacity:.75;padding:4px}.pft td{padding:3px 4px}.pft select{width:100%;min-width:96px}
 .awc.late{border-color:#E5484D!important;box-shadow:0 0 0 1px rgba(229,72,77,.35)}.awlate{color:#FF8A8A;font-weight:800}
+.kcl{display:inline-flex;align-items:center;gap:4px;background:#ECEEF2;color:#5A6172;border:1px solid #D5D9E2;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:800}
+.kcl.run{background:#E3ECFF;color:#1F4FD8;border-color:#9DB6FF}.kcl.done{background:#DDF7E8;color:#0E7A3F;border-color:#8FD9AE}
+.kclx{border:none;background:#1F4FD8;color:#fff;border-radius:999px;font:800 11px/1 inherit;padding:3px 7px;cursor:pointer}
 </style><link rel="stylesheet" href="/vendor/ks-lux.css"><link rel="stylesheet" href="/vendor/fonts/themes.css"><link rel="stylesheet" href="/vendor/hq-themes.css">
 
 <svg id="hqdefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="ksGoldH" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3DFAE"/><stop offset=".55" stop-color="#C9A262"/><stop offset="1" stop-color="#8E6A30"/></linearGradient></defs></svg><header class="bar"><svg class="logo ks" viewBox="0 0 64 64" aria-hidden="true"><path fill="none" stroke="url(#ksGoldH)" stroke-width="2.2" stroke-linejoin="round" d="M32 3 57.1 17.5v29L32 61 6.9 46.5v-29z"/><path fill="url(#ksGoldH)" d="M19 16h7.5v32H19z"/><path fill="url(#ksGoldH)" d="M26.5 36.5 34.5 32l11 16h-8.6z"/><path fill="url(#ksGoldH)" d="M26.5 32v-6.3c7.4-1.4 13.6-5.7 17.6-12l5.4 3.8C44.6 25.4 36.4 30.9 26.5 32z"/><path fill="url(#ksGoldH)" d="M53 4.5l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/></svg><span class="ksword">KICKSTART<b>UP</b></span><span class="brand">대회 본부</span></header>
@@ -538,6 +541,21 @@ async function tgAct(a,b){
       await DB.doc('hqtog/main').set({list});S.tog={list};await tgSend(court,app);names.forEach(n=>TG.sel.delete(court+'|'+app+'|'+n));toast(`${court}코트 ${ds.length}개 부문을 같이 경기로 묶었습니다 · 순위·메달·상장은 부문마다 따로 나옵니다`);}
     if(a==='tgOff'){const t=tgList().find(x=>x.id===b.dataset.id);if(!t)return;const list=tgList().filter(x=>x.id!==t.id);await DB.doc('hqtog/main').set({list});S.tog={list};await tgSend(t.court,t.app);toast('묶음을 풀었습니다 · 원래대로 부문마다 따로 진행합니다');}
   }catch(e){toast(e.message||String(e));}finally{TG.busy=false;schedule();}}
+/* v1.8.82 공유 코트 조 현황 (모든 코트에 같은 명단 · 코트에서 조를 잡아 진행)
+   회색 = 아직 안 잡은 조 · 파랑 = 진행 중 (어느 코트) · 초록 ✓ = 끝난 조 */
+const CLM={t:{},arm:''};
+async function clmPoll(){let ch=false;for(const app of ['kyorugi','poomsae','gyeokpa']){try{const r=await fetch('/api/hq/claim?app='+app,{cache:'no-store'});if(!r.ok)continue;const j=await r.json();
+  const js=JSON.stringify(j.table||{});if(js!==JSON.stringify(CLM.t[app]||{})){CLM.t[app]=j.table||{};ch=true;}}catch(e){}}if(ch&&route()==='admin')schedule();}
+setInterval(clmPoll,3000);setTimeout(clmPoll,800);
+function vClaims(){const apps=Object.entries(CLM.t).filter(([,t])=>t&&((t.divs||[]).length||Object.keys(t.claims||{}).length));if(!apps.length)return '';
+  return `<div class="panel" style="gap:10px"><div class="row between"><h2>🔗 공유 코트 · 조 현황</h2><span class="small muted"><span class="kcl">회색 = 아직 안 잡음</span> <span class="kcl run">파랑 = 진행 중</span> <span class="kcl done">초록 ✓ = 끝</span></span></div>
+    ${apps.map(([app,t])=>{const cl=t.claims||{},names=[...new Set([...(t.divs||[]),...Object.keys(cl)])],run=names.filter(n=>cl[n]&&cl[n].st!=='done').length,dn=names.filter(n=>cl[n]&&cl[n].st==='done').length;
+      const byC={};names.forEach(n=>{const o=cl[n];if(o&&o.st!=='done')byC[o.court]=(byC[o.court]||0)+1;});
+      return `<div class="stack" style="gap:6px"><div class="row between"><b>${esc(APPN[app]||app)} · 전체 ${names.length}조 · 끝 ${dn} · 진행 ${run} · 남음 ${names.length-dn-run}</b>
+        <span class="small">${Object.entries(byC).sort().map(([c,n])=>`${esc(c)}코트 ${n}조 진행`).join(' · ')}</span></div>
+        <div class="row" style="gap:5px;flex-wrap:wrap">${names.map(n=>{const o=cl[n],k=app+'|'+n;
+          return `<span class="kcl ${o?(o.st==='done'?'done':'run'):''}">${o?(o.st==='done'?'✓ ':'')+`<b>${esc(o.court)}</b> `:''}${esc(n)}${o&&o.st!=='done'?` <button class="kclx" data-a="clmRel" data-k="${esc(k)}" title="코트 노트북이 고장 났을 때: 잡은 조를 풀어 다른 코트가 가져가게 합니다">${CLM.arm===k?'한 번 더':'풀기'}</button>`:''}</span>`;}).join('')}</div></div>`;}).join('')}
+    <span class="small muted">코트에서 조를 「호출」하면 그 코트가 조를 잡고, 다른 코트에서는 잠깁니다. 코트 노트북이 고장 났을 때만 「풀기」를 누르세요.</span></div>`;}
 function vMove(){const L=lanes();
   /* v1.7.43 코트 진행 정보가 없어도 칸(타일)은 늘 보이게: 예전에는 칸이 통째로 사라져 「기능이 없어졌다」고 보였음 */
   if(!L.length){const on=courtList().filter(c=>c.online).length;return `<div class="panel"><div class="row between"><h2>🔀 코트 진행 · 부문 옮기기</h2><span class="chip">${on?'진행 정보 기다림':'코트 연결 기다림'}</span></div>
@@ -857,6 +875,7 @@ function vAdmin(){
   <div class="panel"><div class="row between"><h2>코트 연결 ${checkSummary(list,al)}</h2><span class="row"><span class="small muted">같은 와이파이의 코트 노트북을 자동으로 찾습니다</span><button class="btn sm" data-a="scan">🔎 지금 다시 찾기</button></span></div>
     ${verBar(list)}<div style="overflow-x:auto"><table><tr><th>코트</th><th>상태</th><th>지금 진행 · 심판 연결</th><th></th></tr>${rows}</table></div>${JLEGEND}
     <div class="row"><span class="small muted">자동으로 안 보이면 코트 노트북 검은 창의 주소를 넣으세요</span><input type="text" id="manAddr" placeholder="예: 192.168.0.12:8080" style="width:220px"><button class="btn sm" data-a="addMan">주소로 추가</button></div></div>
+  ${vClaims()}
   ${vMove()}
   <div class="panel"><div class="row between"><h2>💾 코트 결과 자동 모음</h2><button class="btn" data-a="openColl">📂 폴더 열기</button></div>
     <span class="small muted">코트 노트북마다 경기 결과가 바뀔 때마다 결과 엑셀을 자동 저장하고, 본부가 2초마다 가져와 <b>${esc((S.coll&&S.coll.dir)||'대회결과\\본부수집')}</b> 폴더에 코트별로 모읍니다.</span>
@@ -1367,7 +1386,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 /* ---------- 본부 운영 화면을 앱처럼: 기능을 타일로 한 화면에 모으고, 누르면 그 기능만 화면 전체로 ---------- */
 setInterval(()=>{try{const n=document.getElementById('hqtabs');if(n)document.documentElement.style.setProperty('--hq-navh',(n.getBoundingClientRect().height+4)+'px');}catch(e){}},1000);
 let HSEL=null,HLISTY=0; /* 다시 열면 늘 타일 목록부터 (열려 있던 화면을 기억하지 않음) */
-const HQ_T=[[/한눈에/,'ops','🎯','호출 · 대기 · 공지'],[/대회 운영표/,'plan','📋','대회 운영표'],[/대기실 연결/,'room','🚪','대기실 연결'],[/지도자용 진행/,'live','📱','지도자용 진행 상황'],[/코트 연결/,'court','🖥️','코트 연결'],[/코트 진행|옮기기/,'move','🔀','코트 진행·옮기기'],[/호출/,'call','📣','호출'],[/공지/,'notice','📢','공지'],[/결과 자동 모음/,'coll','💾','결과 모음'],
+const HQ_T=[[/한눈에/,'ops','🎯','호출 · 대기 · 공지'],[/공유 코트/,'claim','🔗','조 현황 (공유 코트)'],[/대회 운영표/,'plan','📋','대회 운영표'],[/대기실 연결/,'room','🚪','대기실 연결'],[/지도자용 진행/,'live','📱','지도자용 진행 상황'],[/코트 연결/,'court','🖥️','코트 연결'],[/코트 진행|옮기기/,'move','🔀','코트 진행·옮기기'],[/호출/,'call','📣','호출'],[/공지/,'notice','📢','공지'],[/결과 자동 모음/,'coll','💾','결과 모음'],
   [/시작 전 점검/,'check','✅','시작 전 점검'],[/종목별 경기 규칙/,'rules','📐','종목별 경기 규칙'],[/점수 뒤 전광판/,'show','🎬','점수 뒤 전광판'],[/상장 자동 출력/,'cert','🖨️','상장 자동 출력'],[/Supabase|자동 백업/,'backup','☁️','자동 백업'],[/본부 모니터/,'mon','📺','본부 모니터'],[/태블릿 배터리/,'bat','🔋','태블릿 배터리']];
 function hqTileState(k){const cf=CFG(),list=courtList(),n=noticeNow(cf);
   switch(k){
@@ -1383,6 +1402,7 @@ function hqTileState(k){const cf=CFG(),list=courtList(),n=noticeNow(cf);
       return [`끝 차이 ${g}분${n?` · 옮기기 추천 ${n}개`:''}`,g>=20?'warn':'ok'];}
     case 'mon':return ['대기실 TV·태블릿',''];
     case 'show':{const v=SHOWS.v,on=list.filter(c=>c.online),got=on.filter(c=>SHOWS.at&&c.showAt===SHOWS.at).length;return [v&&v.on?`켜짐 · 후원사 ${(v.sponsors||[]).length}개 · ${got}/${on.length} 코트 받음`:'꺼짐',v&&v.on?(got===on.length?'ok':'warn'):''];}
+    case 'claim':{let all=0,dn=0,run=0;Object.values(CLM.t).forEach(t=>{const cl=t.claims||{},ns=new Set([...(t.divs||[]),...Object.keys(cl)]);all+=ns.size;ns.forEach(n=>{if(cl[n])cl[n].st==='done'?dn++:run++;});});return [`끝 ${dn} · 진행 ${run} · 남음 ${all-dn-run}`,all&&dn===all?'ok':''];}
     case 'bat':return window.KS_BAT?KS_BAT.tile():['정보 없음',''];
     case 'check':{const R=list.map(ckRow),n=R.filter(r=>r.ok).length;return [R.length?`${n}/${R.length} 코트 준비됨`:'코트 없음',R.length&&n===R.length?'ok':R.length?'warn':''];}
     case 'rules':{const on=list.filter(c=>c.online),got=on.filter(c=>RULES.at&&c.rulesAt===RULES.at).length,ne=Object.values(rulesNow().events).filter(Boolean).length;return [RULES.at?`종목 ${ne}개 · ${got}/${on.length} 코트 받음`:'아직 정하지 않음',RULES.at?(got===on.length?'ok':'warn'):'warn'];}
@@ -1493,6 +1513,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   if(a==='hqMonRes'){saveCfg({monRes:b.dataset.v==='1'});return;}
   if(a==='flapSec'){saveCfg({flapSec:Number(b.dataset.v)||10});return;}
   if(a==='flapSnd'){saveCfg({flapSound:b.dataset.v==='1'});return;}
+  if(a==='clmRel'){const k=b.dataset.k;if(CLM.arm!==k){CLM.arm=k;schedule();setTimeout(()=>{if(CLM.arm===k){CLM.arm='';schedule();}},4000);return;}CLM.arm='';const i=k.indexOf('|'),app=k.slice(0,i),div=k.slice(i+1);
+    try{const r=await fetch('/api/hq/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app,op:'release',div,force:true})});toast(r.ok?`「${div}」 조를 풀었습니다 · 다른 코트가 가져갈 수 있습니다`:'풀지 못했습니다');}catch(x){toast('본부 프로그램에 연결하지 못했습니다');}clmPoll();return;}
   if(a==='mvCancel'){try{const r=await fetch('/api/hq/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cancel:b.dataset.id})});const j=await r.json().catch(()=>({}));toast(r.ok?'옮기기를 취소했습니다 · 부문은 원래 코트에 그대로 있습니다':(j.error||'취소하지 못했습니다'));}catch(err){toast('본부 프로그램에 연결하지 못했습니다');}schedule();return;}
   if(a==='mvPlan'){if(S.mvArm!=='PLAN'){S.mvArm='PLAN';schedule();setTimeout(()=>{if(S.mvArm==='PLAN'){S.mvArm=null;schedule();}},5000);return;}
     S.mvArm=null;b.disabled=true;const L=lanes(),busy=new Set(Object.values(S.moves||{}).filter(m=>['req','sending','sent'].includes(m.state)).map(m=>m.from+'|'+m.app+'|'+m.div)),P=mvPlan(L,busy).plan;let ok=0,bad=[];

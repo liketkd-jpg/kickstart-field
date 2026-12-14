@@ -31,7 +31,7 @@ import (
 //go:embed assets
 var assets embed.FS
 
-var version = "1.8.81" // 빌드할 때 -ldflags "-X main.version=…" 로 바꿀 수 있음
+var version = "1.8.82" // 빌드할 때 -ldflags "-X main.version=…" 로 바꿀 수 있음
 
 type appInfo struct {
 	Key   string `json:"key"`
@@ -283,10 +283,20 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	case p == "/api/hqfeed":
 		noteHQ(r)
+		noteHQPort(r)
 		handleFeed(w, r)
 		return
 	case p == "/api/hqctl" && r.Method == http.MethodPost:
 		handleHQCtl(w, r)
+		return
+	case p == "/api/hq/claim": // v1.8.82 공유 코트 조 잡기 (본부)
+		handleHQClaim(w, r)
+		return
+	case p == "/api/claim": // v1.8.82 공유 코트 조 잡기 (코트 → 본부)
+		handleClaim(w, r)
+		return
+	case p == "/api/hq/courtresults":
+		handleHQCourtResults(w, r)
 		return
 	case p == "/api/hq/push" && r.Method == http.MethodPost:
 		handleHQPush(w, r)
@@ -446,6 +456,9 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 	case p == "/flow.js":
 		serveAsset(w, "assets/flow.js", "application/javascript; charset=utf-8")
 		return
+	case p == "/claim.js":
+		serveAsset(w, "assets/claim.js", "application/javascript; charset=utf-8")
+		return
 	case p == "/next.js":
 		serveAsset(w, "assets/next.js", "application/javascript; charset=utf-8")
 		return
@@ -591,6 +604,7 @@ func serveApp(w http.ResponseWriter, r *http.Request, key string) {
 		out.WriteString(`<script src="/jauto.js"></script>`) // 코트 심판 링크: 종목 바뀌면 채점기 자동 전환
 		out.WriteString(`<script src="/rules.js"></script>`) // 본부 종목별 경기 규칙 받기
 		out.WriteString(`<script src="/courtseq.js"></script>`)
+		out.WriteString(`<script src="/claim.js"></script>`) // v1.8.82 공유 코트 조 잡기
 		out.WriteString(`<script src="/next.js"></script>`)       // 한 종목이 끝나면 다음 종목 운영석으로
 		out.WriteString(`<script src="/flow.js"></script>`)       // 조 자동 넘어가기 안내 · 지금 조 한눈에
 		out.WriteString(`<script src="/show.js"></script>`)       // v1.7.22 점수 뒤 전광판 (대회 이름 · 후원사 · 코트 이름)

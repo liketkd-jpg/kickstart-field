@@ -29,6 +29,9 @@ type pushMsg struct {
 	Times map[string]string `json:"times,omitempty"` // v1.4.61 부문마다 예상 시작 시각 (운영표) → 코트 첫 화면 오전·오후
 	// v1.4.84 홈페이지에서 추첨한 순서로 온 명단 → 코트 앱에서 「랜덤 추첨」 잠금
 	HomeDraw bool `json:"homeDraw,omitempty"`
+	// v1.8.82 공유 코트: 모든 코트에 같은 명단 (코트에서 조를 골라 진행) · Add=기존 명단에 더하기 (왕중왕전)
+	Shared bool `json:"shared,omitempty"`
+	Add    bool `json:"add,omitempty"`
 }
 
 // 부문 옮기기로 온 명단 (받는 코트가 「추가」로 넣음)
@@ -128,7 +131,7 @@ func handleInbox(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true})
 		return
 	}
-	s.setDoc("inbox/roster", map[string]any{"court": m.Court, "app": m.App, "name": m.Name, "from": m.From, "divs": m.Divs, "rows": m.Rows, "at": m.At, "done": false, "sim": m.Sim, "homeDraw": m.HomeDraw})
+	s.setDoc("inbox/roster", map[string]any{"court": m.Court, "app": m.App, "name": m.Name, "from": m.From, "divs": m.Divs, "rows": m.Rows, "at": m.At, "done": false, "sim": m.Sim, "homeDraw": m.HomeDraw, "shared": m.Shared, "add": m.Add})
 	if len(m.Times) > 0 {
 		s.setDoc("hq/times", map[string]any{"at": m.At, "times": m.Times})
 	}
