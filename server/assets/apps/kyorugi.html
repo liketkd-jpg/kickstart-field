@@ -1138,6 +1138,9 @@ function linkStrip(){
     <button class="btn sm" data-act="copyLink" data-u="${DISPLAY_URL}" data-label="전광판">전광판</button>${qrBtn('primary')}<span style="margin-left:auto">${fieldPill()}</span>
 </div>`;
 }
+/* v1.8.81 시간 직접 넣기 (초) — 초등부 40초·45초 같은 시간도 */
+const fmtSec=v=>{v=Math.round(+v||0);const m=Math.floor(v/60),x=v%60;return m&&x?`${m}분 ${x}초`:m?`${m}분`:`${x}초`;};
+function secBox(key,cur,opts){const preset=opts.some(([v])=>+v===+cur);return `<span class="row" style="gap:6px;align-items:center;margin-top:6px"><span class="small muted">직접</span><input type="number" min="10" max="900" step="5" inputmode="numeric" data-on="secSet" data-k="${key}" value="${+cur||''}" style="width:90px${preset?'':';border-color:var(--gold,#C9A262);box-shadow:0 0 0 2px rgba(201,162,98,.35)'}"> <span class="small muted">초${preset?'':` · 지금 ${fmtSec(cur)}`}</span></span>`;}
 function segBtns(key,opts,cur){return `<div class="seg">${opts.map(([v,l])=>`<button class="${String(cur)===String(v)?'on':''}" data-act="setOpt" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;}
 function aSettings(){
   const s=SET(),N=s.refs;
@@ -1173,9 +1176,9 @@ function aSettings(){
       <span class="small muted"><b>라운드별</b>: 모든 체급의 16강을 체급 순서대로 마친 뒤 → 모든 체급의 8강 → 준결승 → 결승. 라운드가 바뀔 때 전광판·본부에 「이제부터 8강 경기를 시작합니다」가 나옵니다.<br><b>체급별</b>: 한 체급을 결승까지 마치고 다음 체급으로 넘어갑니다.</span></div>
   </div>
   <div class="panel"><h2>경기 시간</h2>
-    <div class="field"><span class="label">회전 시간</span>${segBtns('roundSec',[[60,'1분'],[90,'1분 30초'],[120,'2분']],s.roundSec)}</div>
-    <div class="field"><span class="label">회전 간 휴식</span>${segBtns('restSec',[[30,'30초'],[60,'1분']],s.restSec)}</div>
-    ${s.system==='sum'?`<div class="field"><span class="label">골든라운드 시간</span>${segBtns('grSec',[[60,'1분'],[90,'1분 30초']],s.grSec)}</div>`:''}
+    <div class="field"><span class="label">회전 시간</span>${segBtns('roundSec',[[45,'45초'],[60,'1분'],[90,'1분 30초'],[120,'2분']],s.roundSec)}${secBox('roundSec',s.roundSec,[[45],[60],[90],[120]])}</div>
+    <div class="field"><span class="label">회전 간 휴식</span>${segBtns('restSec',[[30,'30초'],[60,'1분']],s.restSec)}${secBox('restSec',s.restSec,[[30],[60]])}</div>
+    ${s.system==='sum'?`<div class="field"><span class="label">골든라운드 시간</span>${segBtns('grSec',[[60,'1분'],[90,'1분 30초']],s.grSec)}${secBox('grSec',s.grSec,[[60],[90]])}</div>`:''}
     <div class="field"><span class="label">영상판독 카드 (경기당)</span>${segBtns('cards',[[0,'없음'],[1,'1장'],[2,'2장']],s.cards)}</div>
   </div>
   <div class="panel"><h2>경기 소리</h2>
@@ -2032,13 +2035,14 @@ const ACT={
   resetAll:async()=>{await ACT.resetResults();await saveRoster([]);await saveDivs([]);await deleteAll('seats');toast('전체 데이터를 지웠습니다');}
 };
 const ON={
+  secSet:el=>{const k=el.dataset.k,v=Math.round(Number(el.value));if(!v||v<10||v>900){toast('10초에서 900초 사이로 넣어 주세요');render();return;}saveSettings({...SET(),[k]:v});addLog('시간 설정',k==='roundSec'?'회전 시간':k==='restSec'?'휴식':'골든라운드',fmtSec(v));toast(`${k==='roundSec'?'회전 시간':k==='restSec'?'휴식 시간':'골든라운드 시간'}을 ${fmtSec(v)}로 정했습니다 · 다음 경기부터 적용`);},
   setName:el=>{clearTimeout(ON._n);ON._n=setTimeout(()=>saveSettings({...SET(),name:el.value.trim()}),500);},
   search:el=>{ui.search=el.value;render();},
   runDiv:el=>{ui.div=el.value;render();}, drawDiv:el=>{ui.drawDiv=el.value;render();}, resDiv:el=>{ui.resDiv=el.value;render();},
   xlsFile:el=>readExcel(el.files&&el.files[0]), restoreFile:el=>readBackup(el.files&&el.files[0]),
   sndHorn:el=>saveSnd('horn',el.files&&el.files[0]), sndStop:el=>saveSnd('stop',el.files&&el.files[0])
 };
-const ON_CHANGE=new Set(['runDiv','drawDiv','resDiv','xlsFile','restoreFile','sndHorn','sndStop']);
+const ON_CHANGE=new Set(['secSet','runDiv','drawDiv','resDiv','xlsFile','restoreFile','sndHorn','sndStop']);
 /* 부심 버튼은 손가락이 닿는 순간(pointerdown) 바로 보냅니다 */
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-act="press"]');if(!b||b.disabled)return;e.preventDefault();ACT.press(b);});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled||b.dataset.act==='press')return;const f=ACT[b.dataset.act];if(f)f(b,e);});
@@ -5794,7 +5798,7 @@ function info(){
   o.name=s.name||'';o.comm=!!s.comm;o.rem=s.commRem==='merge'?'5명 조로 합치기':'고르게 나누기 (6명 3·3)';
   if(APP==='poomsae'){o.fmt=`${(s.format||'cutoff')==='tournament'?'토너먼트':'컷오프'} · 품새 ${s.poomsae===2?2:1}개`;o.ref=`심판 ${s.judges||5}명`;
     const AS=G('AGE_SCHEMES');o.age=AS&&AS[s.ageScheme]?AS[s.ageScheme].label:'';o.pf=G('pfRows')?G('pfRows')().length:0;o.pdraw=s.pdraw==='pre'?'당일 일괄 추첨':'매 경기 추첨';}
-  else if(APP==='kyorugi'){o.fmt=`${s.system==='sum'?'3회전 점수 합산':'3전 다승제'} · ${Math.floor((s.roundSec||120)/60)}분${(s.roundSec||120)%60?' 30초':''}`;o.ref=`부심 ${s.refs||3}명 · ${s.hogu==='pss'?'전자호구':'일반호구'}`;}
+  else if(APP==='kyorugi'){o.fmt=`${s.system==='sum'?'3회전 점수 합산':'3전 다승제'} · ${fmtSec(s.roundSec||120)}`;o.ref=`부심 ${s.refs||3}명 · ${s.hogu==='pss'?'전자호구':'일반호구'}`;}
   else{o.fmt=`예선 ${s.preMin||16}명 이상 · 결선 ${s.finalN||8}명`;o.ref=`심판 ${s.judges||5}명`;}
   const v={admin:'운영석',display:'전광판',both:'둘 다',off:'끔'}[s.voice||'admin'];o.voice=`${APP==='kyorugi'?'소리':'음성 구령'}: ${v}${s.bigCmd===false?' · 큰 글씨 끔':''}`;
   o.aw=s.aw||{};o.nR=(S.roster||[]).length;o.nD=(S.divs||[]).length;
