@@ -1252,8 +1252,24 @@ function claimHead(){const kc=KC();if(!kc)return '';
     ${myOpen.length?`<div class="row" style="gap:6px;flex-wrap:wrap">${myOpen.map(d=>`<span class="kclk me">${esc(d.name)}</span>${divHasResults(d)?'':`<button class="btn sm" data-act="claimRel" data-id="${d.id}" title="잘못 잡았을 때: 다른 코트가 가져갈 수 있게 놓습니다">🔓 놓기</button>`}`).join(' ')}</div>`:''}
     ${myDone.length?`<div class="row" style="gap:4px;flex-wrap:wrap">${myDone.map(d=>`<span class="kclk done">✓ 끝 · ${esc(d.name)}</span>`).join('')}</div>`:''}
     ${oth.length?`<details><summary class="small muted" style="cursor:pointer">다른 코트가 잡은 조 ${oth.length}개 보기</summary><div class="row" style="gap:4px;flex-wrap:wrap;margin-top:4px">${oth.map(d=>{const o=kc.owner(d.name);return `<span class="kclk ${o.st==='done'?'done':'run'}">${o.st==='done'?'✓':'🔒'} ${esc(o.court)}코트${o.st==='done'?' 끝':' 진행 중'} · ${esc(d.name)}</span>`;}).join('')}</div></details>`:''}</div>`;}
-function seqList(L){const q=courtSeq(),mode=SET().order==='div'?'div':'round';if(!q.length)return claimHead()+'<div class="empty">진행할 경기가 없습니다.</div>';
-  const kc=KC();let last='',h=claimHead();q.forEach(m=>{const st=stageName(m,mode);if(st!==last){last=st;h+=`<div class="small" style="margin:10px 2px 2px;font-weight:900;color:var(--gold,#B8904E)">▸ ${esc(st)}</div>`;}
+/* v1.8.84 경기 순서 찾기: 조 번호·선수·도장·학년 (띄어쓰기로 여러 낱말 → 모두 맞는 것) · 남은 경기만 · 조 한눈에(색) */
+const seqNorm=t=>String(t||'').toLowerCase().replace(/\s+/g,'');
+function seqHay(m){const a=id=>{const x=athlete(id)||{};return (x.name||'')+' '+(x.team||'');};return seqNorm(m.divName+' '+m.label+' '+a(m.blue)+' '+a(m.red));}
+/* 숫자로 시작하는 낱말(「2조」·「2」)은 앞에 다른 숫자가 붙은 것(12조)과 섞이지 않게 */
+const seqTest=(h,t)=>/^\d/.test(t)?new RegExp('(^|[^0-9])'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).test(h):h.includes(t);
+function seqHit(m,toks){if(!toks.length)return true;const h=seqHay(m);return toks.every(t=>seqTest(h,t));}
+const seqToks=()=>String(ui.seqQ||'').trim().split(/\s+/).filter(Boolean).map(t=>seqNorm(/^\d+$/.test(t)?t+'조':t));
+function divState(d){try{if(rankDiv0(d).some(x=>x.rank===1))return 'done';}catch(e){}return allMatchesOf(d).some(m=>m.res)?'run':'wait';}
+function seqDivChips(){const toks=seqToks(),kc=KC();
+  const L=S.divs.filter(d=>!toks.length||toks.every(t=>seqTest(seqNorm(d.name+' '+(d.order||[]).map(id=>{const x=athlete(id)||{};return x.name+' '+(x.team||'');}).join(' ')),t)));
+  const n={wait:0,run:0,done:0};S.divs.forEach(d=>n[divState(d)]++);
+  return `<div class="row between" style="margin:2px 0 6px"><span class="small"><span class="kclk">대기 ${n.wait}</span> <span class="kclk run">진행 ${n.run}</span> <span class="kclk done">✓ 끝 ${n.done}</span> · 조 ${S.divs.length}개</span></div>
+    <div class="row" style="gap:4px;flex-wrap:wrap;max-height:150px;overflow:auto;margin-bottom:6px">${L.map(d=>{const st=divState(d),o=kc&&kc.owner(d.name),lk=o&&o.court!==kc.court()?o.court:'';
+      return `<button class="kclk ${st==='done'||(o&&o.st==='done')?'done':st==='run'||o?'run':''}" style="cursor:pointer" data-act="seqPick" data-n="${esc(d.name)}" title="이 조만 보기">${st==='done'||(o&&o.st==='done')?'✓ ':''}${lk?`🔒${esc(lk)} `:''}${esc(d.name.replace(/^\d{1,3}\s+/,''))}</button>`;}).join('')||'<span class="small muted">맞는 조가 없습니다</span>'}</div>`;}
+function seqList(L){const q0=courtSeq(),mode=SET().order==='div'?'div':'round',toks=seqToks();
+  const q=q0.filter(m=>seqHit(m,toks)&&!(ui.seqLeft&&m.res));
+  if(!q.length)return claimHead()+seqDivChips()+`<div class="empty">${q0.length?'찾는 경기가 없습니다. 찾기 칸을 비우거나 「남은 경기만」을 꺼 보세요.':'진행할 경기가 없습니다.'}</div>`;
+  const kc=KC();let last='',h=claimHead()+seqDivChips();q.forEach(m=>{const st=stageName(m,mode);if(st!==last){last=st;h+=`<div class="small" style="margin:10px 2px 2px;font-weight:900;color:var(--gold,#B8904E)">▸ ${esc(st)}</div>`;}
     const isCur=L&&L.matchId===m.id,nm=id=>id?esc(aName(id))+(!m.res&&isOut(m.divName,aName(id),(athlete(id)||{}).team)?' <span class="chip kout">미출석</span>':''):'<span class="muted">앞 경기 승자</span>';
     h+=`<div class="bitem ${isCur?'cur':''} ${m.res?'done':''}"><div class="bmain"><span class="small muted">${m.seq}. ${esc(mode==='div'?m.label:m.divName+' · '+m.label)}${m.res?' · '+esc(m.res.how):''}${m.lt&&!m.res?' <span class="chip warn">⏸ 나중에</span>':''}${kc?(m.own?' <span class="kclk">아직 안 잡음</span>':' <span class="kclk me">이 코트</span>'):''}</span>
       <b class="blue">청 ${nm(m.blue)}${m.res?` ${m.res.score.blue}`:''}</b><b class="red">홍 ${nm(m.red)}${m.res?` ${m.res.score.red}`:''}</b></div>
@@ -1343,7 +1359,8 @@ function aRun(){
     ${qrBtn()}${fieldPill()}<span class="bh-now" data-now></span><button class="btn ${BMAX?'':'primary'}" data-act="bFull">${BMAX?'⤡ 기본 화면':'⤢ 전체 화면'}</button></div>`;
   const left=`<div class="col"><div class="panel bp"><label class="field"><span class="label">체급</span><select data-on="runDiv">${divOptions(ui.div)}</select></label>
       <span class="small muted">경기 ${ms.filter(m=>m.res).length}/${ms.length} 완료</span></div>
-    <div class="panel bp grow"><div class="row between"><h3>경기 순서</h3>${(()=>{const all=ui.seqAll!==false;return `<div class="seg"><button class="${all?'on':''}" data-act="seqAll" data-v="1">코트 전체 순서</button><button class="${all?'':'on'}" data-act="seqAll" data-v="0">이 체급만</button></div>`;})()}</div><div class="scroll"><div class="blist">${ui.seqAll!==false?seqList(L):ms.length?ms.map(m=>{const isCur=L&&L.matchId===m.id;
+    <div class="panel bp grow"><div class="row between"><h3>경기 순서</h3>${(()=>{const all=ui.seqAll!==false;return `<div class="seg"><button class="${all?'on':''}" data-act="seqAll" data-v="1">코트 전체 순서</button><button class="${all?'':'on'}" data-act="seqAll" data-v="0">이 체급만</button></div>`;})()}</div>
+    ${ui.seqAll!==false?`<div class="row" style="gap:6px;margin:6px 0 4px"><input type="text" id="seqQ" data-on="seqQ" value="${esc(ui.seqQ||'')}" placeholder="🔍 찾기: 12조 · 3학년 여자 · 선수 이름 · 도장" style="flex:1;min-width:0">${ui.seqQ?'<button class="btn sm" data-act="seqClr">✕</button>':''}<button class="btn sm ${ui.seqLeft?'primary':''}" data-act="seqLeft">${ui.seqLeft?'✓ ':''}남은 경기만</button></div>`:''}<div class="scroll"><div class="blist">${ui.seqAll!==false?seqList(L):ms.length?ms.map(m=>{const isCur=L&&L.matchId===m.id;
       return `<div class="bitem ${isCur?'cur':''} ${m.res?'done':''}"><div class="bmain"><span class="small muted">${esc(m.label)}${m.res?' · '+esc(m.res.how):''}</span>
         <b class="blue">청 ${esc(aName(m.blue))}${!m.res&&m.blue&&isOut(div.name,aName(m.blue),(athlete(m.blue)||{}).team)?' <span class="chip kout">미출석</span>':''}${m.res?` ${m.res.score.blue}`:''}</b><b class="red">홍 ${esc(aName(m.red))}${!m.res&&m.red&&isOut(div.name,aName(m.red),(athlete(m.red)||{}).team)?' <span class="chip kout">미출석</span>':''}${m.res?` ${m.res.score.red}`:''}</b></div>
         ${isCur?'<span class="chip live">진행</span>':`<button class="btn sm" data-act="${L&&L.phase!=='end'?'armed':'callMatch'}" data-do="callMatch" data-id="${m.id}">${m.res?'다시':'호출'}</button>`}</div>`;}).join(''):'<div class="empty">진행할 경기가 없습니다.</div>'}</div></div></div></div>`;
@@ -2036,6 +2053,9 @@ const ACT={
   callMatch:b=>callMatch(b.dataset.id),
   toggleAutoDiv:async()=>{S.settings={...SET(),autoDiv:SET().autoDiv==='manual'?'auto':'manual'};await saveSettings(S.settings);FLOW_STOP='';render();},
   seqAll:b=>{ui.seqAll=b.dataset.v==='1';schedule();},
+  seqLeft:()=>{ui.seqLeft=!ui.seqLeft;schedule();},
+  seqClr:()=>{ui.seqQ='';schedule();},
+  seqPick:b=>{const n=b.dataset.n||'';ui.seqQ=ui.seqQ&&seqNorm(ui.seqQ)===seqNorm(n.replace(/^\d{1,3}\s+/,''))?'':n.replace(/^\d{1,3}\s+/,'');schedule();},
   nextMatch:()=>{const L=live();if(!L)return;const q=courtSeq(),i=q.findIndex(m=>m.id===L.matchId);
     const nx=q.slice(i+1).find(m=>!m.res&&m.ready)||q.find(m=>!m.res&&m.ready);
     if(nx)callMatch(nx.id);else toast(q.some(m=>!m.res)?'다음 경기 선수가 아직 정해지지 않았습니다 (앞 경기 결과를 확인하세요)':'이 코트의 경기를 모두 마쳤습니다');},
@@ -2098,6 +2118,7 @@ const ON={
   secSet:el=>{const k=el.dataset.k,v=Math.round(Number(el.value));if(!v||v<10||v>900){toast('10초에서 900초 사이로 넣어 주세요');render();return;}saveSettings({...SET(),[k]:v});addLog('시간 설정',k==='roundSec'?'회전 시간':k==='restSec'?'휴식':'골든라운드',fmtSec(v));toast(`${k==='roundSec'?'회전 시간':k==='restSec'?'휴식 시간':'골든라운드 시간'}을 ${fmtSec(v)}로 정했습니다 · 다음 경기부터 적용`);},
   setName:el=>{clearTimeout(ON._n);ON._n=setTimeout(()=>saveSettings({...SET(),name:el.value.trim()}),500);},
   search:el=>{ui.search=el.value;render();},
+  seqQ:el=>{ui.seqQ=el.value;render();},
   runDiv:el=>{ui.div=el.value;render();}, drawDiv:el=>{ui.drawDiv=el.value;render();}, resDiv:el=>{ui.resDiv=el.value;render();},
   xlsFile:el=>readExcel(el.files&&el.files[0]), restoreFile:el=>readBackup(el.files&&el.files[0]),
   sndHorn:el=>saveSnd('horn',el.files&&el.files[0]), sndStop:el=>saveSnd('stop',el.files&&el.files[0])
