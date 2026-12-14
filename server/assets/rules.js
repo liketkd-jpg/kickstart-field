@@ -64,6 +64,7 @@
         else if(APPK==='gyeokpa'){const G=R.gyeokpa||{};['judges','preMin','grpSize','finalN'].forEach(k=>{if(G[k]!=null&&G[k]!=='')p[k]=num(G[k],set[k]);});if(G.jView)p.jView=G.jView;}
         else if(APPK==='kyorugi'){const K=R.kyorugi||{};['refs','roundSec','restSec'].forEach(k=>{if(K[k]!=null&&K[k]!=='')p[k]=num(K[k],set[k]);});if(K.system)p.system=K.system;
           /* v1.8.85 홈페이지 「겨루기 학년별 (생활체육)」: 체급 없이 부별·학년·남녀 → n명 1조 토너먼트 (아직 경기 결과가 없을 때만 다시 편성) */
+          p.kingMap=K.by==='grade'&&K.king&&typeof K.king==='object'?K.king:null; /* v1.8.86 홈페이지 왕중왕전 묶음표 */
           if(K.by==='grade'){const n=Math.min(8,Math.max(2,Number(K.grpN)||4)),cs=g('commSet'),noRes=!Object.keys(S.results||{}).length;
             if((!set.comm||Number(set.commN||4)!==n)&&typeof cs==='function'&&noRes){await cs({comm:true,commN:n});Object.assign(set,{comm:true,commN:n});}}}
         const ns={...set,...p};await g('saveSettings')(ns);S.settings=ns;
