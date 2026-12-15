@@ -1135,7 +1135,7 @@ function hdBrSvg(d,o){o=Object.assign({h:30,nameW:190,colW:96,fs:12.5,hit:()=>fa
     outs=nxt;}
   return `<svg class="hdbr" viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;height:auto;display:block;font-family:inherit" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;}
 function drawDivHtml(d,q,mine){const hit=p=>drHit(p,q,mine),P=(p,cls)=>p?`<span class="dp ${cls||''} ${hit(p)?'hit':''}"><b>${esc(p.n)}</b>${p.t?`<small>${esc(p.t)}</small>`:''}</span>`:'<span class="dp tbd">—</span>';
-  if(d.kind==='t')return `<div class="drt drsvg">${hdBrSvg(d,{hit})}</div>`;
+  if(d.kind==='t')return `<div class="drt drsvg">${hdBrSvg(d,d.ev==='겨루기'?{hit,h:44,fs:18,nameW:330,colW:150,orgX:190}:{hit})}</div>`;
   return `<div class="drg">${d.groups.map((g,gi)=>`<div class="drgg">${d.groups.length>1?`<h4>${gi+1}조</h4>`:''}<ol>${g.map(p=>`<li class="${hit(p)?'hit':''}"><b>${esc(p.n)}</b>${p.t?` <small>${esc(p.t)}</small>`:''}${p.m?`<div class="small mute">${esc(p.m)}</div>`:''}</li>`).join('')}</ol></div>`).join('')}</div>`;}
 function drawList(cid){const X=(M.drawData||{})[cid];if(!X)return '';const rows=X.rows||[];if(!rows.length)return '<div class="empty">아직 올라온 대진표가 없습니다.</div>';
   /* v1.6.3 종목 단추 없이: 도장·선수 이름을 치면 모든 종목(공인 품새·격파·태권체조·팀 경연)에서 찾아 종목별로 */
@@ -2929,6 +2929,8 @@ function hdBkRows(d,ctr){const R=[];
   return R;}
 function hdBkBlock(d,rows,land){const team=/체조|경연|단체|팀/.test(d.name+(d.ev||''));
   const head=`<div class="dh"><b>${esc(d.name)}</b><span>${d.ed?'<span class="chip ed">수정됨</span>':''}<span class="chip">${d.n}${team?'팀':'명'}</span><span class="chip ${d.kind==='t'?'t':'o'}">${d.kind==='t'?'토너먼트':'컷오프 · '+esc(rows[0]?rows[0].stage:'결선')}</span></span></div>`;
+  /* v1.8.88 겨루기 조(4명 안팎)는 크게 — 글씨·칸을 키워 쪽을 꽉 채움 */
+  if(d.kind==='t'&&d.ev==='겨루기')return `<div class="dv" style="margin-bottom:18px">${head.replace('<b>','<b style="font-size:21px">')}<div class="br">${hdBrSvg(d,{fitW:land?505:725,h:land?40:50,fs:land?17:21,orgX:land?178:245})}</div></div>`;
   if(d.kind==='t')return `<div class="dv">${head}<div class="br">${hdBrSvg(d,{fitW:land?390:560,h:land?24:26,fs:land?11.5:12.5,orgX:land?104:128})}</div></div>`;
   const tr=rows.map(r=>`<tr class="${r.mt?'mt':''}"><td class="c"><span class="st n">${r.seat}</span></td><td class="dvn">${esc(r.div)}</td><td class="c">${esc(r.stage)}</td><td>${esc(r.p&&r.p.t||'')}</td><td class="nm">${r.p?esc(r.p.n):'—'}</td></tr>${r.p&&r.p.m?`<tr class="mem"><td></td><td colspan="4"><span>팀원 ${String(r.p.m).split(/[,，·]/).filter(s=>s.trim()).length}명</span> ${esc(String(r.p.m).split(/[,，·]/).map(s=>s.trim()).filter(Boolean).join(' · '))}</td></tr>`:''}`).join('');
   return `<div class="dv">${head}<table><colgroup><col style="width:${land?52:62}px"><col><col style="width:${land?44:54}px"><col style="width:${land?27:26}%"><col style="width:${land?25:24}%"></colgroup>
