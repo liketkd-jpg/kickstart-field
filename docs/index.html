@@ -4599,6 +4599,14 @@ function dojangXlsx(c){const L=dojangRows(c,D().entries.filter(e=>e.compId===c.i
   return saveXlsx(rows,`${c.name}_도장별_참가비.xlsx`,'도장별 참가비','도장별 참가비 합계표를 내려받았습니다');}
 async function copyText(t,okMsg){let ok=false;try{await navigator.clipboard.writeText(t);ok=true;}catch(e){try{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;left:-9999px';document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove();}catch(_){}}
   toast(ok?okMsg:'복사하지 못했습니다. 길게 눌러 직접 복사해 주세요');return ok;}
+/* v1.8.89 임시 비밀번호: 목록 맨 위에만 나와서 아래쪽 회원을 눌렀을 때 안 보이던 문제 → 화면 가운데 창으로 크게 */
+function tempPwPop(){const T=UI.tempPw;if(!T)return;let o=document.getElementById('tpwPop');if(o)o.remove();o=document.createElement('div');o.id='tpwPop';
+  o.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML=`<div style="background:#14182a;color:#fff;border:2px solid #C9A35A;border-radius:18px;padding:22px;max-width:420px;width:100%;text-align:center;display:grid;gap:12px">
+    <b style="font-size:17px">${esc(T.who)} · 임시 비밀번호</b><div style="font-size:38px;font-weight:900;letter-spacing:.12em;color:#FFD27A;user-select:all">${esc(T.pw)}</div>
+    <span style="font-size:13px;opacity:.8">이 비밀번호로 로그인한 뒤 「내 정보」에서 새 비밀번호로 바꾸라고 안내해 주세요.</span>
+    <div style="display:flex;gap:8px"><button type="button" class="btn gold" style="flex:1" data-a="copyPw">📋 안내 문자 복사</button><button type="button" class="btn" style="flex:1" onclick="document.getElementById('tpwPop').remove()">닫기</button></div></div>`;
+  o.addEventListener('click',e=>{if(e.target===o)o.remove();});document.body.appendChild(o);}
 function tempPassword(){const A='abcdefghjkmnpqrstuvwxyz',N='23456789';let p='';for(let i=0;i<3;i++)p+=A[Math.floor(Math.random()*A.length)];for(let i=0;i<4;i++)p+=N[Math.floor(Math.random()*N.length)];return p;}
 
 /* ================= 동작 (Supabase에 저장) ================= */
@@ -4803,7 +4811,7 @@ document.addEventListener('click',e=>{
   else if(a==='copyOne'||a==='copyAll'){const c=S.comps.find(x=>x.id===UI.adminComp);if(!c)return;const L=dojangRows(c,S.entries.filter(e=>e.compId===c.id&&e.status!=='cancel')).filter(r=>r.due>0&&(a==='copyAll'||r.id===b.dataset.id));
     copyText(L.map(r=>payMsg(c,r)+(a==='copyAll'&&r.co.phone?msgL(`\n(연락처 ${r.co.phone})`):'')).join('\n\n────────\n\n'),a==='copyAll'?`미입금 ${L.length}곳 안내문을 복사했습니다. 카카오톡·문자에 붙여 넣으세요`:'안내문을 복사했습니다. 카카오톡·문자에 붙여 넣으세요');}
   else if(a==='tempPw'){const id=b.dataset.id;if(UI.pwArm!==id){UI.pwArm=id;render();setTimeout(()=>{if(UI.pwArm===id){UI.pwArm=null;render();}},4000);return;}
-    const pw=tempPassword(),u=coachOf(id);run(async()=>{const {error}=await sb.rpc('admin_set_password',{p_user:id,p_pw:pw});if(error)throw error;UI.pwArm=null;UI.tempPw={who:`${u.org||''} ${u.name||''}`.trim(),pw};render();});}
+    const pw=tempPassword(),u=coachOf(id);toast('임시 비밀번호를 만드는 중…');run(async()=>{const {error}=await sb.rpc('admin_set_password',{p_user:id,p_pw:pw});if(error){UI.pwArm=null;render();throw error;}UI.pwArm=null;UI.tempPw={who:`${u.org||''} ${u.name||''}`.trim(),pw};render();tempPwPop();});}
   else if(a==='copyPw'){if(UI.tempPw)copyText(msgL(`[KICKSTART UP 대회 접수] 임시 비밀번호: ${UI.tempPw.pw}\n${location.origin+location.pathname}#login 에서 로그인한 뒤 「내 정보」에서 비밀번호를 바꿔 주세요.`),'임시 비밀번호 안내문을 복사했습니다');}
   else if(a==='delComp'){const id=b.dataset.id;if(UI.delCompArm!==id){UI.delCompArm=id;render();setTimeout(()=>{if(UI.delCompArm===id){UI.delCompArm=null;render();}},5000);return;}
     run(async()=>{const c=S.comps.find(x=>x.id===id);await q(sb.from('comps').delete().eq('id',id));UI.delCompArm=null;UI.adminComp=null;UI.atab='status';await reload();toast(`「${c?c.name:'대회'}」를 지웠습니다`);});}
