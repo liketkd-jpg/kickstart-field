@@ -1115,29 +1115,29 @@ function drHit(p,q,mine){if(!p)return false;if(mine&&mine.has(p.n))return true;r
 /* 토너먼트 대진표를 거미줄(계단) 모양 SVG로 — 지도자 화면·관리자 화면·PDF 공통 */
 function hdBrSvg(d,o){o=Object.assign({h:30,nameW:190,colW:96,fs:12.5,hit:()=>false},o||{});const rs=d.rounds||[];if(!rs.length)return '';
   if(o.fitW){const L=rs.length-1;o.nameW=L?Math.max(320,Math.round(o.fitW*.56)):o.fitW-8;o.colW=L?Math.floor((o.fitW-8-o.nameW)/L):0;}
-  const NO=d.nos||null,bw=Math.round(o.fs*2.3),badge=(x,y,k,i)=>{const n=NO&&NO[k+'_'+i];if(!n)return;g+=`<rect x="${x+5}" y="${y-o.fs*.72}" width="${bw}" height="${Math.round(o.fs*1.44)}" rx="${o.fs*.72}" fill="#111827"/><text x="${x+5+bw/2}" y="${y+o.fs*.36}" font-size="${o.fs-2}" text-anchor="middle" fill="#fff" font-weight="800">${n}</text>`;};
-  const R=rs.length,M1=rs[0].m.length,top=22,h=o.h,H=top+M1*2*h+6,W=o.nameW+(R-1)*o.colW+8+((rs[R-1].m[0]||{}).w?o.colW:0)+(NO?bw+10:0),BL='#2F6BE0',RD='#D9343A',GD='#C9A45A';
+  const NO=d.nos||null,bw=Math.round(o.fs*2.3),PD=NO?bw+12:0,badge=(x,y,k,i)=>{const n=NO&&NO[k+'_'+i];if(!n)return;g+=`<rect x="${x+5}" y="${y-o.fs*.72}" width="${bw}" height="${Math.round(o.fs*1.44)}" rx="${o.fs*.72}" fill="#111827"/><text x="${x+5+bw/2}" y="${y+o.fs*.36}" font-size="${o.fs-2}" text-anchor="middle" fill="#fff" font-weight="800">${n}</text>`;};
+  const R=rs.length,M1=rs[0].m.length,top=Math.max(22,Math.round(o.fs*1.6)),h=o.h,H=top+M1*2*h+6,W=o.nameW+(R-1)*o.colW+8+((rs[R-1].m[0]||{}).w?o.colW:0)+(NO?bw+10:0),BL='#2F6BE0',RD='#D9343A',GD='#C9A45A';
   const ex=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
   let g='';const ln=(x1,y1,x2,y2)=>{g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-opacity=".38" stroke-width="1.3"/>`;};
   const nm=(p,x,y,maxW,side,lose,win)=>{if(!p){g+=`<text x="${x+10}" y="${y-6}" font-size="${o.fs-1.5}" fill="currentColor" fill-opacity=".35">—</text>`;return;}
     const hit=o.hit(p),sw=o.fs+3;if(side)g+=`<rect x="${x}" y="${y-o.fs-5}" width="${sw}" height="${sw}" rx="3" fill="${side==='b'?BL:RD}"/><text x="${x+sw/2}" y="${y-7.5}" font-size="${o.fs-3}" text-anchor="middle" fill="#fff" font-weight="800">${side==='b'?'청':'홍'}</text>`;
-    g+=`<text x="${x+(side?sw+5:2)}" y="${y-6}" font-size="${o.fs}" fill="${hit?GD:'currentColor'}" fill-opacity="${lose?.42:1}" font-weight="${win||hit?800:600}">${ex(p.n)}${p.t&&maxW>120&&!(o.orgX&&maxW>=o.orgX+60)?`<tspan font-size="${o.fs-2.5}" font-weight="400" fill-opacity=".6" dx="5">${ex(p.t)}</tspan>`:''}</text>`;
+    g+=`<text x="${x+(side?sw+5:2)}" y="${y-6}" font-size="${o.fs}" fill="${hit?GD:'currentColor'}" fill-opacity="${lose?.42:1}" font-weight="${win||hit?800:600}">${ex(p.n)}${p.t&&maxW>120&&!(o.orgX&&maxW>=(x>0?140:o.orgX+60))?`<tspan font-size="${o.fs-2.5}" font-weight="400" fill-opacity=".6" dx="5">${ex(p.t)}</tspan>`:''}</text>`;
     /* 도장 이름이 칸보다 길면 글자 폭을 줄여 칸 안에 맞춤 (잘리지 않게) */
-    if(p.t&&o.orgX&&maxW>=o.orgX+60){const ox=x>0?Math.min(o.orgX,Math.round((side?sw+5:2)+String(p.n).length*o.fs*1.02+14)):o.orgX,av=maxW-ox-8,est=String(p.t).length*(o.fs-1.5)*.98;g+=`<text x="${x+ox}" y="${y-6}" font-size="${o.fs-1.5}" fill="currentColor" fill-opacity="${lose?.35:.62}" font-weight="500"${est>av?` textLength="${Math.max(20,Math.round(av))}" lengthAdjust="spacingAndGlyphs"`:''}>${ex(p.t)}</text>`;}};
-  rs.forEach((r,k)=>{const x0=k?o.nameW+(k-1)*o.colW:0;g+=`<text x="${k?x0+o.colW/2:o.nameW/2}" y="13" font-size="${o.fs-2}" text-anchor="middle" fill="currentColor" fill-opacity=".55" font-weight="700" letter-spacing=".08em">${ex(r.name)}</text>`;});
+    if(p.t&&o.orgX&&maxW>=(x>0?140:o.orgX+60)){const ox=x>0?Math.min(o.orgX,Math.round((side?sw+5:2)+String(p.n).length*o.fs*1.02+14)):o.orgX,av=maxW-ox-8,est=String(p.t).length*(o.fs-1.5)*.98;g+=`<text x="${x+ox}" y="${y-6}" font-size="${o.fs-1.5}" fill="currentColor" fill-opacity="${lose?.35:.62}" font-weight="500"${est>av?` textLength="${Math.max(20,Math.round(av))}" lengthAdjust="spacingAndGlyphs"`:''}>${ex(p.t)}</text>`;}};
+  rs.forEach((r,k)=>{const x0=k?o.nameW+(k-1)*o.colW:0;g+=`<text x="${k?x0+o.colW/2:o.nameW/2}" y="${Math.max(13,Math.round(o.fs*1.05))}" font-size="${o.fs-2}" text-anchor="middle" fill="currentColor" fill-opacity=".55" font-weight="700" letter-spacing=".08em">${ex(r.name)}</text>`;});
   let outs=[];
   rs[0].m.forEach((m,i)=>{const c=top+(2*i+1)*h;
     if(m.bye&&!(m.b&&m.r)){const p=m.b||m.r;ln(0,c,o.nameW,c);nm(p,0,c,o.nameW,m.b?'b':'r',false,true);g+=`<text x="${o.nameW-4}" y="${c+o.fs}" font-size="${o.fs-3}" text-anchor="end" fill="currentColor" fill-opacity=".5">부전승</text>`;outs.push(c);return;}
     const yb=c-h/2,yr=c+h/2;ln(0,yb,o.nameW,yb);ln(0,yr,o.nameW,yr);ln(o.nameW,yb,o.nameW,yr);
     nm(m.b,0,yb,o.nameW,'b',m.w==='r',m.w==='b');nm(m.r,0,yr,o.nameW,'r',m.w==='b',m.w==='r');outs.push(c);badge(o.nameW,c,0,i);});
   for(let k=1;k<=R;k++){const x0=o.nameW+(k-1)*o.colW,x1=x0+o.colW,nxt=[],r=rs[k];
-    if(k===R){const y=outs[0],f=rs[R-1].m[0],wp=f&&f.w?(f.w==='b'?f.b:f.r):null;if(wp){ln(x0,y,x1-10,y);nm(wp,x0,y,o.colW,null,false,true);g+=`<text x="${x0+4}" y="${y+o.fs+2}" font-size="${o.fs-3}" fill="${GD}" font-weight="800">우승</text>`;}break;}
+    if(k===R){const y=outs[0],f=rs[R-1].m[0],wp=f&&f.w?(f.w==='b'?f.b:f.r):null;if(wp){ln(x0,y,x1-10,y);nm(wp,x0+PD,y,o.colW-PD,null,false,true);g+=`<text x="${x0+PD+4}" y="${y+o.fs+2}" font-size="${o.fs-3}" fill="${GD}" font-weight="800">우승</text>`;}break;}
     for(let j=0;j<outs.length;j+=2){const ya=outs[j],yb=outs[j+1],m=r.m[j/2]||{};ln(x0,ya,x1,ya);ln(x0,yb,x1,yb);ln(x1,ya,x1,yb);
-      nm(m.b,x0,ya,o.colW,m.b?'b':null,m.w==='r',m.w==='b');nm(m.r,x0,yb,o.colW,m.r?'r':null,m.w==='b',m.w==='r');nxt.push((ya+yb)/2);badge(x1,(ya+yb)/2,k,j/2);}
+      nm(m.b,x0+PD,ya,o.colW-PD,m.b?'b':null,m.w==='r',m.w==='b');nm(m.r,x0+PD,yb,o.colW-PD,m.r?'r':null,m.w==='b',m.w==='r');nxt.push((ya+yb)/2);badge(x1,(ya+yb)/2,k,j/2);}
     outs=nxt;}
   return `<svg class="hdbr" viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;height:auto;display:block;font-family:inherit" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;}
 function drawDivHtml(d,q,mine){const hit=p=>drHit(p,q,mine),P=(p,cls)=>p?`<span class="dp ${cls||''} ${hit(p)?'hit':''}"><b>${esc(p.n)}</b>${p.t?`<small>${esc(p.t)}</small>`:''}</span>`:'<span class="dp tbd">—</span>';
-  if(d.kind==='t')return `<div class="drt drsvg">${hdBrSvg(d,d.ev==='겨루기'?{hit,h:44,fs:18,nameW:330,colW:150,orgX:190}:{hit})}</div>`;
+  if(d.kind==='t')return `<div class="drt drsvg">${hdBrSvg(d,d.ev==='겨루기'?{hit,fitW:820,h:44,fs:18,orgX:200}:{hit})}</div>`;
   return `<div class="drg">${d.groups.map((g,gi)=>`<div class="drgg">${d.groups.length>1?`<h4>${gi+1}조</h4>`:''}<ol>${g.map(p=>`<li class="${hit(p)?'hit':''}"><b>${esc(p.n)}</b>${p.t?` <small>${esc(p.t)}</small>`:''}${p.m?`<div class="small mute">${esc(p.m)}</div>`:''}</li>`).join('')}</ol></div>`).join('')}</div>`;}
 function drawList(cid){const X=(M.drawData||{})[cid];if(!X)return '';const rows=X.rows||[];if(!rows.length)return '<div class="empty">아직 올라온 대진표가 없습니다.</div>';
   /* v1.6.3 종목 단추 없이: 도장·선수 이름을 치면 모든 종목(공인 품새·격파·태권체조·팀 경연)에서 찾아 종목별로 */
