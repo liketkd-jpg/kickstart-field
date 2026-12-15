@@ -1491,7 +1491,7 @@ function bulkParse(wb,c){
     const A=XLSX.utils.sheet_to_json(wb.Sheets[sh],{header:1,defval:'',raw:true});if(!A.length)continue;
     const H=A[0].map(x=>String(x).replace(/[*★]/g,'').replace(/\(.*?\)/g,'').trim());
     const col=(...ks)=>{for(const k of ks){const i=H.findIndex(h=>h===k);if(i>=0)return i;}for(const k of ks){const i=H.findIndex(h=>h.startsWith(k));if(i>=0)return i;}return -1;};
-    const ix={name:col('이름'),gender:col('성별'),birth:col('생년월일'),org:col('소속'),kind:col('종목'),div:col('부별'),grade:col('학년'),team:col('팀 이름','팀이름','팀명'),tg:col('팀 성별','팀성별'),weight:col('체급'),kg:col('체중'),height:col('신장'),cls:col('실력조','실력 조')};
+    const ix={name:col('이름'),gender:col('성별'),birth:col('생년월일'),org:col('소속'),kind:col('종목'),div:col('부별'),grade:col('학년'),team:col('팀 이름','팀이름','팀명'),tg:col('팀 성별','팀성별'),weight:col('체급','실력 단계','실력단계','단계'),kg:col('체중'),height:col('신장'),cls:col('실력조','실력 조')};
     if(ix.name<0){errs.push([sh,1,'「이름」 칸을 찾지 못했습니다']);continue;}
     {const tk=meta.sp==='poomsae'?(meta.type==='태권체조'?'gym':meta.type==='팀대항 종합경연'?'team100':meta.type==='자유'?'freestyle':'recognized'):meta.sp;if(c.sports.includes(meta.sp)&&!offers(c,tk)){if(A.slice(1).some(r=>String(r[ix.name]||'').trim()&&!/\(예시\)/.test(r[ix.name])))errs.push([sh,'',`이 대회에는 ${(TABS[tk]||{}).n||{recognized:'공인 품새',freestyle:'자유 품새'}[tk]} 종목이 없습니다. 이 시트는 접수하지 않습니다`]);continue;}}
     if(!c.sports.includes(meta.sp)){if(A.slice(1).some(r=>String(r[ix.name]||'').trim()&&!/\(예시\)/.test(r[ix.name])))errs.push([sh,'',`이 대회에는 ${SPORTS[meta.sp].n} 종목이 없습니다. 이 시트는 접수하지 않습니다`]);continue;}
