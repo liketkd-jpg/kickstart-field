@@ -4412,7 +4412,14 @@ async function token(){if(!A)return null;if(Date.now()<A.x-60000)return A.t;
 function dsgSync(c){try{const d=c&&c.fee&&c.fee.design;if(!d||!d.ev)return;const aw={};Object.entries(d.ev).forEach(([k,v])=>{if(v&&v.award)aw[k]=v.award===3?3:4;});const sv=g0('saveSettings'),SET=g0('SET');if(sv&&SET)sv({...SET(),awardN:aw,dsgComp:c.id});}catch(e){}}
 async function comps(){const sp=sport();const L=await call('/rest/v1/comps?select=id,name,date,deadline,sports,fee&order=date.desc',{headers:H()});return (L||[]).filter(c=>(c.sports||[]).includes(sp));}
 async function roster(comp){const t=await token();if(!t)throw new Error('로그인이 필요합니다');
-  return await call('/rest/v1/rpc/get_roster',{method:'POST',headers:H(t),body:JSON.stringify({p_comp:comp,p_sport:sport()})})||[];}
+  const E=await call('/rest/v1/rpc/get_roster',{method:'POST',headers:H(t),body:JSON.stringify({p_comp:comp,p_sport:sport()})})||[];
+  /* v1.8.88 홈페이지에서 겨루기 대진을 추첨해 올렸으면: 그 조 이름(부문)·순서 그대로 (지도자에게 공개한 대진표와 같게) */
+  if(sport()==='kyorugi'&&E.length&&E[0].id){try{const R=await call(`/rest/v1/draws?comp_id=eq.${comp}&sport=eq.kyorugi&select=data`,{headers:H(t)});const D=R&&R[0]&&R[0].data;
+    if(D&&D.home&&D.map&&Array.isArray(D.divs)){const nm={};D.divs.forEach(d=>{(nm[d.gi]=nm[d.gi]||[]).push(d);});
+      const divOf=(gi,pos)=>{let n=0;for(const d of (nm[gi]||[]).sort((a,b)=>a.pi-b.pi)){if(pos<=n+d.n)return String(d.name||'').replace(/^겨루기\s+/,'');n+=d.n;}return '';};
+      let hit=0;E.forEach(e=>{const m=D.map[e.id];if(m){e._div=divOf(m[0],m[1]);e._ord=m[0]*10000+m[1];if(e._div)hit++;}else e._ord=1e9;});
+      if(hit){E.sort((a,b)=>a._ord-b._ord);E._home=hit;}}}catch(e){}}
+  return E;}
 /* 접수 홈페이지의 엑셀 내보내기와 같은 모양 (각 앱 불러오기 형식) */
 /* 나라 칸을 맨 뒤에 붙임 (nat.js 가 읽어 국기에 씀) */
 function rows(sp,E){const R=rows0(sp,E);if(E.some(e=>e.f&&e.f.cls)){R[0]=[...R[0],'실력조'];E.forEach((e,i)=>{if(R[i+1])R[i+1]=[...R[i+1],(e.f&&e.f.cls)||''];});}const nat=e=>[...new Set(e.athletes.map(a=>a.country||(e.coach&&e.coach.country)||'').filter(Boolean))].join(',');
@@ -4421,7 +4428,7 @@ function rows0(sp,E){
   const org=e=>(e.athletes[0]&&e.athletes[0].org)||e.coach.org||'',names=e=>e.athletes.map(a=>a.name).join(',');
   if(sp==='poomsae')return [['번호','이름','소속','지도자','부별','학년','성별','공인/자유','종목','팀원'],...E.map((e,i)=>{const A=e.athletes,g=new Set(A.map(a=>a.gender)),team=A.length>1;
     return [i+1,team?(e.f.team||names(e)):A[0].name,org(e),e.coach.name||'',e.f.div||'',e.f.grade||'',/체조|종합/.test(e.f.type||'')&&e.f.tg?({혼합:'혼성',남:'남',여:'여'}[e.f.tg]||'혼성'):g.size>1?'혼성':A[0].gender,e.f.type||'공인',/체조|종합/.test(e.f.type||'')?'단체':(e.f.kind||'개인'),team?names(e):''];})];
-  if(sp==='kyorugi')return [['번호','이름','소속','지도자','부별','학년','성별','체급'],...E.map((e,i)=>{const a=e.athletes[0];return [i+1,a.name,org(e),e.coach.name||'',e.f.div||'',e.f.grade||'',a.gender,e.f.weight||''];})];
+  if(sp==='kyorugi'){const hd=E.some(e=>e._div);return [['번호','이름','소속','지도자','부별','학년','성별','체급',...(hd?['부문']:[])],...E.map((e,i)=>{const a=e.athletes[0];return [i+1,a.name,org(e),e.coach.name||'',e.f.div||'',e.f.grade||'',a.gender,e.f.weight||'',...(hd?[e._div||'']:[])];})];}
   return [['이름','종목','성별','부별','소속','지도자','체중(kg)','신장(cm)','팀원','부문'],...E.map(e=>{const team=e.f.ev==='기술격파 단체전';
     return [team?`${org(e)} 팀`:e.athletes[0].name,e.f.ev||'',team?'':e.athletes[0].gender,e.f.div||'',org(e),e.coach.name||'',e.f.weight||'',e.f.height||'',team?names(e):'',''];})];
 }
@@ -4489,6 +4496,7 @@ function draw(){if(!BOX)return;const sp=sport();let b='';
   else if(S.step==='preview'){const E=S.E||[],paid=E.filter(e=>e.status==='paid').length,use=S.paidOnly?E.filter(e=>e.status==='paid'):E,n=use.reduce((s,e)=>s+e.athletes.length,0);
     b=`<p><b>${esc(S.comp.name)}</b><br><span class="small muted">${esc(S.comp.date)}</span></p>
       ${E.length?`<div class="rgk"><div><b>${E.length}</b><span>${SP[sp]} 접수</span></div><div><b>${paid}</b><span>입금 확인</span></div><div><b>${E.length-paid}</b><span>입금 전</span></div></div>
+      ${E._home?`<p class="small" style="background:#EAF7EF;border:1px solid #8FD9AE;border-radius:10px;padding:8px 10px;margin:6px 0">🎲 <b>홈페이지에서 추첨한 대진</b>이 있습니다 (${E._home}명). 그 조 이름과 순서 그대로 가져옵니다 — 지도자에게 공개한 대진표와 같습니다.</p>`:''}
       <label class="rgchk"><input type="checkbox" data-rgact="paidOnly" ${S.paidOnly?'checked':''}> 입금 확인된 접수만 가져오기</label>
       ${(()=>{const need=use.filter(e=>/^(자유|태권체조|팀대항 종합경연)$/.test((e.f&&e.f.type)||'')),got=use.filter(e=>e.music&&e.music.path);return sp==='poomsae'&&(need.length||got.length)?`<p class="small">🎵 음원 <b>${got.length}/${need.length}곡</b> 제출됨 · ${S.mode==='music'?'「음원 받기」를 누르면':'가져올 때'} 이 노트북 음악 폴더에 함께 담아 팀(선수) 순서에 바로 틀 수 있습니다.</p>`:'';})()}
       ${S.prog?`<p class="small"><b>${esc(S.prog)}</b></p>`:''}
