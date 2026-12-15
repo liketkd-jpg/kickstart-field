@@ -1522,6 +1522,8 @@ function bulkParse(wb,c){
       else if(meta.sp==='kyorugi'){const w=kyLv(c)?normLv(g('weight')):kyByGrade(c)?'':String(g('weight')||'').trim();if(!w&&kyLv(c)){errs.push([sh,ri,`${nm}: 실력 단계(1~4단계)를 골라 주세요`]);continue;}if(!w&&!kyByGrade(c)){errs.push([sh,ri,`${nm}: 체급을 골라 주세요`]);continue;}
         if(!KY_DIV.includes(div)){errs.push([sh,ri,`${nm}: 「${div}」는 겨루기 부별 목록에 없습니다`]);continue;}
         if(div==='초등부'&&!kyKey(div,grade,p.gender)){errs.push([sh,ri,`${nm}: 초등부는 학년을 적어 주세요 (체급이 저·중·고학년마다 다릅니다)`]);continue;}
+        /* 학년별 대회는 체급 점검을 하지 않음 (실력 단계면 「1단계」~「4단계」를 그대로 담음) */
+        if(kyByGrade(c)){if(div==='초등부'&&!grade){errs.push([sh,ri,`${nm}: 초등부는 학년을 적어 주세요`]);continue;}ents.push({sp:'kyorugi',f:{div,grade,...(kyLv(c)?{weight:w}:{}),...(cls?{cls}:{})},P:[p],rows:[ri],sh});continue;}
         const WL=kyW(div,grade,p.gender),wn=kyNorm(w);if(!WL.some(x=>x.v===wn)){errs.push([sh,ri,`${nm}: ${div}${div==='초등부'?' '+grade:''} ${p.gender}자에는 「${w}」 체급이 없습니다 (${WL.map(x=>x.v).join('·')})`]);continue;}
         ents.push({sp:'kyorugi',f:{div,grade,weight:wn,...(cls?{cls}:{})},P:[p],rows:[ri],sh});}
       else if(meta.sp==='hero'){if(!HR_DIV.includes(div)){errs.push([sh,ri,`${nm}: 「${div}」는 태권 히어로 부별 목록에 없습니다 (${HR_DIV.join('·')})`]);continue;}
@@ -4794,7 +4796,7 @@ document.addEventListener('change',e=>{
   if(on==='ef'&&t.dataset.k==='div'&&(UI.tab==='poomsae'||TABS[UI.tab].type)){const a=D().athletes.find(x=>x.id===UI.pick)||{},kid=t.value==='유치부',g=UI.form.grade||'';
     const sv=/^실버/.test(t.value),sg=silverDiv(a.birth);
     UI.form={...UI.form,div:t.value,grade:kid?(KID_AGE.includes(g)||g==='통합'?g:kidAge(a.birth)):sv?(SV_GRADE.includes(g)?g:sg?sg.replace('실버','실버 ').replace('부',''):'통합'):(KID_AGE.includes(g)||SV_GRADE.slice(0,2).includes(g)?'':g)};render();return;}
-  if(on==='ef'){UI.form={...UI.form,[t.dataset.k]:t.value};if((t.dataset.k==='div'||t.dataset.k==='grade')&&UI.tab==='kyorugi'){const a=D().athletes.find(x=>x.id===UI.pick)||{};const WL=kyW(UI.form.div,UI.form.grade,a.gender);if(!WL.some(x=>x.v===UI.form.weight))UI.form.weight=kyGuess(WL,a.weight);}
+  if(on==='ef'){UI.form={...UI.form,[t.dataset.k]:t.value};if((t.dataset.k==='div'||t.dataset.k==='grade')&&UI.tab==='kyorugi'&&!kyByGrade(D().comps.find(x=>x.id===route().slice(6)))){const a=D().athletes.find(x=>x.id===UI.pick)||{};const WL=kyW(UI.form.div,UI.form.grade,a.gender);if(!WL.some(x=>x.v===UI.form.weight))UI.form.weight=kyGuess(WL,a.weight);}
     if(t.dataset.k==='type'&&isTeamT(t.value))UI.form.kind='단체';
     if(t.dataset.k==='ev'){const ev=GP_EV.find(x=>x.n===t.value);if((ev.k==='power'||ev.k==='team')&&!['대학부',...GP_LV].includes(UI.form.div))UI.form.div='대학부';}
     UI.err='';render();}
