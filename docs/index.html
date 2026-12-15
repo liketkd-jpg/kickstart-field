@@ -1121,7 +1121,8 @@ function hdBrSvg(d,o){o=Object.assign({h:30,nameW:190,colW:96,fs:12.5,hit:()=>fa
   const nm=(p,x,y,maxW,side,lose,win)=>{if(!p){g+=`<text x="${x+10}" y="${y-6}" font-size="${o.fs-1.5}" fill="currentColor" fill-opacity=".35">—</text>`;return;}
     const hit=o.hit(p),sw=o.fs+3;if(side)g+=`<rect x="${x}" y="${y-o.fs-5}" width="${sw}" height="${sw}" rx="3" fill="${side==='b'?BL:RD}"/><text x="${x+sw/2}" y="${y-7.5}" font-size="${o.fs-3}" text-anchor="middle" fill="#fff" font-weight="800">${side==='b'?'청':'홍'}</text>`;
     g+=`<text x="${x+(side?sw+5:2)}" y="${y-6}" font-size="${o.fs}" fill="${hit?GD:'currentColor'}" fill-opacity="${lose?.42:1}" font-weight="${win||hit?800:600}">${ex(p.n)}${p.t&&maxW>120&&!(o.orgX&&maxW>=o.orgX+60)?`<tspan font-size="${o.fs-2.5}" font-weight="400" fill-opacity=".6" dx="5">${ex(p.t)}</tspan>`:''}</text>`;
-    if(p.t&&o.orgX&&maxW>=o.orgX+60)g+=`<text x="${x+o.orgX}" y="${y-6}" font-size="${o.fs-1.5}" fill="currentColor" fill-opacity="${lose?.35:.62}" font-weight="500">${ex(p.t)}</text>`;};
+    /* 도장 이름이 칸보다 길면 글자 폭을 줄여 칸 안에 맞춤 (잘리지 않게) */
+    if(p.t&&o.orgX&&maxW>=o.orgX+60){const ox=x>0?Math.min(o.orgX,Math.round((side?sw+5:2)+String(p.n).length*o.fs*1.02+14)):o.orgX,av=maxW-ox-8,est=String(p.t).length*(o.fs-1.5)*.98;g+=`<text x="${x+ox}" y="${y-6}" font-size="${o.fs-1.5}" fill="currentColor" fill-opacity="${lose?.35:.62}" font-weight="500"${est>av?` textLength="${Math.max(20,Math.round(av))}" lengthAdjust="spacingAndGlyphs"`:''}>${ex(p.t)}</text>`;}};
   rs.forEach((r,k)=>{const x0=k?o.nameW+(k-1)*o.colW:0;g+=`<text x="${k?x0+o.colW/2:o.nameW/2}" y="13" font-size="${o.fs-2}" text-anchor="middle" fill="currentColor" fill-opacity=".55" font-weight="700" letter-spacing=".08em">${ex(r.name)}</text>`;});
   let outs=[];
   rs[0].m.forEach((m,i)=>{const c=top+(2*i+1)*h;
