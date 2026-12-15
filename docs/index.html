@@ -1115,7 +1115,8 @@ function drHit(p,q,mine){if(!p)return false;if(mine&&mine.has(p.n))return true;r
 /* 토너먼트 대진표를 거미줄(계단) 모양 SVG로 — 지도자 화면·관리자 화면·PDF 공통 */
 function hdBrSvg(d,o){o=Object.assign({h:30,nameW:190,colW:96,fs:12.5,hit:()=>false},o||{});const rs=d.rounds||[];if(!rs.length)return '';
   if(o.fitW){const L=rs.length-1;o.nameW=L?Math.max(320,Math.round(o.fitW*.56)):o.fitW-8;o.colW=L?Math.floor((o.fitW-8-o.nameW)/L):0;}
-  const R=rs.length,M1=rs[0].m.length,top=22,h=o.h,H=top+M1*2*h+6,W=o.nameW+(R-1)*o.colW+8+((rs[R-1].m[0]||{}).w?o.colW:0),BL='#2F6BE0',RD='#D9343A',GD='#C9A45A';
+  const NO=d.nos||null,bw=Math.round(o.fs*2.3),badge=(x,y,k,i)=>{const n=NO&&NO[k+'_'+i];if(!n)return;g+=`<rect x="${x+5}" y="${y-o.fs*.72}" width="${bw}" height="${Math.round(o.fs*1.44)}" rx="${o.fs*.72}" fill="#111827"/><text x="${x+5+bw/2}" y="${y+o.fs*.36}" font-size="${o.fs-2}" text-anchor="middle" fill="#fff" font-weight="800">${n}</text>`;};
+  const R=rs.length,M1=rs[0].m.length,top=22,h=o.h,H=top+M1*2*h+6,W=o.nameW+(R-1)*o.colW+8+((rs[R-1].m[0]||{}).w?o.colW:0)+(NO?bw+10:0),BL='#2F6BE0',RD='#D9343A',GD='#C9A45A';
   const ex=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
   let g='';const ln=(x1,y1,x2,y2)=>{g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-opacity=".38" stroke-width="1.3"/>`;};
   const nm=(p,x,y,maxW,side,lose,win)=>{if(!p){g+=`<text x="${x+10}" y="${y-6}" font-size="${o.fs-1.5}" fill="currentColor" fill-opacity=".35">—</text>`;return;}
@@ -1128,11 +1129,11 @@ function hdBrSvg(d,o){o=Object.assign({h:30,nameW:190,colW:96,fs:12.5,hit:()=>fa
   rs[0].m.forEach((m,i)=>{const c=top+(2*i+1)*h;
     if(m.bye&&!(m.b&&m.r)){const p=m.b||m.r;ln(0,c,o.nameW,c);nm(p,0,c,o.nameW,m.b?'b':'r',false,true);g+=`<text x="${o.nameW-4}" y="${c+o.fs}" font-size="${o.fs-3}" text-anchor="end" fill="currentColor" fill-opacity=".5">부전승</text>`;outs.push(c);return;}
     const yb=c-h/2,yr=c+h/2;ln(0,yb,o.nameW,yb);ln(0,yr,o.nameW,yr);ln(o.nameW,yb,o.nameW,yr);
-    nm(m.b,0,yb,o.nameW,'b',m.w==='r',m.w==='b');nm(m.r,0,yr,o.nameW,'r',m.w==='b',m.w==='r');outs.push(c);});
+    nm(m.b,0,yb,o.nameW,'b',m.w==='r',m.w==='b');nm(m.r,0,yr,o.nameW,'r',m.w==='b',m.w==='r');outs.push(c);badge(o.nameW,c,0,i);});
   for(let k=1;k<=R;k++){const x0=o.nameW+(k-1)*o.colW,x1=x0+o.colW,nxt=[],r=rs[k];
     if(k===R){const y=outs[0],f=rs[R-1].m[0],wp=f&&f.w?(f.w==='b'?f.b:f.r):null;if(wp){ln(x0,y,x1-10,y);nm(wp,x0,y,o.colW,null,false,true);g+=`<text x="${x0+4}" y="${y+o.fs+2}" font-size="${o.fs-3}" fill="${GD}" font-weight="800">우승</text>`;}break;}
     for(let j=0;j<outs.length;j+=2){const ya=outs[j],yb=outs[j+1],m=r.m[j/2]||{};ln(x0,ya,x1,ya);ln(x0,yb,x1,yb);ln(x1,ya,x1,yb);
-      nm(m.b,x0,ya,o.colW,m.b?'b':null,m.w==='r',m.w==='b');nm(m.r,x0,yb,o.colW,m.r?'r':null,m.w==='b',m.w==='r');nxt.push((ya+yb)/2);}
+      nm(m.b,x0,ya,o.colW,m.b?'b':null,m.w==='r',m.w==='b');nm(m.r,x0,yb,o.colW,m.r?'r':null,m.w==='b',m.w==='r');nxt.push((ya+yb)/2);badge(x1,(ya+yb)/2,k,j/2);}
     outs=nxt;}
   return `<svg class="hdbr" viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;height:auto;display:block;font-family:inherit" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;}
 function drawDivHtml(d,q,mine){const hit=p=>drHit(p,q,mine),P=(p,cls)=>p?`<span class="dp ${cls||''} ${hit(p)?'hit':''}"><b>${esc(p.n)}</b>${p.t?`<small>${esc(p.t)}</small>`:''}</span>`:'<span class="dp tbd">—</span>';
@@ -1141,7 +1142,7 @@ function drawDivHtml(d,q,mine){const hit=p=>drHit(p,q,mine),P=(p,cls)=>p?`<span 
 function drawList(cid){const X=(M.drawData||{})[cid];if(!X)return '';const rows=X.rows||[];if(!rows.length)return '<div class="empty">아직 올라온 대진표가 없습니다.</div>';
   /* v1.6.3 종목 단추 없이: 도장·선수 이름을 치면 모든 종목(공인 품새·격파·태권체조·팀 경연)에서 찾아 종목별로 */
   const q=drN(UI.drQ);if(!q)return `<div class="empty">도장 이름이나 선수 이름을 치면 모든 종목에서 그 선수가 들어 있는 부문이 나옵니다.</div>`;
-  const all=[];rows.forEach(r=>(r.data.divs||[]).forEach(d=>all.push({...d,ev:d.ev||hdEvGroup(d.name)})));
+  const all=[];rows.forEach(r=>(r.data.divs||[]).forEach(d=>all.push({...d,ev:d.ev||hdEvGroup(d.name)})));hdKyNos(all);
   const hits=all.filter(d=>{const ps=d.kind==='t'?d.rounds.flatMap(r=>r.m.flatMap(m=>[m.b,m.r])):d.groups.flat();return ps.some(p=>drHit(p,q,null))||drN(d.name).includes(q);});
   if(!hits.length)return '<div class="empty">찾는 도장·선수가 없습니다. 글자를 줄여서 다시 찾아 보세요.</div>';
   const evs=[...new Set(hits.map(d=>d.ev))].sort((a,b)=>hdEvRank(a)-hdEvRank(b));
@@ -2182,7 +2183,15 @@ function hdApplyRows(c,sport,rows){const P=hdPub(c,sport);if(!P||!P.data||!P.dat
   const gn=P.data.gn||[];
   return [[...rows[0],'추첨',...(gn.length?['추첨부문']:[])],...body.map(x=>[...x.r,x.m?x.m[1]:'',...(gn.length?[x.m?gn[x.m[0]]||'':'']:[])])];}
 /* 화면·PDF용: 종목 앱 상관없이 종목 차례로 모은 부문 목록 */
-function hdAllDivs(c){const R=HD.res[c.id];let L=[];
+/* v1.8.89 겨루기 대회 전체 경기 번호 — 경기장 겨루기 앱(gNos)과 똑같은 규칙: 조 이름 순 · 큰 라운드부터(4강 → 결승) · 부전승 번호 없음 · 왕중왕전은 뒤에 */
+function hdKyNos(L){const K=L.filter(d=>d.ev==='겨루기'&&d.kind==='t'&&d.rounds);if(!K.length)return L;const nk=d=>String(d.name||'').replace(/^겨루기\s+/,'').replace(/^\d{1,3}\s+/,'');
+  const S=[...K].sort((a,b)=>nk(a).localeCompare(nk(b),'ko',{numeric:true}));let n=0;
+  for(const king of [false,true]){const items=[];S.filter(d=>/^왕중왕/.test(nk(d))===king).forEach((d,di)=>{const rs=d.rounds,R=rs.length,C=[];d.nos={};
+      rs.forEach((r,k)=>{C[k]=r.m.map((m,i)=>{let ca,cb;if(!k){ca=m.b?1:0;cb=m.r?1:0;}else{const A=C[k-1][2*i],B=C[k-1][2*i+1];ca=A?A[0]+A[1]:0;cb=B?B[0]+B[1]:0;}if(ca>0&&cb>0)items.push({d,k,i,size:2**(R-k),di});return [ca,cb];});});});
+    items.sort((a,b)=>b.size-a.size||a.di-b.di||a.i-b.i).forEach(x=>{x.d.nos[x.k+'_'+x.i]=++n;});}
+  return L;}
+function hdAllDivs(c){return hdKyNos(hdAllDivs0(c));}
+function hdAllDivs0(c){const R=HD.res[c.id];let L=[];
   if(R)hdSports(c).forEach(sp=>{if(R[sp])L.push(...hdData(R[sp]).divs.map(d=>({...d,sp})));});
   else [...new Set(hdSports(c).concat(c.sports.filter(s=>s==='kyorugi')))].forEach(sp=>{const P=hdPub(c,sp);if(P&&P.data&&P.data.divs)L.push(...P.data.divs.map(d=>({...d,ev:d.ev||hdEvGroup(d.name)})));});
   return L.map((d,i)=>({...d,i})).sort((a,b)=>hdEvRank(a.ev)-hdEvRank(b.ev)||a.i-b.i);}
