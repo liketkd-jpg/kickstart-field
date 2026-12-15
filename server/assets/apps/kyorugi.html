@@ -945,10 +945,12 @@ const isLater=d=>!!(d&&(SET().later||{})[d.id]);
 const KC=()=>window.KS_CLAIM&&KS_CLAIM.shared()?KS_CLAIM:null;
 function courtSeq(){
   const mode=SET().order==='div'?'div':'round',out=[],kc=KC();
-  S.divs.forEach((d,di)=>{if(kc&&kc.lockedBy(d.name))return;const lt=isLater(d)?1:0,own=kc?(kc.mine(d.name)?0:1):0,kg=/^왕중왕/.test(d.name)?1:0;allMatchesOf(d).forEach(m=>out.push({...m,di,lt,own,kg}));});
+  /* v1.8.90 본부가 조마다 기본 코트를 정해 보냈으면: 이 코트가 잡은 조 → 이 코트 배정 조 → 다른 코트 배정 조 (배정 조를 먼저 다 끝냄) */
+  const IN=(window.KS_COURT&&KS_COURT.inbox&&KS_COURT.inbox())||null,AS=kc&&kc.shared&&kc.shared()&&IN&&IN.shared&&IN.assign&&typeof IN.assign==='object'?IN.assign:null,me=AS&&kc.court?kc.court():'';
+  S.divs.forEach((d,di)=>{if(kc&&kc.lockedBy(d.name))return;const lt=isLater(d)?1:0,own=kc?(kc.mine(d.name)?0:AS?(AS[d.name]===me?1:2):1):0,kg=/^왕중왕/.test(d.name)?1:0;allMatchesOf(d).forEach(m=>out.push({...m,di,lt,own,kg}));});
   /* v1.8.80 「⏸ 나중에」 체급은 같은 라운드(체급별 진행이면 전체)의 맨 뒤로 */
   /* 왕중왕전은 조별 경기를 모두 마친 뒤에 */
-  out.sort(mode==='round'?(a,b)=>a.kg-b.kg||b.size-a.size||a.own-b.own||a.lt-b.lt||a.di-b.di||a.no-b.no:(a,b)=>a.kg-b.kg||a.own-b.own||a.lt-b.lt||a.di-b.di||a.no-b.no);
+  out.sort(mode==='round'?(a,b)=>a.kg-b.kg||(AS?a.own-b.own:0)||b.size-a.size||a.own-b.own||a.lt-b.lt||a.di-b.di||a.no-b.no:(a,b)=>a.kg-b.kg||a.own-b.own||a.lt-b.lt||a.di-b.di||a.no-b.no);
   out.forEach((m,i)=>m.seq=i+1);return out;
 }
 const stageName=(m,mode)=>mode==='div'?m.divName:m.rn;

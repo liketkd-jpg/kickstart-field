@@ -2245,7 +2245,7 @@ let P=clone(DEF),G={},UNDO=[],REDO=[],DB=null,DL=null,saveT=null,myRev='',OPEN=f
 /* v1.4.84 홈페이지 추첨 순서가 담긴 명단(「추첨」 칸)이면 그 순서 그대로 보내고, 코트에서 다시 추첨하지 못하게 */
 const HOMEDRAW=()=>!!(P.roster.length&&P.roster.every(r=>r.drawNo>0));
 const ISLIVE=()=>{try{return !!(window.KS_MODE&&KS_MODE.get().mode==='live');}catch(e){return false;}};
-const SEND={open:false,sim:false,gev:'comp',speed:30,res:{},busy:false,simOn:null};let COURTS={};
+const SEND={open:false,sim:false,kyAll:true,gev:'comp',speed:30,res:{},busy:false,simOn:null};let COURTS={};
 const L8='ABCDEFGH';
 const GEV=[['air','체공 도약 격파'],['vert','수직축 회전 격파'],['horz','수평축 회전 격파'],['comp','종합 격파'],['hjump','높이 뛰어차기'],['cbk','제자리 연속 뒤 후려차기'],['fist','주먹 격파'],['foot','발 격파']];
 const appOf=e=>/격파|종합경연/.test(e)?'gyeokpa':/겨루기/.test(e)?'kyorugi':'poomsae';   /* 요강: 팀 종합경연은 격파 단일 종목 → 격파 앱 「기술격파 단체전」 */
@@ -2434,7 +2434,7 @@ function rowsFromSheet(rows,opt){const std=(opt&&opt.std)||'';
     const mem=col(o,/^(팀원|선수명단)$/),tn=col(o,/^(팀명|팀|팀이름)$/),kind=/복식|단체|페어/.test(kindRaw)?kindRaw:'';
     const g0=col(o,/^(조|실력|조구분|등급|레벨|실력조)$/),gm=/^([A-Za-z])\s*조?$/.exec(g0),s0=col(o,/^성별$/);
     const r={ev,div,grp:dv.merge?'':(gm?gm[1].toUpperCase()+'조':g0),sex:/^(남|M$|male)/i.test(s0)?'남':/^(여|F$|W$|female)/i.test(s0)?'여':s0,
-      name:name0,dojang:col(o,/^(도장|소속|도장명|단체|소속도장)$/),cnt:Number(col(o,/^(인원|팀인원|인원수)$/))||0,drawNo:Number(col(o,/^(추첨|추첨번호)$/))||0,hdDiv:col(o,/^(추첨부문)$/),plC:col(o,/^(편성코트)$/).toUpperCase(),plN:Number(col(o,/^(편성순서)$/))||0,...(mem&&kind?{mem}:{})};
+      name:name0,dojang:col(o,/^(도장|소속|도장명|단체|소속도장)$/),cnt:Number(col(o,/^(인원|팀인원|인원수)$/))||0,drawNo:Number(col(o,/^(추첨|추첨번호)$/))||0,hdDiv:col(o,/^(추첨부문)$/),gr,wt:col(o,/^(체급|실력 단계|실력단계|단계)$/),plC:col(o,/^(편성코트)$/).toUpperCase(),plN:Number(col(o,/^(편성순서)$/))||0,...(mem&&kind?{mem}:{})};
     if(/^실버|^유치부 통합/.test(r.div))r.sex=''; /* v1.5.5 실버부는 남녀 통합 */
     /* v1.7.32 품새 복식전·단체전 부 (대한태권도협회 품새 경기규칙 제6조): 공인 = 초등 저학년(1~3)·고학년(4~6) · 중등부 · 고등부 · 대학부 · 자유 = 초등 고학년 · 중등 · 고등 · 일반 */
     if(kind&&!isTeam(ev)&&!/격파/.test(ev)&&!r.hdDiv){const d=r.div,g=+((/(\d)/.exec(gr)||/(\d)/.exec(d)||[])[1]||0);
@@ -2695,6 +2695,7 @@ function bind(r){
     if(el.dataset.p==='afile'){const f=el.files&&el.files[0];el.value='';if(f)importAssoc(f);return;}
     if(el.dataset.p==='gev'){SEND.gev=el.value;return;}
     if(el.dataset.p==='simChk'){SEND.sim=el.checked;draw();return;}
+    if(el.dataset.p==='kyAll'){SEND.kyAll=el.checked;draw();return;}
     const f=el.dataset.f;if(!f)return;
     if((f==='courts'||f==='cev')&&P.homeLanes&&P.roster.length&&!confirm('홈페이지에서 정한 대회 편성(코트·순서)이 자동 배정으로 바뀝니다. 계속할까요?\n(↩ 홈페이지 편성으로 되돌리기로 다시 돌아올 수 있습니다)')){draw();return;}
     if(f==='courts'){const n=Number(el.value)||5;commit(()=>{P.courts=n;if(P.roster.length)plan(recommendEv());});if(P.roster.length)toast(`${n}코트로 다시 추천했습니다 (↶ 되돌리기 가능)`);}
@@ -2767,6 +2768,12 @@ function rowsFor(app,list){
   list.forEach(({it,k})=>{const dn=divName(it,k),ev=it.g.ev,team=isTeam(ev),t=/시범|종합/.test(ev)?'팀대항 종합경연':/체조/.test(ev)?'태권체조':/자유/.test(ev)?'자유':'공인';
     it.g.members.forEach(ri=>{const r=P.roster[ri];R.push([r.name||'',team?'혼성':it.g.kind?(it.g.sex||r.sex||'혼성'):(r.sex||'남'),'',r.dojang||'',r.div||it.g.div,t,team?'단체':(it.g.kind||'개인'),r.mem||'',dn]);});});
   return R;}
+/* v1.8.90 겨루기도 본부에서 코트로 — 홈페이지 추첨 부문 이름·순서 그대로 (경기 번호가 홈페이지 대진표와 같게) */
+function kyRows(list){const R=[['이름','성별','생년','나이','소속','지도자','부별','학년','체급','공인/자유','종목','팀원','부문']];
+  list.forEach(({it,k})=>{const ms=it.g.members.slice().sort((a,b)=>((P.roster[a]||{}).drawNo||1e6)-((P.roster[b]||{}).drawNo||1e6)||a-b);
+    const hd=(P.roster[ms[0]]||{}).hdDiv,dn=hd?String(hd).replace(/^겨루기\s+/,'').trim():divName(it,k).replace(/^\d{1,3}\s+/,'').replace(/^겨루기\s+/,'');
+    ms.forEach(ri=>{const r=P.roster[ri]||{};R.push([r.name||'',r.sex||'','','',r.dojang||'','',r.div||it.g.div,r.gr||'',r.wt||'','','','',dn]);});});
+  return R;}
 function sendHtml(TL){
   const lanes=TL.map((x,i)=>({x,i,L:L8[i]||'',apps:laneApps(x)}));
   const st=L=>{const c=Object.values(COURTS).find(c=>c.court===L);return c?(c.online?'<span class="chip ok"><i class="dot"></i>연결됨</span>':'<span class="chip bad"><i class="dot"></i>끊김</span>'):'<span class="chip">못 찾음</span>';};
@@ -2778,6 +2785,7 @@ function sendHtml(TL){
         <td>${x.items.length?Object.entries(apps).map(([a,l])=>`<span class="chip">${APPN[a]} ${l.length}부문 · ${l.reduce((s,y)=>s+y.it.g.units,0)}${l.some(y=>isTeam(y.it.g.ev))?'팀·명':'명'}</span>`).join(' '):'<span class="small muted">비어 있음</span>'}</td>
         <td>${L?st(L):'<span class="chip warn">A~H 8코트까지만</span>'}</td><td class="small">${esc(SEND.res[L]||'')}</td></tr>`).join('')}</table></div>
     <div class="opt"><label>개인 격파 세부 종목 <span class="small muted">(엑셀에 세부 종목이 없는 선수만)</span> <select data-p="gev">${GEV.map(([k,l])=>`<option value="${k}" ${SEND.gev===k?'selected':''}>${l}</option>`).join('')}</select></label>
+      ${TL.some(x=>laneApps(x).kyorugi)?`<label><input type="checkbox" data-p="kyAll" ${SEND.kyAll?'checked':''}> 🥊 겨루기는 <b>모든 코트에 같은 명단</b> (코트마다 조를 골라 진행 · 본부가 조 잠금 · 경기 번호가 홈페이지 대진표와 같음)</label>`:''}
       ${ISLIVE()?'':`<label><input type="checkbox" data-p="simChk" ${SEND.sim?'checked':''}> 🧪 가상 경기용 (시험용 · 코트 노트북이 묻지 않고 명단을 바꾸고 점수·결과를 지움)</label>`}</div>
     ${SEND.sim&&!ISLIVE()?'<div class="alert warn" style="font-size:13.5px">가상 경기용으로 보내면 받는 코트 노트북의 지금 명단·점수가 바로 지워집니다. 실제 대회 중인 노트북에는 보내지 마세요.</div>':'<span class="small muted">일반으로 보내면 코트 노트북 운영석에 「본부에서 명단이 왔습니다」가 뜨고, 그 노트북에서 「명단 가져오기」를 눌러야 들어갑니다.</span>'}
     <div class="row"><button class="btn primary" data-p="sendGo" ${SEND.busy?'disabled':''}>${SEND.busy?'보내는 중…':`📡 ${SEND.sim&&!ISLIVE()?'가상 경기용으로 ':''}모든 코트로 보내기`}</button></div>
@@ -2791,12 +2799,23 @@ async function postJ(url,body){const r=await fetch(url,{method:'POST',headers:{'
 async function sendAll(){P.lanes=(P.lanes||[]).map(lateOrder);
   if(!(window.KS_FIELD&&KS_FIELD.status))return toast('코트로 보내기는 현장 모드(본부 노트북 프로그램)에서만 됩니다');
   SEND.busy=true;SEND.res={};draw();const TL=timeline();let ok=0,bad=0;const SENT={};
-  for(let i=0;i<TL.length&&i<8;i++){const L=L8[i],apps=laneApps(TL[i]);const out=[];
-    for(const [app,list] of Object.entries(apps)){
-      if(app==='kyorugi'){out.push('겨루기 ✕ (아직 지원 안 함)');bad++;continue;}
+  const KYALL=TL.slice(0,8).flatMap(x=>laneApps(x).kyorugi||[]),kyShared=SEND.kyAll&&KYALL.length>0;
+  const KYN=new Set(),nLanes=Math.min(8,TL.length),KYAS={};
+  /* 겨루기 공용: 조마다 운영표 코트를 「기본 코트」로 함께 보냄 → 코트는 자기 조를 먼저, 다른 조도 골라서 먼저 할 수 있음 */
+  if(kyShared)TL.slice(0,8).forEach((x,i)=>{const l=laneApps(x).kyorugi;if(l){const R=kyRows(l);R.slice(1).forEach(r=>{KYAS[r[12]]=L8[i];});}});
+  for(let i=0;i<nLanes;i++){const L=L8[i],apps=laneApps(TL[i]);const out=[];
+    if(kyShared&&!apps.kyorugi&&(TL[i].items.length||Object.values(COURTS).some(c=>c.court===L)))apps.kyorugi=[];
+    for(const [app,list0] of Object.entries(apps)){
+      if(app==='kyorugi'){const list=kyShared?KYALL:list0;if(!list.length)continue;
+        try{const rows=kyRows(list),dn=[...new Set(rows.slice(1).map(r=>r[12]))];dn.forEach(n=>KYN.add(n));
+          await postJ('/api/hq/push',{court:L,app,name:'대회 운영표',divs:dn.length,rows,from:'본부 운영표',sim:SEND.sim&&!ISLIVE(),homeDraw:HOMEDRAW(),...(kyShared?{shared:true,assign:KYAS}:{})});
+          SENT[L+'|'+app]={n:dn.length,u:rows.length-1,names:dn};out.push(kyShared?`겨루기 🔗 전체 ${dn.length}조 · ${rows.length-1}명 ✓ (이 코트 배정 ${dn.filter(n=>KYAS[n]===L).length}조)`:`겨루기 ${dn.length}조 · ${rows.length-1}명 ✓`);ok++;}
+        catch(e){out.push(`겨루기 ✕ ${e.message}`);bad++;}continue;}
+      const list=list0;
       try{const rows=rowsFor(app,list),times={};list.forEach(({it,k})=>times[divName(it,k)]=hm(it.s));await postJ('/api/hq/push',{court:L,app,name:'대회 운영표',divs:list.length,rows,from:'본부 운영표',sim:SEND.sim&&!ISLIVE(),times,homeDraw:HOMEDRAW()});SENT[L+'|'+app]={n:list.length,u:list.reduce((a,y)=>a+y.it.g.units,0),names:list.map(({it,k})=>divName(it,k))};out.push(`${APPN[app]} ${rows.length-1}건 ✓`);ok++;}
       catch(e){out.push(`${APPN[app]} ✕ ${e.message}`);bad++;}}
     SEND.res[L]=out.join(' · ');draw();}
+  if(kyShared&&KYN.size){try{await postJ('/api/hq/claim',{app:'kyorugi',op:'list',divs:[...KYN]});}catch(e){}}
   if(ok){P.sent={at:Date.now(),by:SENT,homeAt:(P.home&&P.home.at)||0,sig:planSig()};save();}
   SEND.busy=false;draw();toast(bad?`보냄 ${ok}건 · 실패 ${bad}건 (표에서 확인)`:`모든 코트로 보냈습니다${SEND.sim?' · 코트 노트북 운영석에서 명단이 바로 바뀝니다':''}`);
 }

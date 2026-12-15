@@ -32,6 +32,8 @@ type pushMsg struct {
 	// v1.8.82 공유 코트: 모든 코트에 같은 명단 (코트에서 조를 골라 진행) · Add=기존 명단에 더하기 (왕중왕전)
 	Shared bool `json:"shared,omitempty"`
 	Add    bool `json:"add,omitempty"`
+	// v1.8.90 공유 코트: 조마다 본부가 정한 기본 코트 (그 코트가 먼저 진행 · 다른 코트도 골라서 먼저 할 수 있음)
+	Assign map[string]string `json:"assign,omitempty"`
 }
 
 // 부문 옮기기로 온 명단 (받는 코트가 「추가」로 넣음)
@@ -131,7 +133,7 @@ func handleInbox(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true})
 		return
 	}
-	s.setDoc("inbox/roster", map[string]any{"court": m.Court, "app": m.App, "name": m.Name, "from": m.From, "divs": m.Divs, "rows": m.Rows, "at": m.At, "done": false, "sim": m.Sim, "homeDraw": m.HomeDraw, "shared": m.Shared, "add": m.Add})
+	s.setDoc("inbox/roster", map[string]any{"court": m.Court, "app": m.App, "name": m.Name, "from": m.From, "divs": m.Divs, "rows": m.Rows, "at": m.At, "done": false, "sim": m.Sim, "homeDraw": m.HomeDraw, "shared": m.Shared, "add": m.Add, "assign": m.Assign})
 	if len(m.Times) > 0 {
 		s.setDoc("hq/times", map[string]any{"at": m.At, "times": m.Times})
 	}
