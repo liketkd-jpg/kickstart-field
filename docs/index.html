@@ -2455,7 +2455,7 @@ function fxEntHtml(c,B){const e=fxEnt(B.id);if(!e||e.status==='cancel'){B.id=nul
       ${team||f.team?sec('팀 이름',`<input type="text" data-fxb="tn" value="${esc(V('tn',f.team||''))}" autocomplete="off">`,'tn',V('tn',f.team||'')):''}
       ${team?sec(`팀원 이름 <small class="mute">(${A.length}명 · 글자가 틀린 이름만 고치세요)</small>`,`<div class="fxb-2">${A.map(a=>`<input type="text" data-fxb="nm:${a.id}" value="${esc(V('nm:'+a.id,a.name||''))}" autocomplete="off" title="${esc(a.name||'')}">`).join('')}</div>`,'nm',A.map(a=>V('nm:'+a.id,a.name||'')).join(', '))
         :sec('선수 이름',A.map(a=>`<input type="text" data-fxb="nm:${a.id}" value="${esc(V('nm:'+a.id,a.name||''))}" autocomplete="off">`).join(''),'nm',A.map(a=>V('nm:'+a.id,a.name||'')).join(', '))}
-      ${sec('부별 · 학년 · 실력조',`<div class="fxb-2"><label class="f"><span>부별</span>${fs('div',divs,div)}</label>${gl?`<label class="f"><span>${gradeLbl(div)}</span>${fs('grade',['',...gl],V('grade',f.grade||''))}</label>`:''}
+      ${sp==='kyorugi'?'':sec('부별 · 학년 · 실력조',`<div class="fxb-2"><label class="f"><span>부별</span>${fs('div',divs,div)}</label>${gl?`<label class="f"><span>${gradeLbl(div)}</span>${fs('grade',['',...gl],V('grade',f.grade||''))}</label>`:''}
         <label class="f"><span>실력조 <small class="mute">(A조=유품자 · B조=유급자)</small></span>${fs('cls',['',...CLS],V('cls',f.cls||''))}</label>
         ${sp==='gyeokpa'&&!team&&f.ev!=='기술격파 단체전'?`<label class="f"><span>세부 종목</span>${fs('ev',GP_EV.filter(x=>x.k!=='team').map(x=>x.n),V('ev',f.ev||''))}</label>`:''}</div>
         <span class="small mute">바꾸면 저장할 때 맞는 부문 맨 뒤로 옮겨집니다 (다른 선수 순서는 그대로)</span>`,'gr',[div,V('grade',f.grade||''),V('cls',f.cls||'')].filter(Boolean).join(' · '))}
@@ -2485,7 +2485,7 @@ function fxOrgHtml(c,B){const h=B.h,old=h.oo||'',L=orgList(c);const uniq=o=>orgA
     <span class="small mute">아래 「💾 체크한 선수 바꾸기」를 누르면 홈페이지 대진표까지 바로 바뀝니다 (순서는 그대로) → 「🏢 본부로 보내기」 → 「📡 코트로 보내기」</span>`;
   return out;}
 function fxFindHtml(c,B){const h=B.h,q=String(h.qq||'').trim(),qn=drN(q);
-  const E=D().entries.filter(e=>e.compId===c.id&&e.status!=='cancel'&&(e.sport==='poomsae'||e.sport==='gyeokpa'));
+  const E=D().entries.filter(e=>e.compId===c.id&&e.status!=='cancel'&&(e.sport==='poomsae'||e.sport==='gyeokpa'||(e.sport==='kyorugi'&&hdSports(c).includes('kyorugi'))));
   const hit=qn?E.filter(e=>{const l=entryLabel(e),A=e.athleteIds.map(id=>(D().athletes.find(a=>a.id===id)||{}));return drN(l.who+' '+((e.f||{}).team||'')+' '+A.map(a=>a.name+' '+(a.org||'')).join(' ')+' '+coachOf(e.coachId).org).includes(qn);}).slice(0,40):[];
   return `<div class="row" style="gap:6px;flex-wrap:nowrap"><input type="search" data-fxb="q" id="fxWQ" value="${esc(h.q||'')}" placeholder="선수 · 팀 · 도장 이름" autocomplete="off"><button class="btn gold" type="button" data-a="fxWFind">찾기</button></div>
     ${q?(hit.length?`<div class="fxb-list">${hit.map(e=>{const a=D().athletes.find(x=>x.id===e.athleteIds[0])||{};return `<button type="button" class="fxb-it" data-a="fxOpen" data-id="${e.id}"><b>${esc(entryLabel(e).who)}</b> <small class="mute">${esc(a.org||coachOf(e.coachId).org||'')}${e.athleteIds.length>1?` · ${e.athleteIds.length}명`:''}</small><div class="small">${esc(EVN(e))} · <span class="mute">${esc(fxWhereTxt(c,e.id)||'대진에 없음')}</span></div><i>›</i></button>`;}).join('')}</div>`:'<div class="small mute">찾는 선수가 없습니다</div>'):'<span class="small mute">이름을 넣고 「찾기」 → 선수를 누르면 이름·팀·부·실력조·옮기기·팀원 교체·빼기를 고칠 수 있습니다</span>'}`;}
