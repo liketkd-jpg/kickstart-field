@@ -42,6 +42,7 @@
       if((set.hqRulesAt||0)!==j.at&&lastAt!==j.at){lastAt=j.at;const p={hqRulesAt:j.at};
         if(typeof C.sep==='boolean')p.sepDojang=C.sep;
         if(Number(C.courtNum)>0)p.courtNum=Number(C.courtNum)===2; /* v1.8.15 전광판 코트 이름 A코트/1코트 */
+        if(/^(gold|ed|ch|tm|ink|st|classic)$/.test(C.boardTheme||''))Object.assign(p,C.boardTheme==='classic'?{board:'classic'}:{board:'brand',boardTheme:C.boardTheme}); /* v1.8.93 전광판 디자인을 본부에서 모든 코트에 */
         if(Number(C.outPts)>0)p.outPts=Number(C.outPts); /* v1.8.0 장외 감점 (1심 패드) */
         if(C.std==='comm'&&Number(C.commN)>=2)p.commN=Number(C.commN); /* 생활체육 한 조 인원 */
         if(C.std==='comm'&&APPK==='poomsae'&&/^(firsts|redo)$/.test(C.commTie||''))p.commTie=C.commTie; /* v1.8.37 4명 동시 시연 동점 규칙 */
