@@ -691,7 +691,8 @@ function vRules(){let mbody='';const R=RDRAFT||rulesNow(),list=courtList().filte
       <div class="small muted">${C.std==='comm'?`생활체육 기준에서는 ${C.commN||4}명 1조로 나누어 조별로 진행합니다.`:''}</div>${jvRow('gyeokpa.jView',G.jView)}`;}
     else if(k==='kyorugi'){const K=R.kyorugi;f=`<div class="rrow"><b>부심 수</b>${seg('kyorugi.refs',[[1,'1부심'],[2,'2부심'],[3,'3부심']],K.refs)}</div>
       <div class="rrow"><b>경기 방식</b>${seg('kyorugi.system',[['bo3','3전 다승제'],['sum','3회전 점수 합산']],K.system)}</div>
-      <div class="rrow"><b>회전 시간</b>${numIn('kyorugi.roundSec',K.roundSec)} 초 · 휴식 ${numIn('kyorugi.restSec',K.restSec,70)} 초</div>`;}
+      <div class="rrow"><b>회전 시간</b>${numIn('kyorugi.roundSec',K.roundSec)} 초 · 휴식 ${numIn('kyorugi.restSec',K.restSec,70)} 초</div>
+      <div class="rrow"><b>경기 진행 순서</b>${seg('kyorugi.order',[['round','라운드별 (모든 조 4강 → 결승)'],['div','체급별 (한 조씩 결승까지)']],K.order==='div'?'div':'round')}<span class="small muted">모든 코트에 같이 적용 · 경기 번호(4강 먼저, 결승은 뒤 번호)는 그대로</span></div>`;}
     mbody=`<div class="rmodal" data-a="rBack"><div class="rmbox" data-stop><div class="rmh"><span class="ic">${ic}</span><h3>${nm}</h3><button class="btn" data-a="rBack">닫기 ✕</button></div><div class="rmc">${f}</div><div class="rmf">${foot}</div></div></div>`;}
   body=`<div class="rrow"><b>이번 대회 종목</b>${REV.map(([k,ic,nm])=>`<button class="rchk ${E[k]?'on':''}" data-a="rEv" data-k="${k}">${E[k]?'☑':'☐'} ${ic} ${nm}</button>`).join('')}</div>
     <div class="rrow"><b>설정 방법</b>${seg('common.apply',[['hq','🏢 본부 설정으로 일괄'],['court','🖥 코트별 설정']],C.apply||'hq')}<span class="small muted">${(C.apply||'hq')==='court'?'코트 노트북에서 각자 경기 규칙을 정합니다 (본부 규칙을 보내지 않음)':'저장하면 모든 코트가 똑같이 따르고, 코트에서는 바꿀 수 없게 잠깁니다'}</span></div>
