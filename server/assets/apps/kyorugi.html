@@ -5172,6 +5172,20 @@ body.disp .board.ksb{display:grid!important;grid-template-rows:1fr!important;gri
 .ky .ks-ph{font-size:2.3em}.ky .ks-ph.win{font-size:2.6em}
 .ky .ks-jd span{font-size:1.5em;padding:.12em .5em}
 .ky .ks-log{bottom:3.4em;font-size:1.3em}
+/* v1.9.1 전광판 정렬 (2안 · 대칭 사선): 청은 \, 홍은 / 로 거울처럼 · 게이지는 판과 같은 너비·같은 기울기로 판의 사선을 위로 이은 자리
+   · 이름·도장·코너 글씨는 양쪽 같은 간격 · 점수는 판 가운데, 감점은 그 아래 한 줄 · 시계 크게, 게이지 높이를 시계 가운데에 맞춤 */
+.ky .ks-side{top:13.4em;height:35.6em}
+.ky .ks-side.blue .ks-pn{transform:skewX(8deg)}.ky .ks-side.red .ks-pn{transform:skewX(-8deg)}
+.ky .ks-side .ks-who,.ky .ks-side.blue .ks-who{left:3em;right:3em}
+.ky .ks-rw{top:2.2em}.ky .ks-side.blue .ks-rw{right:3em}.ky .ks-side.red .ks-rw{left:3em}
+.ky .ks-sco{bottom:6.6em}.ky .ks-sco b{font-size:19em}
+.ky .ks-gj{bottom:1.8em}
+.ky .kg{top:3.4em;height:3em;width:37em;border:.14em solid rgba(255,255,255,.35)}
+.ky .kg.blue{left:-2.3em;right:auto;transform:skewX(8deg)}.ky .kg.red{right:-2.3em;left:auto;transform:skewX(-8deg)}
+.ky .ks-ring{top:-.5em;width:16.2em;height:10.8em}
+.ky .ks-clock{top:-.3em;width:15.8em;height:10.4em}
+.ky .ks-t{font-size:7em}.ky .ks-rd{font-size:1.45em}
+.ky .ks-lead{top:6.4em}
 .ksfx-pop.grow{animation:ksfxgrow 1.7s cubic-bezier(.2,.9,.3,1) forwards}.ksfx-pop.grow b{font-size:15em;line-height:1}.ksfx-pop.grow.big b{font-size:20em}
 @keyframes ksfxgrow{0%{transform:translate(-50%,-50%) scale(.35);opacity:0}12%{transform:translate(-50%,-50%) scale(1);opacity:1}55%{transform:translate(-50%,-62%) scale(1.35);opacity:1}100%{transform:translate(-50%,-105%) scale(2.1);opacity:0}}
 
