@@ -105,7 +105,7 @@ body.ks-fitrun .dedbox:not(.ks-open)[data-ksded]:not([data-ksded="0"])>:first-ch
 
   /* 코트 글자가 정해지지 않은 노트북 — 운영석에 경고 띠 */
   let ksNoCourtX=false;window.addEventListener('hashchange',()=>setTimeout(courtWarn,300));
-  function courtWarn(){const F=window.KS_FIELD;if(!F||!F.status&&F.role===undefined)return;if(String(F.court||'').trim())return;const ex=document.getElementById('ksNoCourt');if(!/^#admin/.test(location.hash)||ksNoCourtX){if(ex)ex.remove();return;}if(ex)return;
+  function courtWarn(){const F=window.KS_FIELD;if(!F||!F.status&&F.role===undefined)return;if(String(F.court||'').trim())return;if(String(F.role||'').toLowerCase()==='hq'){const e0=document.getElementById('ksNoCourt');if(e0)e0.remove();return;} /* 본부 노트북은 코트 글자가 필요 없음 */const ex=document.getElementById('ksNoCourt');if(!/^#admin/.test(location.hash)||ksNoCourtX){if(ex)ex.remove();return;}if(ex)return;
     const d=document.createElement('div');d.id='ksNoCourt';d.style.cssText='position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:99990;background:#7A1E1E;color:#fff;border:2px solid #FFB4A8;border-radius:12px;padding:8px 14px;font:700 15px "Noto Sans KR",sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.4);display:flex;gap:10px;align-items:center;max-width:92vw';
     d.innerHTML='<span>⚠ 이 노트북은 <b>코트(A~E)가 정해지지 않았습니다</b> — 전광판 코트 칸이 비어 나옵니다. 현장 프로그램 첫 화면에서 「이 노트북은 어디에 쓰나요?」의 코트 글자를 골라 주세요.</span><a href="/" style="background:#fff;color:#7A1E1E;border-radius:8px;padding:4px 10px;text-decoration:none;white-space:nowrap">첫 화면</a><button style="background:none;border:0;color:#fff;font-size:18px;cursor:pointer" title="닫기">✕</button>';
     d.querySelector('button').onclick=()=>{ksNoCourtX=true;d.remove();};document.body.appendChild(d);}
