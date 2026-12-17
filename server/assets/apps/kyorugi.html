@@ -174,7 +174,7 @@ body.bmax .bar{display:none}
 .mon td{padding:4px 6px}
 .ev{display:inline-flex;align-items:center;gap:2px;border-radius:7px;padding:1px 6px;margin:1px;font-weight:800;font-size:12px;border:1.5px solid}
 .ev.blue{color:var(--blue)} .ev.red{color:var(--red)}
-.ev.ok{background:var(--green-soft);border-color:var(--green)} .ev.no{opacity:.5;text-decoration:line-through;border-color:var(--line)} .ev.wait{border-color:var(--warn)}
+.ev.ok{background:var(--green-soft);border-color:var(--green)} .ev.no,.ev.stop{opacity:.5;text-decoration:line-through;border-color:var(--line)} .ev.wait{border-color:var(--warn)}
 .jrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--line);white-space:nowrap}
 .jrow:last-child{border-bottom:none}
 .rlog{display:flex;gap:6px;flex-wrap:wrap}
@@ -1008,6 +1008,7 @@ function rankDiv0(d){
    필요한 인원 이상이 누르면 1번의 득점으로 인정합니다. 운영석 입력(전자호구 점수·감점·정정)은 바로 인정. */
 function needRefs(){const n=SET().refs;return n>=3?2:n;}
 function blankSide(){return {pts:0,head:0,body:0,punch:0,turn:0,gjPts:0,gj:0,adj:0,hits:0,c6:0,c4:0,c3:0,c2:0,c1:0};}
+const KAL_GRACE=1000;
 function engine(st,evs){
   const set=SET(),N=set.refs,need=needRefs(),W=set.win*1000;
   const R={};const g=r=>R[r]||(R[r]={blue:blankSide(),red:blankSide()});
@@ -1023,7 +1024,10 @@ function engine(st,evs){
     else if(KINDS[e.k])add(e.round,e.side,e.k,e.k==='adj'?(Number(e.v)||0):KINDS[e.k].v);
     status[e._id]='ok';
   }
-  const jd=list.filter(e=>e.judge>0&&e.judge<=N&&KINDS[e.k]),used=new Set();
+  /* v1.9.0 갈려(시계 멈춤) 중 부심 점수는 넣지 않음 — 갈려 직후 KAL_GRACE(1초) 안에 누른 것만 인정 (갈려 직전 기술을 늦게 누른 것) */
+  const BK=(st&&Array.isArray(st.brks))?st.brks:[],inBrk=t=>BK.some(x=>t>x.a+KAL_GRACE&&(!x.b||t<x.b));
+  const jd0=list.filter(e=>e.judge>0&&e.judge<=N&&KINDS[e.k]);jd0.forEach(e=>{if(inBrk(e.at))status[e._id]='stop';});
+  const jd=jd0.filter(e=>status[e._id]!=='stop'),used=new Set();
   for(let i=0;i<jd.length;i++){const e=jd[i];if(used.has(e._id))continue;
     const grp=[e],js=new Set([e.judge]);
     for(let j=i+1;j<jd.length;j++){const f=jd[j];if(f.at-e.at>W)break;
@@ -1412,7 +1416,7 @@ function aRun(){
 function judgeMonitor(L){
   const E=eng(),N=SET().refs;
   return `<table class="mon">${Array.from({length:N},(_,i)=>{const j=i+1,list=S.evs.filter(e=>e.mid===L.mid&&e.judge===j).sort((a,b)=>b.at-a.at).slice(0,6);
-    return `<tr><td><b>${j}</b></td><td>${list.map(e=>`<span class="ev ${e.side} ${E.status[e._id]||'wait'}" title="${E.status[e._id]==='ok'?'인정':E.status[e._id]==='no'?'미인정(다른 부심과 불일치)':'확인 중'}">${sideName(e.side)} ${KINDS[e.k].v}</span>`).join('')||'<span class="small muted">—</span>'}</td></tr>`;}).join('')}</table>
+    return `<tr><td><b>${j}</b></td><td>${list.map(e=>`<span class="ev ${e.side} ${E.status[e._id]||'wait'}" title="${E.status[e._id]==='ok'?'인정':E.status[e._id]==='no'?'미인정(다른 부심과 불일치)':E.status[e._id]==='stop'?'미인정(갈려 중에 누름)':'확인 중'}">${sideName(e.side)} ${KINDS[e.k].v}</span>`).join('')||'<span class="small muted">—</span>'}</td></tr>`;}).join('')}</table>
     <span class="small muted">초록=인정, 줄 그음=다른 부심과 불일치로 미인정</span>`;
 }
 function winFlash(at){const el=Date.now()-(at||0);if(!at||el>=2700)return {c:'',s:''};setTimeout(schedule,2750-el);return {c:'flash',s:`animation-delay:-${el}ms`};}
@@ -1532,7 +1536,8 @@ function vJudge(){
     if(FIXED)return `<div class="jwrap"><div class="jcard jmsg">${FIXED}부심 자리에 들어가는 중…</div></div>`;
     return `<div class="jwrap"><div class="jcard jmsg"><h2>부심 번호를 고르세요</h2><div class="jpick">${Array.from({length:set.refs},(_,i)=>`<button data-act="pickJudge" data-n="${i+1}" ${seatTakenByOther(i+1)?'disabled':''}>${i+1}</button>`).join('')}</div></div></div>`;
   }
-  const L=live(),ph=L?L.phase:'idle',canPress=L&&(ph==='fight'||ph==='break');
+  const L=live(),ph=L?L.phase:'idle',lb=L&&L.brks&&L.brks.length?L.brks[L.brks.length-1]:null,brkLeft=ph==='break'&&lb&&!lb.b?KAL_GRACE-(NOWS()-lb.a):0,
+    canPress=L&&(ph==='fight'||(ph==='break'&&brkLeft>0));if(brkLeft>0)setTimeout(schedule,brkLeft+30);
   const keys=JUDGE_KEYS[set.hogu]||JUDGE_KEYS.manual;
   const hit=LASTHIT&&Date.now()-LASTHIT.at<1400?LASTHIT:null;if(hit)setTimeout(schedule,1450-(Date.now()-hit.at));
   const col=side=>`<section class="jcard jside ${side}">
@@ -2108,12 +2113,12 @@ const ACT={
     if(nx)callMatch(nx.id);else toast(q.some(m=>!m.res)?'다음 경기 선수가 아직 정해지지 않았습니다 (앞 경기 결과를 확인하세요)':'이 코트의 경기를 모두 마쳤습니다');},
   cmd:b=>{const L=live();if(!L)return;actx();const vm=voiceMark(b.dataset.k);if(vm)saveState({...L,voice:vm});},
   startRound:()=>{const L=live();if(!L||L.phase!=='ready')return;saveState({...L,phase:'fight',timer:runTimer(L.timer),voice:voiceMark('start1')});},
-  kal:()=>{const L=live();if(!L||L.phase!=='fight')return;saveState({...L,phase:'break',timer:stopTimer(L.timer),voice:voiceMark('kal')});},
+  kal:()=>{const L=live();if(!L||L.phase!=='fight')return;const now=NOWS();saveState({...L,phase:'break',timer:stopTimer(L.timer),voice:voiceMark('kal'),brks:[...(L.brks||[]),{a:now}].slice(-40)});},
   /* v1.8.92 기록원이 갈려(멈춤)를 늦게 눌렀을 때 남은 시간을 되돌림: +1·+3·+5초 (−1초) — 회전 시간보다 길게는 안 됨 */
   tAdj:b=>{const L=live();if(!L||!L.timer||!/^(fight|break|rest)$/.test(L.phase))return;const t=L.timer,v=Number(b.dataset.v)||0,dur=t.dur||0;
     const el=Math.min(dur,Math.max(0,elapsed(t)-v));saveState({...L,timer:{...t,elapsed:el,...(t.running?{startedAt:Date.now()}:{})}});
     toast(`⏱ 남은 시간 ${v>0?'+':'−'}${Math.abs(v)}초 → ${mmss(Math.max(0,dur-el))}`);},
-  kye:()=>{const L=live();if(!L||L.phase!=='break')return;saveState({...L,phase:'fight',timer:runTimer(L.timer),voice:voiceMark('kye')});},
+  kye:()=>{const L=live();if(!L||L.phase!=='break')return;const b=(L.brks||[]).slice();if(b.length&&!b[b.length-1].b)b[b.length-1]={...b[b.length-1],b:NOWS()};saveState({...L,phase:'fight',timer:runTimer(L.timer),voice:voiceMark('kye'),brks:b});},
   endRoundBtn:()=>endRound(),
   nextRound:()=>{const L=live();if(!L||L.phase!=='rest')return;const set=SET();const gr=!!L.toGR;
     return saveState({...L,round:gr?4:L.round+1,phase:'ready',toGR:false,timer:{dur:gr?set.grSec:set.roundSec,elapsed:0,running:false,startedAt:0},voice:voiceMark('horn')});},
@@ -2148,7 +2153,7 @@ const ACT={
     b.classList.remove('hit');void b.offsetWidth;b.classList.add('hit');
     await Promise.all(js.map(j=>store.put('ev/'+rid('t'+j),{mid:L.mid,judge:j,side:b.dataset.s,k:b.dataset.k,round:L.round,at,test:true})));
     toast(`${b.dataset.j==='all'?'모든 부심':b.dataset.j+'부심'} · ${sideName(b.dataset.s)} ${KEY_LABEL[b.dataset.k]} 입력`);},
-  press:b=>{const L=live();if(!L||!myJudge)return;const id=rid('j'+myJudge);
+  press:b=>{const L=live();if(!L||!myJudge)return;if(L.phase==='break'){const lb=(L.brks||[])[L.brks?L.brks.length-1:0];if(!lb||lb.b||NOWS()-lb.a>KAL_GRACE)return;}else if(L.phase!=='fight')return;const id=rid('j'+myJudge);
     const doc={mid:L.mid,judge:myJudge,side:b.dataset.s,k:b.dataset.k,round:L.round,at:NOWS()};
     OUTBOX[id]=doc;saveOutbox();MYLOG.push({id,side:doc.side,k:doc.k,st:'wait'});if(MYLOG.length>30)MYLOG.shift();
     LASTHIT={side:doc.side,k:doc.k,at:Date.now()};
