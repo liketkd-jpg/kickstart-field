@@ -950,8 +950,8 @@ function courtSeq(){
   const mode=SET().order==='div'?'div':'round',out=[],kc=KC();
   /* v1.8.90 본부가 조마다 기본 코트를 정해 보냈으면: 이 코트가 잡은 조 → 이 코트 배정 조 → 다른 코트 배정 조 (배정 조를 먼저 다 끝냄) */
   const IN=(window.KS_COURT&&KS_COURT.inbox&&KS_COURT.inbox())||null,AS=kc&&kc.shared&&kc.shared()&&IN&&IN.shared&&IN.assign&&typeof IN.assign==='object'?IN.assign:null,me=AS&&kc.court?kc.court():'';
-  S.divs.forEach((d,di)=>{if(kc&&kc.lockedBy(d.name))return;const lt=isLater(d)?1:0,own=kc?(kc.mine(d.name)?0:AS?(AS[d.name]===me?1:2):1):0,home=own<2?0:1,kg=/^왕중왕/.test(d.name)?1:0;allMatchesOf(d).forEach(m=>out.push({...m,di,lt,own,home,kg}));});
-  /* v1.8.91 라운드별 진행: 이 코트 조(잡은 조 + 배정 조)의 4강을 모두 끝낸 뒤 결승 — 잡은 조라고 결승이 앞으로 오지 않게 */
+  S.divs.forEach((d,di)=>{if(kc&&kc.lockedBy(d.name))return;const lt=isLater(d)?1:0,own=kc?(kc.mine(d.name)?0:1):0,home=AS&&AS[d.name]&&AS[d.name]!==me?1:0,kg=/^왕중왕/.test(d.name)?1:0;allMatchesOf(d).forEach(m=>out.push({...m,di,lt,own,home,kg}));});
+  /* v1.8.95 라운드별 진행: 이 코트 배정 조의 4강 → 결승, 그다음 다른 코트 배정 조도 4강 → 결승 (코트가 잡은 조라고 결승이 앞으로 오지 않게 · 코트 한 대로 시험할 때도 같음) */
   /* v1.8.80 「⏸ 나중에」 체급은 같은 라운드(체급별 진행이면 전체)의 맨 뒤로 */
   /* 왕중왕전은 조별 경기를 모두 마친 뒤에 */
   out.sort(mode==='round'?(a,b)=>a.kg-b.kg||(AS?a.home-b.home:0)||b.size-a.size||a.own-b.own||a.lt-b.lt||a.di-b.di||a.no-b.no:(a,b)=>a.kg-b.kg||a.own-b.own||a.lt-b.lt||a.di-b.di||a.no-b.no);
@@ -1279,7 +1279,9 @@ function seqDivChips(){const toks=seqToks(),kc=KC();
 function seqList(L){const q0=courtSeq(),mode=SET().order==='div'?'div':'round',toks=seqToks();
   const q=q0.filter(m=>seqHit(m,toks)&&!(ui.seqLeft&&m.res));
   if(!q.length)return claimHead()+seqDivChips()+`<div class="empty">${q0.length?'찾는 경기가 없습니다. 찾기 칸을 비우거나 「남은 경기만」을 꺼 보세요.':'진행할 경기가 없습니다.'}</div>`;
-  const kc=KC();let last='',h=claimHead()+seqDivChips();q.forEach(m=>{const st=stageName(m,mode);if(st!==last){last=st;h+=`<div class="small" style="margin:10px 2px 2px;font-weight:900;color:var(--gold,#B8904E)">▸ ${esc(st)}</div>`;}
+  /* v1.8.95 지금 진행 순서를 늘 보이게 (체급별로 되어 있으면 경고) */
+  const modeBar=mode==='div'?`<div class="notice" style="border-color:#C0392B;margin:6px 0"><b>⚠ 진행 순서: 체급별</b> — 한 조씩 4강 → 결승으로 이어집니다. 모든 조 4강을 먼저 하려면 「대회 설정·백업」 → 「경기 진행 순서」 → <b>라운드별</b> (본부·홈페이지에서 정했으면 본부에서 「저장하고 모든 코트에 보내기」)</div>`:`<div class="small muted" style="margin:6px 2px">진행 순서: <b>라운드별</b> — 이 코트 조의 4강을 모두 마친 뒤 결승</div>`;
+  const kc=KC();let last='',h=claimHead()+modeBar+seqDivChips();q.forEach(m=>{const st=stageName(m,mode);if(st!==last){last=st;h+=`<div class="small" style="margin:10px 2px 2px;font-weight:900;color:var(--gold,#B8904E)">▸ ${esc(st)}</div>`;}
     const isCur=L&&L.matchId===m.id,nm=id=>id?esc(aName(id))+(!m.res&&isOut(m.divName,aName(id),(athlete(id)||{}).team)?' <span class="chip kout">미출석</span>':''):'<span class="muted">앞 경기 승자</span>';
     h+=`<div class="bitem ${isCur?'cur':''} ${m.res?'done':''}"><div class="bmain"><span class="small muted">${m.seq}. ${esc(mode==='div'?m.label:m.divName+' · '+m.label)}${m.res?' · '+esc(m.res.how):''}${m.lt&&!m.res?' <span class="chip warn">⏸ 나중에</span>':''}${kc?(m.own?' <span class="kclk">아직 안 잡음</span>':' <span class="kclk me">이 코트</span>'):''}</span>
       <b class="blue">청 ${nm(m.blue)}${m.res?` ${m.res.score.blue}`:''}</b><b class="red">홍 ${nm(m.red)}${m.res?` ${m.res.score.red}`:''}</b></div>
