@@ -1113,11 +1113,17 @@ let pending=false;
 function isOut(div,name,team){try{return !!(window.KS_ROOM_OUT&&window.KS_ROOM_OUT(div,name,team));}catch(e){return false;}}  /* v1.7.75 대기실 미출석 */
 function outBanner(div,name,team,wd){if(!isOut(div,name,team))return '';return `<div class="ksout">⚠ ${esc(name)} 선수는 대기실에서 <u>미출석</u>으로 표시되어 있습니다<button class="btn" data-act="recallOut">📢 한 번 더 부르기</button>${wd}</div>`;}
 function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;render();});}
+/* v1.8.99 찾기 칸 등에 글을 쓰는 동안: 한글 조합 중에는 화면을 다시 그리지 않고, 다시 그려도 커서 자리를 그대로 */
+let IME=false,RDEF=0;
+document.addEventListener('compositionstart',()=>{IME=true;},true);
+document.addEventListener('compositionend',e=>{IME=false;const el=e.target&&e.target.closest&&e.target.closest('[data-on]');if(el&&!ON_CHANGE.has(el.dataset.on))ON[el.dataset.on]?.(el);},true);
 function render(){
+  if(IME&&document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)){clearTimeout(RDEF);RDEF=setTimeout(render,200);return;}
   try{maybeFlow();}catch(e){}
   const app=$('#app');
   const keep={};app.querySelectorAll('input[id],textarea[id]').forEach(el=>{if(el.type!=='file')keep[el.id]=el.value;});
   const fid=document.activeElement&&document.activeElement.id;
+  let fsel=null;try{const ae=document.activeElement;if(ae&&ae.id&&typeof ae.selectionStart==='number')fsel=[ae.selectionStart,ae.selectionEnd];}catch(e){}
   const r=routeNow();
   {const st=ST();if(!KIOSK&&SET().refs===1&&r.startsWith('admin')&&st.phase==='end'&&st.result&&st.result.side&&st.endedAt&&Date.now()-st.endedAt<15000){const k=(st.matchId||'')+'#'+st.endedAt;if(SOLO_SHOWN!==k){SOLO_SHOWN=k;go('display');return;}}}
   document.body.classList.toggle('disp',r==='display');document.body.classList.toggle('jdg',r==='judge');
@@ -1136,7 +1142,7 @@ function render(){
   if(ksSame&&ksWy){if(Math.abs(window.scrollY-ksWy)>2)window.scrollTo(0,ksWy);requestAnimationFrame(()=>{if(render._lr===location.hash&&Math.abs(window.scrollY-ksWy)>40&&window.scrollY<20)window.scrollTo(0,ksWy);});}
   updatePresence();
   for(const [id,v] of Object.entries(keep)){const el=document.getElementById(id);if(el&&el.dataset.fresh===undefined)el.value=v;}
-  if(fid){const el=document.getElementById(fid);if(el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA')){el.focus();}}
+  if(fid){const el=document.getElementById(fid);if(el&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA')){if(document.activeElement!==el)el.focus();if(fsel)try{el.setSelectionRange(fsel[0],fsel[1]);}catch(e){}}}
   tickTimers();
 }
 window.addEventListener('online',()=>{render();flushOutbox();});window.addEventListener('offline',()=>render());
@@ -2172,7 +2178,7 @@ const ON_CHANGE=new Set(['secSet','runDiv','drawDiv','resDiv','xlsFile','restore
 /* 부심 버튼은 손가락이 닿는 순간(pointerdown) 바로 보냅니다 */
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-act="press"]');if(!b||b.disabled)return;e.preventDefault();ACT.press(b);});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled||b.dataset.act==='press')return;const f=ACT[b.dataset.act];if(f)f(b,e);});
-document.addEventListener('input',e=>{const el=e.target.closest('[data-on]');if(!el||ON_CHANGE.has(el.dataset.on))return;ON[el.dataset.on]?.(el);});
+document.addEventListener('input',e=>{const el=e.target.closest('[data-on]');if(!el||ON_CHANGE.has(el.dataset.on))return;if(e.isComposing||IME)return;ON[el.dataset.on]?.(el);});
 document.addEventListener('change',e=>{const el=e.target.closest('[data-on]');if(!el||!ON_CHANGE.has(el.dataset.on))return;ON[el.dataset.on]?.(el);});
 
 /* ===================== 엑셀·백업 ===================== */
