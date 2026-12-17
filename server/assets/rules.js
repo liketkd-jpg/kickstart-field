@@ -39,7 +39,9 @@
       /* v1.7.12 「코트별 설정」으로 두면 본부 규칙을 보내지 않고 코트에서 직접 정함 (잠금도 풂) */
       if(C.apply==='court'){if(set.hqRulesAt){const ns={...set,hqRulesAt:null};await g('saveSettings')(ns);S.settings=ns;say('📋 본부가 「코트별 설정」으로 바꿨습니다 · 이 코트에서 경기 규칙을 직접 정할 수 있습니다');}return;}
       /* v1.7.27 「받은 때」가 다르면 받음 (노트북 시계가 서로 달라도 본부 규칙을 그대로 따름) */
-      if((set.hqRulesAt||0)!==j.at&&lastAt!==j.at){lastAt=j.at;const p={hqRulesAt:j.at};
+      /* v1.8.98 규칙 읽는 법이 바뀐 새 판(RV)이면 같은 규칙도 한 번 더 적용 — 예전 판에서 받은 규칙에 「경기 진행 순서」·「전광판 디자인」이 빠져 있던 문제 */
+      const RV=2,lk=j.at+'|'+RV;
+      if(((set.hqRulesAt||0)!==j.at||(set.hqRulesV||0)!==RV)&&lastAt!==lk){lastAt=lk;const p={hqRulesAt:j.at,hqRulesV:RV};
         if(typeof C.sep==='boolean')p.sepDojang=C.sep;
         if(Number(C.courtNum)>0)p.courtNum=Number(C.courtNum)===2; /* v1.8.15 전광판 코트 이름 A코트/1코트 */
         if(/^(gold|ed|ch|tm|ink|st|classic)$/.test(C.boardTheme||''))Object.assign(p,C.boardTheme==='classic'?{board:'classic'}:{board:'brand',boardTheme:C.boardTheme}); /* v1.8.93 전광판 디자인을 본부에서 모든 코트에 */
