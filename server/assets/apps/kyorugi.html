@@ -1335,7 +1335,7 @@ async function kingSend(grades){const N=SET().courts||3,C='ABCDEFGH'.slice(0,N).
   if(!window.KS_COURT||!KS_COURT.pushShared){toast('현장 프로그램(본부 노트북)에서만 보낼 수 있습니다');return;}
   KING.busy=true;render();const out=await KS_COURT.pushShared(C,divs,true);KING.busy=false;
   divs.forEach(d=>sent[d.name.replace(/^왕중왕전 /,'')]={at:Date.now(),names:d.order.map(aName)});await saveSettings({...SET(),kingSent:sent});
-  addLog('왕중왕전 추첨·보내기',divs.map(d=>d.name).join(', '),out.join(' · '));toast('👑 '+out.join(' · ')+' · 각 코트에서 「명단 가져오기」 → 「기존 명단에 추가」를 눌러 주세요');render();}
+  addLog('왕중왕전 추첨·보내기',divs.map(d=>d.name).join(', '),out.join(' · '));toast('👑 '+out.join(' · ')+' · 각 코트에서 「👑 대진 추가하기」를 눌러 주세요');render();}
 function kingPanel(){if(!kingOn())return '';const L=KING.list,sent=SET().kingSent||{};
   const rows=L?L.map((g,i)=>{const full=g.total>0&&g.winners.length>=g.total,sd=sent[g.grade];
     return `<div class="panel" style="gap:6px;background:var(--sunk)"><div class="row between"><b style="font-size:17px">👑 ${esc(g.grade)}</b>
