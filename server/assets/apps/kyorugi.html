@@ -4709,11 +4709,19 @@ function drawBan(){const show=INB&&!INB.done&&/^#?admin/.test(location.hash||'#a
   const key=INB.at+'';if(BAN&&BAN.dataset.k===key)return;if(BAN)BAN.remove();
   BAN=document.createElement('div');BAN.className='ksinb';BAN.dataset.k=key;const n=INB.rows.length-1,t=new Date(INB.at);
   BAN.innerHTML=`<div><b>📥 본부에서 ${INB.shared?(INB.add?'👑 모든 코트 공용 · 더할':'🔗 모든 코트 공용'):esc(INB.court||'')+'코트'} ${APPN} 명단이 왔습니다</b><span>${n}건${INB.divs?` · ${INB.divs}개 부문`:''}${INB.shared?` · 가져온 뒤 「${INB.add?(APPK==='kyorugi'?'기존 명단에 추가':'명단에 추가'):(APPK==='kyorugi'?'명단 바꾸기':'기존 명단 교체')}」를 눌러 주세요`:''} · ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}</span></div>
-    <div class="ksinbb"><button class="btn primary" data-inb="take">명단 가져오기</button><button class="btn" data-inb="later">나중에</button></div>`;
+    <div class="ksinbb">${INB.shared&&INB.add?`<button class="btn primary" data-inb="addnow">👑 대진 추가하기</button>`:`<button class="btn primary" data-inb="take">명단 가져오기</button>`}<button class="btn" data-inb="later">나중에</button></div>`;
+  if(INB.shared&&INB.add)BAN.querySelector('span').textContent=`${n}명 · ${INB.divs||''}개 부문 · 누르면 지금까지 결과는 그대로 두고 뒤에 더합니다`;
   document.body.appendChild(BAN);}
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-inb]');if(!b||!INB)return;
   if(b.dataset.inb==='later'){if(BAN){BAN.remove();BAN=null;}INB={...INB,done:true,later:true};return;}
   const doc=INB;b.disabled=true;
+  /* v1.8.97 왕중왕전처럼 「더할」 명단: 단추 하나로 바로 「기존 명단에 추가」 (미리보기·바꾸기 없음 · 결과 그대로) */
+  if(b.dataset.inb==='addnow'){try{const RI=window.KS_REGIMPORT,U=g('ui');U.importRows=null;await RI.feed(RI.toFile(doc.rows,`왕중왕전_${APPN}_명단.xlsx`));
+      for(let i=0;i<60&&!(U.importRows&&U.importRows.length);i++)await new Promise(r=>setTimeout(r,100));
+      if(!(U.importRows&&U.importRows.length))throw new Error('명단을 읽지 못했습니다');
+      await g('ACT').importAdd();const st=g('store'),{_id,id,...rest}=doc;await st.put('inbox/roster',{...rest,done:true,takenAt:Date.now()});
+      if(BAN){BAN.remove();BAN=null;}say(`👑 본부에서 온 대진 ${doc.divs||''}개 부문을 더했습니다 · 「경기 진행」 순서 맨 뒤에 있습니다`);location.hash='admin-run';}
+    catch(err){say(err.message||'명단을 더하지 못했습니다');b.disabled=false;}return;}
   try{location.hash='admin-players';await new Promise(r=>setTimeout(r,400));
     const RI=window.KS_REGIMPORT;const f=RI.toFile(doc.rows,`${doc.court||''}코트_${APPN}_명단.xlsx`);await RI.feed(f);
     const st=g('store'),{_id,id,...rest}=doc;await st.put('inbox/roster',{...rest,done:true,takenAt:Date.now()});
