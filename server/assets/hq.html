@@ -547,6 +547,13 @@ const CLM={t:{},arm:''};
 async function clmPoll(){let ch=false;for(const app of ['kyorugi','poomsae','gyeokpa']){try{const r=await fetch('/api/hq/claim?app='+app,{cache:'no-store'});if(!r.ok)continue;const j=await r.json();
   const js=JSON.stringify(j.table||{});if(js!==JSON.stringify(CLM.t[app]||{})){CLM.t[app]=j.table||{};ch=true;}}catch(e){}}if(ch&&route()==='admin')schedule();}
 setInterval(clmPoll,3000);setTimeout(clmPoll,800);
+/* v1.8.96 왕중왕전 안내: 겨루기 조 결승이 모두 끝나면 본부 첫 화면에 크게 띄우고 바로 추첨 화면으로 */
+function vKing(){const t=CLM.t.kyorugi;if(!t)return '';const cl=t.claims||{},names=[...new Set([...(t.divs||[]),...Object.keys(cl)])].filter(n=>!/^왕중왕/.test(n));if(!names.length)return '';
+  const dn=names.filter(n=>cl[n]&&cl[n].st==='done').length,all=dn>=names.length,kd=Object.keys(cl).some(n=>/^왕중왕/.test(n))||(t.divs||[]).some(n=>/^왕중왕/.test(n));
+  if(!all&&!dn)return '';
+  return `<div class="panel" style="gap:8px;border:${all?'3px solid #C9A35A':'1px solid var(--line,#ddd)'};${all&&!kd?'background:#FFF8E6':''}"><div class="row between"><h2 style="margin:0">👑 겨루기 왕중왕전</h2><b>조 결승 ${dn} / ${names.length} 끝</b></div>
+    ${all?(kd?'<span>✓ 왕중왕전 대진을 코트로 보냈습니다. 다시 추첨하려면 아래 단추를 누르세요.</span>':'<b style="font-size:18px">모든 조의 결승이 끝났습니다. 왕중왕전 대진을 추첨해서 모든 코트로 보내 주세요.</b>'):'<span class="small muted">모든 조 결승이 끝나면 여기에 알림이 뜹니다. 끝난 학년부터 먼저 추첨할 수도 있습니다.</span>'}
+    <div class="row"><a class="btn ${all&&!kd?'primary':''}" href="/kyorugi/#admin-draw" target="_blank" rel="noopener">🎲 왕중왕전 추첨하러 가기</a><span class="small muted">본부 노트북의 겨루기 → 「대진표」 맨 위 「👑 왕중왕전」 → 「🏆 모든 코트에서 조 우승자 모으기」 → 「🎲 추첨하고 모든 코트로 보내기」</span></div></div>`;}
 function vClaims(){const apps=Object.entries(CLM.t).filter(([,t])=>t&&((t.divs||[]).length||Object.keys(t.claims||{}).length));if(!apps.length)return '';
   return `<div class="panel" style="gap:10px"><div class="row between"><h2>🔗 공유 코트 · 조 현황</h2><span class="small muted"><span class="kcl">회색 = 아직 안 잡음</span> <span class="kcl run">파랑 = 진행 중</span> <span class="kcl done">초록 ✓ = 끝</span></span></div>
     ${apps.map(([app,t])=>{const cl=t.claims||{},names=[...new Set([...(t.divs||[]),...Object.keys(cl)])],run=names.filter(n=>cl[n]&&cl[n].st!=='done').length,dn=names.filter(n=>cl[n]&&cl[n].st==='done').length;
@@ -868,6 +875,7 @@ function vAdmin(){
   const alS=[...new Map(al.map(x=>[x[1],x])).values()].sort((x,y)=>(x[0]==='bad'?0:1)-(y[0]==='bad'?0:1)),alV=ALMORE||alS.length<=3?alS:alS.slice(0,2);
   return `${roomAlerts()}${alV.map(a=>`<div class="alert ${a[0]}">${esc(a[1])}</div>`).join('')}${alS.length>3?`<button class="btn sm almore" data-a="alMore">${ALMORE?'▲ 알림 접기':`▼ 알림 ${alS.length-2}건 더 보기 (끊김·이름 겹침 등)`}</button>`:''}
   <div class="panel"><div class="row between"><h2>📋 대회 운영표</h2><button class="btn primary" data-a="hqOpen" data-k="plan">운영표 열기</button></div><span class="small muted">코트 수·종목별 경기 시간으로 코트 배정과 예상 시각을 짜고 엑셀로 내보냅니다</span></div>
+  ${vKing()}
   ${vOps(cf,n,callP,noticeP)}
   ${vCheck()}
   <div class="panel" id="batpanel"><div class="row between"><h2>🔋 태블릿 배터리</h2></div>${window.KS_BAT?KS_BAT.inner():''}</div>
