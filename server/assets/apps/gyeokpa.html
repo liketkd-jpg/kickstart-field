@@ -5236,7 +5236,7 @@ const mmss=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.
 
 /* ---------- 점수 띠에 들어갈 내용 (종목별) ---------- */
 const ath=id=>{try{return (g('athlete')||(()=>null))(id)||{};}catch(e){return {};}};
-function stageEn(t){t=String(t||'');return /결승|결선/.test(t)?'FINAL':/준결/.test(t)?'SEMI-FINAL':/8강/.test(t)?'QUARTER-FINAL':/16강/.test(t)?'ROUND OF 16':/예선/.test(t)?'PRELIMINARY':/본선/.test(t)?'MAIN ROUND':'';}
+function stageEn(t){t=String(t||'');return /준결/.test(t)?'SEMI-FINAL':/결승|결선/.test(t)?'FINAL':/8강/.test(t)?'QUARTER-FINAL':/16강/.test(t)?'ROUND OF 16':/예선/.test(t)?'PRELIMINARY':/본선/.test(t)?'MAIN ROUND':'';}
 function info(){
   const o={title:'',div:'',dv:'',stage:'',sides:[],timer:'',note:'',judges:[],total:'',totalLb:'',sport:APP};
   try{
@@ -6113,7 +6113,7 @@ const CNb=c=>{try{if(!settings().courtNum)return c;const t=String(c||'').trim(),
 const LOGO=`<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ksbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3DFAE"/><stop offset=".55" stop-color="#C9A262"/><stop offset="1" stop-color="#8E6A30"/></linearGradient></defs><path fill="none" stroke="url(#ksbg)" stroke-width="2.4" stroke-linejoin="round" d="M32 3 57.1 17.5v29L32 61 6.9 46.5v-29z"/><path fill="url(#ksbg)" d="M19 16h7.5v32H19z"/><path fill="url(#ksbg)" d="M26.5 36.5 34.5 32l11 16h-8.6z"/><path fill="url(#ksbg)" d="M26.5 32v-6.3c7.4-1.4 13.6-5.7 17.6-12l5.4 3.8C44.6 25.4 36.4 30.9 26.5 32z"/><path fill="url(#ksbg)" d="M53 4.5l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/></svg>`;
 const WM=`<svg class="ksb-wm" viewBox="0 0 64 64" aria-hidden="true"><path fill="none" stroke="#C9A262" stroke-width="1.2" d="M32 3 57.1 17.5v29L32 61 6.9 46.5v-29z"/><path fill="#C9A262" d="M19 16h7.5v32H19z"/><path fill="#C9A262" d="M26.5 36.5 34.5 32l11 16h-8.6z"/><path fill="#C9A262" d="M26.5 32v-6.3c7.4-1.4 13.6-5.7 17.6-12l5.4 3.8C44.6 25.4 36.4 30.9 26.5 32z"/></svg>`;
 /* 단계 이름 → 영어 작은 글씨 */
-function stageEn(t){t=String(t||'');return /결승|결선/.test(t)?'FINAL':/준결/.test(t)?'SEMI-FINAL':/8강/.test(t)?'QUARTER-FINAL':/16강/.test(t)?'ROUND OF 16':/예선/.test(t)?'PRELIMINARY':/본선/.test(t)?'MAIN ROUND':'';}
+function stageEn(t){t=String(t||'');return /준결/.test(t)?'SEMI-FINAL':/결승|결선/.test(t)?'FINAL':/8강/.test(t)?'QUARTER-FINAL':/16강/.test(t)?'ROUND OF 16':/예선/.test(t)?'PRELIMINARY':/본선/.test(t)?'MAIN ROUND':'';}
 function topBar(div,label){const c=COURT(),en=stageEn(label);
   return `<div class="ksb-top"><div class="ksb-brand">${LOGO}<b>KICKSTART<i> UP</i></b></div>
     <div class="ksb-div"><b>${E(div||'')}</b>${label?`<small>${en?en+' · ':''}${E(label)}</small>`:''}</div>
