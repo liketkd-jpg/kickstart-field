@@ -2351,7 +2351,7 @@ function fxTourDel(p,id){const i=p.findIndex(x=>x.id===id),rest=p.filter(x=>x.id
 function fxTake(G,id){const f=hdFind(G,id);if(!f)return null;const g=G[f.gi],from=fxPosTxt(g,f.pi,f.u);let keep=true;
   if(hdIsTour(g)){const r=fxTourDel(g.parts[f.pi],id);g.parts[f.pi]=r.order;keep=r.keep;}else g.parts[f.pi].splice(f.k,1);
   g.edited=true;g.order=g.parts.flat();g.units=g.order;return {u:f.u,from,keep,g};}
-function fxPut(G,u,gi,pi){const g=G[gi];if(!g)return null;if(pi==null||!g.parts[pi]){pi=g.parts.length-1;if(HD.comm&&g.parts.length>1){let b=0;g.parts.forEach((p,i)=>{if(p.length<g.parts[b].length)b=i;});pi=b;}}
+function fxPut(G,u,gi,pi){const g=G[gi];if(!g)return null;if(pi==null||!g.parts[pi]){pi=g.parts.length-1;if((HD.comm||g.sp==='kyorugi'||g.ev==='겨루기')&&g.parts.length>1){ /* 겨루기 조: 사람이 가장 적은 조에 넣음 */let b=0;g.parts.forEach((p,i)=>{if(p.length<g.parts[b].length)b=i;});pi=b;}}
   if(pi<0){g.parts=[[]];pi=0;}let keep=true;
   if(hdIsTour(g)){const r=fxTourAdd(g.parts[pi],u);g.parts[pi]=r.order;keep=r.keep;}else g.parts[pi].push(u);
   g.edited=true;g.order=g.parts.flat();g.units=g.order;return {to:fxPosTxt(g,pi,u),keep,g};}
@@ -2520,7 +2520,7 @@ function fxBoxHtml(c){const B=UI.fxBox;if(!B)return '';B.h=B.h||{};const R=HD.re
   const ev=B.id?fxEntHtml(c,B):null;const L=fxHasPub(c)?fxLog(c):[];
   let title,body,foot;
   if(ev){title=ev.title;body=ev.body;foot=`<button class="btn gold" type="button" data-a="fxBoxSave">💾 저장</button>`;}
-  else{const E=D().entries.filter(e=>e.compId===c.id&&e.status!=='cancel'&&(e.sport==='poomsae'||e.sport==='gyeokpa'));const miss=R?E.filter(e=>!Object.keys(R).some(sp=>hdFind(R[sp],e.id))):[];
+  else{const E=D().entries.filter(e=>e.compId===c.id&&e.status!=='cancel'&&(e.sport==='poomsae'||e.sport==='gyeokpa'||(e.sport==='kyorugi'&&hdSports(c).includes('kyorugi'))));const miss=R?E.filter(e=>!Object.keys(R).some(sp=>hdFind(R[sp],e.id))):[];
     const logs=[];hdSports(c).forEach(sp=>{const P=hdPub(c,sp);((P&&P.data&&P.data.log)||[]).forEach(x=>logs.push(x));});logs.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
     title=`<b style="font-size:18px">✏️ 고치기</b><div class="small mute">폴더를 눌러 펼치세요 · 다시 누르면 닫힙니다 · 다시 추첨하지 않습니다</div>`;
     body=[fxFold(B.f,'org','도장 이름 바꾸기',B.h.oo?B.h.oo:'',B.f==='org'?fxOrgHtml(c,B):''),
