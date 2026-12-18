@@ -960,6 +960,8 @@ function courtSeq(){
 const stageName=(m,mode)=>mode==='div'?m.divName:m.rn;
 window.KS_COURTSEQ=courtSeq;
 /* v1.8.96 왕중왕전용: 모든 조(인원이 적은 조 포함)의 조 우승자 — 본부가 모음 (시상 결과는 소규모 조를 빼므로 따로) */
+/* v1.9.5 조별 경기(왕중왕전 아닌) 번호가 붙은 경기 수 — 본부가 왕중왕전 대진표 PDF의 경기 번호를 코트와 같게 이어 붙일 때 씀 */
+window.KS_KYGN=()=>{const M=gNos();let n=0;S.divs.filter(d=>!/^왕중왕/.test(String(d.name||'').replace(/^\d{1,3}\s+/,''))).forEach(d=>{n+=Object.keys(M[d.id]||{}).length;});return n;};
 window.KS_KYWINS=()=>S.divs.filter(d=>!/^왕중왕/.test(d.name)).map(d=>{let r=null;try{r=(rankDiv0(d)||[]).find(x=>x.rank===1)||null;}catch(e){}const a=r?athlete(r.id):null;
   return {div:d.name,done:!!(r&&a),name:a?a.name:'',team:a?(a.team||''):'',gender:a?(a.gender||''):'',group:a?(a.group||''):'',grade:a?(a.grade||''):''};});
 /* v1.8.82 공유 코트: 결승 승자가 나온 조는 본부에 「끝남」 */
@@ -1323,6 +1325,7 @@ async function kingCollect(){KING.busy=true;KING.err='';render();
     if(!names.length){try{const t=await (await fetch('/api/hq/claim?app=kyorugi',{cache:'no-store'})).json();const T=t.table||t;names=[...new Set([...(T.divs||[]),...Object.keys(T.claims||{})])].filter(n=>!/^왕중왕/.test(n));}catch(e){}}
     names.forEach(n=>gOf(kingGrade(n)).total++);
     /* v1.8.96 조 우승자: 코트가 보낸 「모든 조 우승자」(wins)를 먼저 — 3명·2명 조도 빠지지 않게 */
+    KING.gn=Math.max(0,...(j.courts||[]).map(c=>Number((c.results||{}).gnum)||0));
     (j.courts||[]).forEach(c=>{const R=c.results||{};const W=Array.isArray(R.wins)?R.wins.filter(v=>v.done).map(v=>({div:v.div,name:v.name,team:v.team,gender:v.gender,group:v.group,grade:v.grade})):((R.divs||[]).filter(v=>v.done).map(v=>{const w=(v.podium||[]).find(p=>p.rank===1);return w?{div:v.div,name:w.name,team:w.team||''}:null;}).filter(Boolean));
       W.forEach(w=>{if(/^왕중왕/.test(w.div))return;const g=gOf(kingGrade(w.div));if(g.seen.has(w.div))return;g.seen.add(w.div);g.winners.push({...w,court:c.court});});});
     KING.list=[...G.values()].map(g=>({...g,seen:undefined,winners:g.winners.sort((a,b)=>a.div.localeCompare(b.div,'ko',{numeric:true}))})).sort((a,b)=>a.grade.localeCompare(b.grade,'ko',{numeric:true}));KING.at=Date.now();}
@@ -1332,19 +1335,23 @@ async function kingSend(grades){const N=SET().courts||3,C='ABCDEFGH'.slice(0,N).
   const add=[];grades.forEach(g=>g.winners.forEach(w=>{if(!S.roster.some(x=>x.name===w.name&&String(x.team||'')===String(w.team||''))&&!add.some(x=>x.name===w.name&&x.team===(w.team||'')))add.push({id:rid('a'),name:w.name,team:w.team||'',coach:'',gender:w.gender||'',group:w.group||'',grade:w.grade||'',weight:''});}));
   if(add.length){const nr=[...S.roster,...add];await saveRoster(nr);S.roster=nr;}
   for(const g of grades){const ids=[];g.winners.forEach(w=>{const a=S.roster.find(x=>x.name===w.name&&String(x.team||'')===String(w.team||''))||S.roster.find(x=>x.name===w.name);if(a)ids.push(a.id);else bad.push(w.name);});
-    if(ids.length<2){bad.push(`${g.grade}: 선수 2명 미만`);continue;}divs.push({name:`왕중왕전 ${g.grade}`,order:shuffle(ids)});}
+    if(ids.length<2){bad.push(`${g.grade}: 선수 2명 미만`);continue;}divs.push({name:`왕중왕전 ${g.grade}`,order:(()=>{try{return sepDraw(ids,true);}catch(e){return shuffle(ids);}})()}); /* v1.9.5 같은 도장끼리 첫 경기에서 안 만나게 섞음 */}
   if(bad.length&&!confirm(`명단에서 찾지 못한 선수가 있습니다:\n${bad.join(', ')}\n\n이 선수를 빼고 보낼까요?`))return;
   if(!divs.length){toast('보낼 왕중왕전 대진이 없습니다');return;}
   if(!window.KS_COURT||!KS_COURT.pushShared){toast('현장 프로그램(본부 노트북)에서만 보낼 수 있습니다');return;}
-  KING.busy=true;render();const out=await KS_COURT.pushShared(C,divs,true);KING.busy=false;
-  divs.forEach(d=>sent[d.name.replace(/^왕중왕전 /,'')]={at:Date.now(),names:d.order.map(aName)});await saveSettings({...SET(),kingSent:sent});
+  /* v1.9.5 왕중왕전도 처음엔 코트마다 나눠 맡김(경기 수가 고르게) — 모든 코트에 전체가 들어가 있어 빈 코트가 다른 코트 것을 먼저 해도 됨 */
+  const load={};C.forEach(c=>load[c]=0);const AS={};
+  divs.slice().sort((a,b)=>b.order.length-a.order.length).forEach(d=>{const c=C.slice().sort((x,y)=>load[x]-load[y]||C.indexOf(x)-C.indexOf(y))[0];AS[d.name]=c;load[c]+=Math.max(1,d.order.length-1);});
+  KING.busy=true;render();const out=await KS_COURT.pushShared(C,divs,true,AS);KING.busy=false;
+  divs.forEach(d=>sent[d.name.replace(/^왕중왕전 /,'')]={at:Date.now(),names:d.order.map(aName),court:AS[d.name]});
+  {const KD=(SET().kingDivs||[]).filter(x=>!divs.some(d=>d.name===x.name));divs.forEach(d=>KD.push({id:'king_'+rid('k'),name:d.name,order:d.order.slice(),court:AS[d.name]}));await saveSettings({...SET(),kingSent:sent,kingDivs:KD,kingGn:KING.gn||SET().kingGn||0});}await saveSettings({...SET(),kingSent:sent});
   addLog('왕중왕전 추첨·보내기',divs.map(d=>d.name).join(', '),out.join(' · '));toast('👑 '+out.join(' · ')+' · 각 코트에서 「👑 대진 추가하기」를 눌러 주세요');render();}
 function kingPanel(){if(!kingOn())return '';const L=KING.list,sent=SET().kingSent||{};
   const rows=L?L.map((g,i)=>{const full=g.total>0&&g.winners.length>=g.total,sd=sent[g.grade];
     return `<div class="panel" style="gap:6px;background:var(--sunk)"><div class="row between"><b style="font-size:17px">👑 ${esc(g.grade)}</b>
       <span class="kclk ${full?'done':'run'}">${full?'✓ ':''}조 결승 ${g.winners.length}/${g.total} 끝</span></div>
       <div class="row" style="gap:4px;flex-wrap:wrap">${g.winners.map(w=>`<span class="kclk done">${esc(w.name)}${w.team?` · ${esc(w.team)}`:''} <span style="opacity:.6">(${esc(w.court)}코트 ${esc((w.div.match(/(\d+)조$/)||[])[0]||'')})</span></span>`).join('')||'<span class="small muted">아직 끝난 조가 없습니다</span>'}</div>
-      ${sd?`<span class="small">✓ 보냄 ${new Date(sd.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} · 추첨 순서: ${sd.names.map(esc).join(' → ')}</span>`:''}
+      ${sd?`<span class="small">✓ 보냄 ${new Date(sd.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}${sd.court?` · 기본 ${esc(sd.court)}코트`:''} · 추첨 순서: ${sd.names.map(esc).join(' → ')}</span>`:''}
       ${g.winners.length<2?`<span class="small">우승자가 ${g.winners.length}명이라 왕중왕전을 하지 않습니다${g.winners.length?' (그 선수가 1위)':''}</span>`:`${!full&&!sd?`<span class="small" style="color:var(--warn,#B7791F)">⚠ 조 결승 ${g.winners.length}/${g.total} — 아직 안 끝난 조의 우승자는 빠집니다 (두 번 눌러야 보냅니다)</span>`:''}
       <div class="row"><button class="btn ${sd?'sm':'primary'}" data-act="${full&&!sd?'kingGo':'armed'}" data-do="kingGo" data-i="${i}" ${KING.busy?'disabled':''}>${sd?'↻ 다시 추첨해서 보내기':'🎲 추첨하고 모든 코트로 보내기'}</button></div>`}</div>`;}).join(''):'';
   const nGo=L?L.filter(g=>g.winners.length>=2&&!sent[g.grade]).length:0;
@@ -1353,6 +1360,7 @@ function kingPanel(){if(!kingOn())return '';const L=KING.list,sent=SET().kingSen
     <span class="small muted">모든 코트의 조 결승이 끝나면 ${kDivMap()?'홈페이지 「부문 묶음표」로 묶은 부문마다 (1~4단계 조 우승자끼리)':kKingMap()?'홈페이지 「왕중왕전 묶음표」에서 같은 글자로 묶은 학년·성별끼리':'조 이름(학년·성별)마다'} 우승자를 모아 추첨합니다 (실력 단계는 섞임). 「왕중왕전 ○학년」 대진이 모든 코트에 똑같이 더해지고, 비어 있는 코트가 잡아서 진행합니다.${KING.at?` · 모은 시각 ${new Date(KING.at).toLocaleTimeString('ko-KR')}`:''}</span>
     ${KING.err?`<div class="alert warn">${esc(KING.err)}</div>`:''}
     ${L&&nGo>1?`<div class="row"><button class="btn primary" style="font-size:17px" data-act="armed" data-do="kingGoAll" ${KING.busy?'disabled':''}>🎲 ${nGo}개 학년 한 번에 추첨하고 모든 코트로 보내기</button><span class="small muted">두 번 누르면 보냅니다 · 학년마다 따로 보내려면 아래 단추</span></div>`:''}
+    ${(SET().kingDivs||[]).length?`<div class="row"><button class="btn" data-act="kingPdf">📄 왕중왕전 대진표 PDF (${(SET().kingDivs||[]).length}개)</button><span class="small muted">보낸 대진 그대로 · 경기 번호는 코트와 같음 (조별 경기 다음 번호부터)</span></div>`:''}
     ${L&&!L.length?`<div class="alert warn">모은 조 우승자가 없습니다. 코트에서 조 결승이 끝났는지, 코트 노트북이 본부에 연결되어 있는지 확인한 뒤 「↻ 우승자 다시 모으기」를 눌러 주세요.</div>`:''}
     ${L?`<div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${rows}</div>`:''}</div>`;}
 function aDraw(){
@@ -2096,6 +2104,12 @@ const ACT={
       ui.editAth=null;toast(k0!==k1?'저장했습니다 · 체급을 다시 편성합니다':'저장했습니다');if(k0!==k1)await regenAfterRoster([k0]);render();}catch(e){b.disabled=false;}},
   regen:()=>regenerateDivs(),
   kingCollect:()=>kingCollect(),
+  kingPdf:()=>{const KD=SET().kingDivs||[];if(!KD.length)return toast('보낸 왕중왕전 대진이 없습니다');
+    /* 코트와 같은 경기 번호: 조별 경기 다음 번호부터, 왕중왕전끼리 라운드(큰 라운드 먼저)·이름 순 */
+    const nk=d=>String(d.name||'').replace(/^\d{1,3}\s+/,''),L=KD.map(x=>({...x,round1:buildRound1(x.order)})).sort((a,b)=>nk(a).localeCompare(nk(b),'ko',{numeric:true}));
+    const items=[];L.forEach((d,di)=>{let rs=[];try{rs=bkReal(bracketRounds(d));}catch(e){}const R=rs.length;rs.forEach((ms,ri)=>ms.forEach((m,i)=>{if(m.real)items.push({d,m,size:2**(R-ri),di,i});}));});
+    let n=Number(SET().kingGn)||0;items.sort((a,b)=>b.size-a.size||a.di-b.di||a.i-b.i).forEach(x=>{x.d.matchNo=x.d.matchNo||{};x.d.matchNo[`r${x.m.r}_m${x.m.i}`]=++n;});
+    toast('PDF 만드는 중…');makeBracketPdf(L,`${SET().name||'겨루기대회'}_왕중왕전_대진표.pdf`);},
   kingGo:async b=>{const g=(KING.list||[])[+b.dataset.i];if(g)await kingSend([g]);},
   kingGoAll:async()=>{const sent=SET().kingSent||{},L=(KING.list||[]).filter(g=>g.winners.length>=2&&!sent[g.grade]);if(!L.length){toast('추첨할 학년이 없습니다 (이미 보냈거나 우승자가 1명)');return;}await kingSend(L);},
   claimRel:async b=>{const d=S.divs.find(x=>x.id===b.dataset.id),kc=KC();if(!d||!kc)return;if(divHasResults(d)){toast('이미 경기 결과가 있는 조는 놓을 수 없습니다');return;}
@@ -3277,8 +3291,8 @@ function results(){
   /* v1.7.81 본부가 모든 코트 결과를 모아 접수 홈페이지로 자동으로 보내도록, 홈페이지 결과 줄(pub)과 종합 순위 원자료(teamRaw)도 함께 */
   let pub=null;try{const R=AW.results?AW.results():null;if(R&&R.rows)pub={rows:R.rows,meta:R.meta||{},comp:R.comp||''};}catch(e){}
   try{if(pub&&AW.teamRaw)pub.teamRaw=(AW.teamRaw()||[]).map(t=>({team:t.team,g:t.g||0,s:t.s||0,b:t.b||0,n:t.n||0,pts:t.pts||0,coach:t.coach||''}));}catch(e){}
-  let wins=null;try{wins=window.KS_KYWINS?KS_KYWINS():null;}catch(e){}
-  return {v:1,app:APP,appName:APPNAME,court:F.court||'',divs,awardN,pub,...(wins?{wins}:{})};
+  let wins=null,gnum=0;try{wins=window.KS_KYWINS?KS_KYWINS():null;gnum=window.KS_KYGN?KS_KYGN():0;}catch(e){}
+  return {v:1,gnum,app:APP,appName:APPNAME,court:F.court||'',divs,awardN,pub,...(wins?{wins}:{})};
 }
 let lastB='',lastR='',lastAt=0,busy=false,lastDiv=null;
 /* 통합 본부(Claude): 서버가 없으니 코트 운영석이 새 부문 시작을 직접 본부에 알림 */
@@ -4664,8 +4678,8 @@ async function push(court,divs,opt){opt=opt||{};if(!FIELD())throw new Error('현
   return {n:rows.length-1,addr:j.addr,mus,musFail};}
 /* v1.8.82 공유 코트: 모든 코트에 같은 명단 (코트에서 조를 골라 진행 · 본부가 조 잠금)
    add=true 면 코트의 지금 명단에 더하기 (왕중왕전) */
-async function pushShared(courts,divs,add){const S=g('S');divs=divs||S.divs;const out=[];let ok=0;
-  for(const c of courts){try{const r=await push(c,divs,{shared:true,homeDraw:true,add:!!add});ok++;out.push(`${c}코트 ${r.n}건 ✓`);}catch(e){out.push(`${c}코트 ✕ ${e.message}`);}}
+async function pushShared(courts,divs,add,assign){const S=g('S');divs=divs||S.divs;const out=[];let ok=0;
+  for(const c of courts){try{const r=await push(c,divs,{shared:true,homeDraw:true,add:!!add,...(assign?{assign}:{})});ok++;out.push(`${c}코트 ${r.n}건 ✓`);}catch(e){out.push(`${c}코트 ✕ ${e.message}`);}}
   if(ok){try{await fetch('/api/hq/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app:APPK,op:add?'add':'list',divs:divs.map(d=>d.name)})});}catch(e){}}
   return out;}
 async function pushAll(courts){const S=g('S'),out=[];for(const c of courts){const ds=S.divs.filter(d=>d.court===c);if(!ds.length)continue;
