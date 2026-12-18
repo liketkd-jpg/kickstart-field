@@ -1373,7 +1373,17 @@ function aDraw(){
   if(!S.divs.length&&kingOn())return kingPanel(); /* v1.8.96 본부 노트북 겨루기에 조가 없어도 왕중왕전 추첨은 보이게 */
   if(!S.divs.length)return `<div class="empty">체급이 없습니다. 선수 등록 화면에서 "체급별 대진 편성"을 눌러 주세요.</div>`;
   if(kingOn())return kingPanel()+aDraw0();
-  return aDraw0();}
+  return kingClearBar()+aDraw0();}
+/* v1.9.9 코트에서 왕중왕전 대진 지우기 — 잘못 보낸 것 정리용 */
+function kingClearBar(){const K=S.divs.filter(d=>/^왕중왕/.test(String(d.name||'').replace(/^\d{1,3}\s+/,'')));if(!K.length)return '';const n0=K.filter(d=>!divHasResults(d)).length;
+  return `<div class="card row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><b>👑 왕중왕전 대진 ${K.length}개</b><span class="small muted">잘못 받은 왕중왕전을 지웁니다 · 조별 경기는 그대로</span>
+    <button class="btn" data-act="armed" data-do="kingClear0" ${n0?'':'disabled'}>🗑 경기 안 한 것 ${n0}개 지우기</button>
+    <button class="btn danger" data-act="armed" data-do="kingClearAll">🗑 결과까지 모두 지우기 (${K.length}개)</button><span class="small muted">두 번 누르기</span></div>`;}
+async function kingClear(all){const K=S.divs.filter(d=>/^왕중왕/.test(String(d.name||'').replace(/^\d{1,3}\s+/,''))&&(all||!divHasResults(d)));if(!K.length)return toast('지울 왕중왕전이 없습니다');
+  const L=live();if(L&&K.some(d=>d.id===L.divId||d.name===L.divName)){try{await saveState({phase:'idle',epoch:(L.epoch||0)+1});}catch(e){}}
+  if(all){const ids=new Set(K.map(d=>d.id));for(const r of Object.values(S.results)){if(ids.has(r.divId)){try{await store.del('results/'+(r._id||r.matchId));}catch(e){}}}}
+  const keep=new Set(S.divs.filter(d=>!K.includes(d)).flatMap(d=>d.order||[])),gone=new Set(K.flatMap(d=>d.order||[]).filter(id=>!keep.has(id)));
+  await saveDivs(S.divs.filter(d=>!K.includes(d)));if(gone.size)await saveRoster(S.roster.filter(a=>!gone.has(a.id)));toast(`왕중왕전 대진 ${K.length}개를 지웠습니다`);}
 function aDraw0(){
   if(!ui.drawDiv||!S.divs.find(d=>d.id===ui.drawDiv))ui.drawDiv=S.divs[0].id;
   const d=S.divs.find(x=>x.id===ui.drawDiv),has=divHasResults(d);
@@ -2110,6 +2120,7 @@ const ACT={
       ui.editAth=null;toast(k0!==k1?'저장했습니다 · 체급을 다시 편성합니다':'저장했습니다');if(k0!==k1)await regenAfterRoster([k0]);render();}catch(e){b.disabled=false;}},
   regen:()=>regenerateDivs(),
   kingCollect:()=>kingCollect(),
+  kingClear0:()=>kingClear(false),kingClearAll:()=>kingClear(true),
   kingReset:async()=>{await saveSettings({...SET(),kingSent:{},kingDivs:[],kingGn:0});KING.list=null;toast('왕중왕전 보낸 기록을 비웠습니다 (코트에 이미 들어간 대진은 그대로)');},
   kingPdf:()=>{const KD=SET().kingDivs||[];if(!KD.length)return toast('보낸 왕중왕전 대진이 없습니다');
     /* 코트와 같은 경기 번호: 조별 경기 다음 번호부터, 왕중왕전끼리 라운드(큰 라운드 먼저)·이름 순 */
