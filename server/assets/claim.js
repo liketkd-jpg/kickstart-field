@@ -11,14 +11,14 @@ window.KS_CLAIM=(function(){
     .kclk.me,.kclk.run{background:#E3ECFF;color:#1F4FD8;border-color:#9DB6FF}.kclk.done{background:#DDF7E8;color:#0E7A3F;border-color:#8FD9AE}`;
   (document.head||document.documentElement).appendChild(st);}
   const F=window.KS_FIELD||{},APP=F.app||'';
-  if(!/^(poomsae|kyorugi|gyeokpa)$/.test(APP)||F.role!=='court')return {shared:()=>false,ok:()=>true,owner:()=>null,mine:()=>false,lockedBy:()=>'',claim:async()=>({ok:true}),release:async()=>({ok:true}),setDoneFn:()=>{},state:()=>null};
+  if(!/^(poomsae|kyorugi|gyeokpa)$/.test(APP)||F.role!=='court')return {shared:()=>false,ok:()=>true,assign:()=>({}),pull:async()=>({ok:true}),owner:()=>null,mine:()=>false,lockedBy:()=>'',claim:async()=>({ok:true}),release:async()=>({ok:true}),setDoneFn:()=>{},state:()=>null};
   const C={shared:false,online:false,court:F.court||'',table:{claims:{},divs:[]},err:'',sig:'',doneFn:null,sent:{}};
   const g=n=>{try{return (0,eval)(n);}catch(e){return undefined;}};
   const rerender=()=>{try{const r=g('render');if(typeof r==='function')r();}catch(e){}drawBar();};
   async function chkShared(){try{const r=await fetch('api/get?path=inbox/roster',{cache:'no-store'});const j=await r.json();
       const on=!!(j&&j.exists&&j.data&&j.data.shared&&(j.data.done||j.data.add));if(on!==C.shared){C.shared=on;rerender();}}catch(e){}}
-  function take(j){const t=j&&j.table&&typeof j.table==='object'?j.table:null;if(t)C.table={claims:t.claims||{},divs:t.divs||[]};
-    C.online=!!(j&&j.online);C.err=(j&&j.error)||'';const sig=JSON.stringify([C.online,C.table.claims]);if(sig!==C.sig){C.sig=sig;rerender();}}
+  function take(j){const t=j&&j.table&&typeof j.table==='object'?j.table:null;if(t)C.table={claims:t.claims||{},divs:t.divs||[],assign:t.assign||{}};
+    C.online=!!(j&&j.online);C.err=(j&&j.error)||'';const sig=JSON.stringify([C.online,C.table.claims,C.table.assign]);if(sig!==C.sig){C.sig=sig;rerender();}}
   async function poll(){if(!C.shared){drawBar();return;}
     try{const r=await fetch('/api/claim?app='+APP,{cache:'no-store'});take(await r.json());}catch(e){take({online:false,error:'현장 프로그램에 연결하지 못했습니다'});}
     try{checkDone();}catch(e){}drawBar();}
@@ -47,5 +47,7 @@ window.KS_CLAIM=(function(){
 
   chkShared();setInterval(chkShared,4000);setInterval(poll,2000);setTimeout(poll,600);
   window.addEventListener('hashchange',drawBar);
-  return {shared:()=>C.shared,online:()=>C.online,court:()=>C.court,owner,mine,lockedBy,claim,release,setDoneFn:f=>{C.doneFn=f;},state:()=>C,poll};
+  /* v1.9.11 다른 코트가 맡은 조를 이 코트로 가져오기 (아직 시작 안 한 조만) */
+  async function pull(div){return await post('assign',div);}
+  return {shared:()=>C.shared,online:()=>C.online,court:()=>C.court,owner,mine,lockedBy,claim,release,setDoneFn:f=>{C.doneFn=f;},state:()=>C,poll,assign:()=>C.table.assign||{},pull};
 })();

@@ -25,16 +25,18 @@ type claimEntry struct {
 type claimTable struct {
 	Divs   []string               `json:"divs,omitempty"` // 본부가 공유로 보낸 조 이름 (현황판)
 	Claims map[string]*claimEntry `json:"claims"`
+	Assign map[string]string      `json:"assign,omitempty"` // v1.9.11 조마다 맡은 코트 (본부가 정함 · 옮기면 바로 바뀜)
 	At     int64                  `json:"at"`
 }
 
 type claimReq struct {
-	App   string   `json:"app"`
-	Div   string   `json:"div"`
-	Op    string   `json:"op"` // claim | release | done | list | add | reset
-	Court string   `json:"court"`
-	Force bool     `json:"force,omitempty"`
-	Divs  []string `json:"divs,omitempty"`
+	App    string            `json:"app"`
+	Div    string            `json:"div"`
+	Op     string            `json:"op"` // claim | release | done | list | add | reset
+	Court  string            `json:"court"`
+	Force  bool              `json:"force,omitempty"`
+	Divs   []string          `json:"divs,omitempty"`
+	Assign map[string]string `json:"assign,omitempty"`
 }
 
 var claimMu sync.Mutex
@@ -110,6 +112,39 @@ func handleHQClaim(w http.ResponseWriter, r *http.Request) {
 				t.Divs = append(t.Divs, d)
 			}
 		}
+		if q.Op == "list" && q.Assign != nil {
+			t.Assign = map[string]string{}
+		}
+		if q.Assign != nil {
+			if t.Assign == nil {
+				t.Assign = map[string]string{}
+			}
+			for d, c := range q.Assign {
+				if d = strings.TrimSpace(d); d != "" && validCourt(c) {
+					t.Assign[d] = c
+				}
+			}
+		}
+	case "assign": // 느린 코트의 조를 다른 코트로 옮김 (아직 시작 안 한 조 · force 면 그 코트가 잡은 것도 풂)
+		if q.Div == "" || !validCourt(q.Court) {
+			writeJSON(w, 400, map[string]any{"error": "invalid_argument"})
+			return
+		}
+		if c := t.Claims[q.Div]; c != nil && c.Court != q.Court {
+			if c.St == "done" || !q.Force {
+				msg := c.Court + "코트가 이미 이 조를 시작했습니다"
+				if c.St == "done" {
+					msg = c.Court + "코트에서 이미 끝난 조입니다"
+				}
+				writeJSON(w, 409, map[string]any{"error": msg, "table": t})
+				return
+			}
+			delete(t.Claims, q.Div)
+		}
+		if t.Assign == nil {
+			t.Assign = map[string]string{}
+		}
+		t.Assign[q.Div] = q.Court
 	case "reset":
 		t = claimTable{Claims: map[string]*claimEntry{}}
 	case "claim":

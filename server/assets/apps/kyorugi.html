@@ -946,11 +946,18 @@ function allMatchesOf(div){
 const isLater=d=>!!(d&&(SET().later||{})[d.id]);
 /* v1.8.82 공유 코트: 다른 코트가 잡은 조는 빼고, 이 코트가 잡은 조를 먼저 (같은 라운드 안에서) */
 const KC=()=>window.KS_CLAIM&&KS_CLAIM.shared()?KS_CLAIM:null;
+/* v1.9.11 다른 코트가 맡은 조: 이 코트 순서에는 안 넣고, 접어 둔 목록에서 「이 코트로 가져오기」 (빨리 끝난 코트가 느린 코트 것을 받아 옴) */
+function kyOtherBar(){const kc=KC(),A=kyAssign();if(!kc||!A)return '';const me=kc.court(),L=S.divs.filter(d=>A[d.name]&&A[d.name]!==me&&!kc.mine(d.name)&&!kc.lockedBy(d.name)&&!divHasResults(d));if(!L.length)return '';
+  const op=!!ui.kyOth;return `<div class="card" style="margin:6px 0;padding:8px 10px"><button class="btn sm" data-act="kyOthT">${op?'▾':'▸'} 다른 코트가 맡은 조 ${L.length}개 (아직 시작 안 함)</button><span class="small muted"> · 이 코트가 먼저 끝났으면 가져와서 진행할 수 있습니다</span>
+    ${op?`<div class="stack" style="gap:4px;margin-top:6px">${L.map(d=>`<div class="row between" style="gap:6px"><span><b>${esc(A[d.name])}코트</b> · ${esc(d.name)} · ${(d.order||[]).length}명</span><button class="btn sm primary" data-act="armed" data-do="kyPull" data-n="${esc(d.name)}">↪ 이 코트로 가져오기</button></div>`).join('')}</div>`:''}</div>`;}
+/* v1.9.11 조마다 맡은 코트: 본부(조 현황)가 정한 것이 먼저, 없으면 받은 명단에 적힌 것 */
+const kyAssign=()=>{const kc=KC();if(!kc)return null;try{const A=kc.assign&&kc.assign();if(A&&Object.keys(A).length)return A;}catch(e){}
+  const IN=(window.KS_COURT&&KS_COURT.inbox&&KS_COURT.inbox())||null;return IN&&IN.shared&&IN.assign&&typeof IN.assign==='object'&&Object.keys(IN.assign).length?IN.assign:null;};
 function courtSeq(){
   const mode=SET().order==='div'?'div':'round',out=[],kc=KC();
   /* v1.8.90 본부가 조마다 기본 코트를 정해 보냈으면: 이 코트가 잡은 조 → 이 코트 배정 조 → 다른 코트 배정 조 (배정 조를 먼저 다 끝냄) */
-  const IN=(window.KS_COURT&&KS_COURT.inbox&&KS_COURT.inbox())||null,AS=kc&&kc.shared&&kc.shared()&&IN&&IN.shared&&IN.assign&&typeof IN.assign==='object'?IN.assign:null,me=AS&&kc.court?kc.court():'';
-  S.divs.forEach((d,di)=>{if(kc&&kc.lockedBy(d.name))return;const lt=isLater(d)?1:0,own=kc?(kc.mine(d.name)?0:1):0,home=AS&&AS[d.name]&&AS[d.name]!==me?1:0,kg=/^왕중왕/.test(d.name)?1:0;allMatchesOf(d).forEach(m=>out.push({...m,di,lt,own,home,kg}));});
+  const AS=kyAssign(),me=AS&&kc.court?kc.court():'';
+  S.divs.forEach((d,di)=>{if(kc&&kc.lockedBy(d.name))return;if(AS&&AS[d.name]&&AS[d.name]!==me&&!kc.mine(d.name))return; /* v1.9.11 다른 코트가 맡은 조는 이 코트 순서에 안 넣음 (옮겨 오면 바로 들어옴) */const lt=isLater(d)?1:0,own=kc?(kc.mine(d.name)?0:1):0,home=AS&&AS[d.name]&&AS[d.name]!==me?1:0,kg=/^왕중왕/.test(d.name)?1:0;allMatchesOf(d).forEach(m=>out.push({...m,di,lt,own,home,kg}));});
   /* v1.8.95 라운드별 진행: 이 코트 배정 조의 4강 → 결승, 그다음 다른 코트 배정 조도 4강 → 결승 (코트가 잡은 조라고 결승이 앞으로 오지 않게 · 코트 한 대로 시험할 때도 같음) */
   /* v1.8.80 「⏸ 나중에」 체급은 같은 라운드(체급별 진행이면 전체)의 맨 뒤로 */
   /* 왕중왕전은 조별 경기를 모두 마친 뒤에 */
@@ -1296,7 +1303,7 @@ function seqList(L){const q0=courtSeq(),mode=SET().order==='div'?'div':'round',t
   if(!q.length)return claimHead()+seqDivChips()+`<div class="empty">${q0.length?'찾는 경기가 없습니다. 찾기 칸을 비우거나 「남은 경기만」을 꺼 보세요.':'진행할 경기가 없습니다.'}</div>`;
   /* v1.8.95 지금 진행 순서를 늘 보이게 (체급별로 되어 있으면 경고) */
   const modeBar=mode==='div'?`<div class="notice" style="border-color:#C0392B;margin:6px 0"><b>⚠ 진행 순서: 체급별</b> — 한 조씩 4강 → 결승으로 이어집니다. 모든 조 4강을 먼저 하려면 「대회 설정·백업」 → 「경기 진행 순서」 → <b>라운드별</b> (본부·홈페이지에서 정했으면 본부에서 「저장하고 모든 코트에 보내기」)</div>`:`<div class="small muted" style="margin:6px 2px">진행 순서: <b>라운드별</b> — 이 코트 조의 4강을 모두 마친 뒤 결승</div>`;
-  const kc=KC();let last='',h=claimHead()+modeBar+seqDivChips();q.forEach(m=>{const st=stageName(m,mode);if(st!==last){last=st;h+=`<div class="small" style="margin:10px 2px 2px;font-weight:900;color:var(--gold,#B8904E)">▸ ${esc(st)}</div>`;}
+  const kc=KC();let last='',h=claimHead()+modeBar+kyOtherBar()+seqDivChips();q.forEach(m=>{const st=stageName(m,mode);if(st!==last){last=st;h+=`<div class="small" style="margin:10px 2px 2px;font-weight:900;color:var(--gold,#B8904E)">▸ ${esc(st)}</div>`;}
     const isCur=L&&L.matchId===m.id,nm=id=>id?esc(aName(id))+(!m.res&&isOut(m.divName,aName(id),(athlete(id)||{}).team)?' <span class="chip kout">미출석</span>':''):'<span class="muted">앞 경기 승자</span>';
     h+=`<div class="bitem ${isCur?'cur':''} ${m.res?'done':''}"><div class="bmain"><span class="small muted">${m.seq}. ${esc(mode==='div'?m.label:m.divName+' · '+m.label)}${m.res?' · '+esc(m.res.how):''}${m.lt&&!m.res?' <span class="chip warn">⏸ 나중에</span>':''}${kc?(m.own?' <span class="kclk">아직 안 잡음</span>':' <span class="kclk me">이 코트</span>'):''}</span>
       <b class="blue">청 ${nm(m.blue)}${m.res?` ${m.res.score.blue}`:''}</b><b class="red">홍 ${nm(m.red)}${m.res?` ${m.res.score.red}`:''}</b></div>
@@ -2120,6 +2127,8 @@ const ACT={
       ui.editAth=null;toast(k0!==k1?'저장했습니다 · 체급을 다시 편성합니다':'저장했습니다');if(k0!==k1)await regenAfterRoster([k0]);render();}catch(e){b.disabled=false;}},
   regen:()=>regenerateDivs(),
   kingCollect:()=>kingCollect(),
+  kyOthT:()=>{ui.kyOth=!ui.kyOth;render();},
+  kyPull:async b=>{const kc=KC();if(!kc)return;const n=b.dataset.n;const r=await kc.pull(n);if(!r.ok)return toast('🔒 '+r.error);await kc.poll();toast(`✓ 「${n}」를 이 코트로 가져왔습니다 · 경기 순서에 들어갔습니다`);render();},
   kingClear0:()=>kingClear(false),kingClearAll:()=>kingClear(true),
   kingReset:async()=>{await saveSettings({...SET(),kingSent:{},kingDivs:[],kingGn:0});try{localStorage.removeItem('ks_kingTL');}catch(e){}KING.list=null;toast('왕중왕전 보낸 기록을 비웠습니다 (코트에 이미 들어간 대진은 그대로)');},
   kingPdf:()=>{const KD=SET().kingDivs||[];if(!KD.length)return toast('보낸 왕중왕전 대진이 없습니다');
@@ -3265,7 +3274,7 @@ function judgeStatus(){
 }
 function board(){
   const S=g('S'),SET=g('SET');if(!S||!S.divs)return null;
-  const KCl=window.KS_CLAIM,divs=KCl&&KCl.shared()?S.divs.filter(d=>KCl.mine(d.name)):S.divs,now=current(),ui=g('ui')||{}; /* v1.8.82 공유 코트: 본부에는 이 코트가 잡은 조만 */
+  const KCl=window.KS_CLAIM,divs=KCl&&KCl.shared()?(()=>{const A=g('kyAssign')?g('kyAssign')():null,me=KCl.court?KCl.court():'';return S.divs.filter(d=>KCl.mine(d.name)||(A&&A[d.name]===me&&!KCl.lockedBy(d.name)));})():S.divs,now=current(),ui=g('ui')||{}; /* v1.8.82 공유 코트: 본부에는 이 코트가 잡은 조만 */
   const info=divs.map(d=>{let it=[];try{it=itemsOf(d);}catch(e){}return {d,it,done:it.filter(x=>x.done).length,total:it.length};});
   let ci=now?divs.findIndex(d=>d.id===now.divId):-1;
   if(ci<0&&ui.div)ci=divs.findIndex(d=>d.id===ui.div);
@@ -4698,7 +4707,7 @@ async function push(court,divs,opt){opt=opt||{};if(!FIELD())throw new Error('현
    add=true 면 코트의 지금 명단에 더하기 (왕중왕전) */
 async function pushShared(courts,divs,add,assign){const S=g('S');divs=divs||S.divs;const out=[];let ok=0;
   for(const c of courts){try{const r=await push(c,divs,{shared:true,homeDraw:true,add:!!add,...(assign?{assign}:{})});ok++;out.push(`${c}코트 ${r.n}건 ✓`);}catch(e){out.push(`${c}코트 ✕ ${e.message}`);}}
-  if(ok){try{await fetch('/api/hq/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app:APPK,op:add?'add':'list',divs:divs.map(d=>d.name)})});}catch(e){}}
+  if(ok){try{await fetch('/api/hq/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app:APPK,op:add?'add':'list',divs:divs.map(d=>d.name),...(assign?{assign}:{})})});}catch(e){}}
   return out;}
 async function pushAll(courts){const S=g('S'),out=[];for(const c of courts){const ds=S.divs.filter(d=>d.court===c);if(!ds.length)continue;
     try{const r=await push(c,ds);out.push(`${c}코트 ${r.n}건${r.mus?` · 음원 ${r.mus}곡`:''} ✓${r.musFail?` (음원 ${r.musFail}곡 실패)`:''}`);}catch(e){out.push(`${c}코트 ✕ ${e.message}`);}}

@@ -544,6 +544,10 @@ async function tgAct(a,b){
 /* v1.8.82 공유 코트 조 현황 (모든 코트에 같은 명단 · 코트에서 조를 잡아 진행)
    회색 = 아직 안 잡은 조 · 파랑 = 진행 중 (어느 코트) · 초록 ✓ = 끝난 조 */
 const CLM={t:{},arm:''};window.KS_CLM=CLM;
+/* v1.9.11 공유 코트면 옮기기 = 맡은 코트만 바꿈 (바로 적용). 공유가 아니면 null */
+async function clmMove(app,div,to){const T=CLM.t[app];if(!T||!((T.divs||[]).includes(div)||(T.assign||{})[div]))return null;
+  const r=await fetch('/api/hq/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app,op:'assign',div,court:to,force:true})});const j=await r.json().catch(()=>({}));
+  if(j.table)CLM.t[app]=j.table;return r.ok?{ok:true}:{ok:false,error:j.error||'옮기지 못했습니다'};}
 async function clmPoll(){let ch=false;for(const app of ['kyorugi','poomsae','gyeokpa']){try{const r=await fetch('/api/hq/claim?app='+app,{cache:'no-store'});if(!r.ok)continue;const j=await r.json();
   const js=JSON.stringify(j.table||{});if(js!==JSON.stringify(CLM.t[app]||{})){CLM.t[app]=j.table||{};ch=true;}}catch(e){}}if(ch&&route()==='admin')schedule();}
 setInterval(clmPoll,3000);setTimeout(clmPoll,800);
@@ -561,7 +565,7 @@ function vClaims(){const apps=Object.entries(CLM.t).filter(([,t])=>t&&((t.divs||
       return `<div class="stack" style="gap:6px"><div class="row between"><b>${esc(APPN[app]||app)} · 전체 ${names.length}조 · 끝 ${dn} · 진행 ${run} · 남음 ${names.length-dn-run}</b>
         <span class="small">${Object.entries(byC).sort().map(([c,n])=>`${esc(c)}코트 ${n}조 진행`).join(' · ')}</span></div>
         <div class="row" style="gap:5px;flex-wrap:wrap">${names.map(n=>{const o=cl[n],k=app+'|'+n;
-          return `<span class="kcl ${o?(o.st==='done'?'done':'run'):''}">${o?(o.st==='done'?'✓ ':'')+`<b>${esc(o.court)}</b> `:''}${esc(n)}${o&&o.st!=='done'?` <button class="kclx" data-a="clmRel" data-k="${esc(k)}" title="코트 노트북이 고장 났을 때: 잡은 조를 풀어 다른 코트가 가져가게 합니다">${CLM.arm===k?'한 번 더':'풀기'}</button>`:''}</span>`;}).join('')}</div></div>`;}).join('')}
+          const as=(t.assign||{})[n];return `<span class="kcl ${o?(o.st==='done'?'done':'run'):''}">${o?(o.st==='done'?'✓ ':'')+`<b>${esc(o.court)}</b> `:as?`<span style="opacity:.75">→${esc(as)}</span> `:''}${esc(n)}${o&&o.st!=='done'?` <button class="kclx" data-a="clmRel" data-k="${esc(k)}" title="코트 노트북이 고장 났을 때: 잡은 조를 풀어 다른 코트가 가져가게 합니다">${CLM.arm===k?'한 번 더':'풀기'}</button>`:''}</span>`;}).join('')}</div></div>`;}).join('')}
     <span class="small muted">코트에서 조를 「호출」하면 그 코트가 조를 잡고, 다른 코트에서는 잠깁니다. 코트 노트북이 고장 났을 때만 「풀기」를 누르세요.</span></div>`;}
 function vMove(){const L=lanes();
   /* v1.7.43 코트 진행 정보가 없어도 칸(타일)은 늘 보이게: 예전에는 칸이 통째로 사라져 「기능이 없어졌다」고 보였음 */
@@ -1528,10 +1532,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   if(a==='mvCancel'){try{const r=await fetch('/api/hq/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cancel:b.dataset.id})});const j=await r.json().catch(()=>({}));toast(r.ok?'옮기기를 취소했습니다 · 부문은 원래 코트에 그대로 있습니다':(j.error||'취소하지 못했습니다'));}catch(err){toast('본부 프로그램에 연결하지 못했습니다');}schedule();return;}
   if(a==='mvPlan'){if(S.mvArm!=='PLAN'){S.mvArm='PLAN';schedule();setTimeout(()=>{if(S.mvArm==='PLAN'){S.mvArm=null;schedule();}},5000);return;}
     S.mvArm=null;b.disabled=true;const L=lanes(),busy=new Set(Object.values(S.moves||{}).filter(m=>['req','sending','sent'].includes(m.state)).map(m=>m.from+'|'+m.app+'|'+m.div)),P=mvPlan(L,busy).plan;let ok=0,bad=[];
-    for(const p of P){try{const r=await fetch('/api/hq/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app:p.app,div:p.div,from:p.from,to:p.to})});if(r.ok)ok++;else{const j=await r.json().catch(()=>({}));bad.push(p.div+': '+(j.error||r.status));}}catch(err){bad.push(p.div);}}
+    for(const p of P){try{const m=await clmMove(p.app,p.div,p.to);if(m){if(m.ok)ok++;else bad.push(p.div+': '+m.error);continue;}}catch(err){}try{const r=await fetch('/api/hq/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app:p.app,div:p.div,from:p.from,to:p.to})});if(r.ok)ok++;else{const j=await r.json().catch(()=>({}));bad.push(p.div+': '+(j.error||r.status));}}catch(err){bad.push(p.div);}}
     toast(bad.length?`${ok}개 부문 옮기는 중 · ${bad.length}개는 보내지 못했습니다 (${bad[0]})`:`추천한 ${ok}개 부문을 옮기는 중입니다`);schedule();return;}
   if(a==='mv'){const k=b.dataset.k;if(S.mvArm!==k){S.mvArm=k;schedule();setTimeout(()=>{if(S.mvArm===k){S.mvArm=null;schedule();}},5000);return;}
     S.mvArm=null;const [from,app,...rest]=k.split('|'),div=rest.join('|'),sel=document.getElementById(b.dataset.sel),to=sel&&sel.value;if(!to)return toast('받을 코트를 골라 주세요');
+    /* v1.9.11 공유 코트(모든 코트에 같은 명단): 옮기기 = 맡은 코트만 바꿈 → 받는 코트 「경기 진행」에 바로 나타남 */
+    {b.disabled=true;let m=null;try{m=await clmMove(app,div,to);}catch(err){m={ok:false,error:'본부 프로그램에 연결하지 못했습니다'};}if(m){toast(m.ok?`✓ 「${div}」를 ${to}코트로 옮겼습니다 · ${to}코트 「경기 진행」에 바로 나타납니다`:m.error);schedule();return;}b.disabled=false;}
     b.disabled=true;try{const r=await fetch('/api/hq/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app,div,from,to})});const j=await r.json().catch(()=>({}));
       toast(r.ok?`${from}코트 「${div}」 → ${to}코트로 옮기는 중입니다`:(j.error||'옮기지 못했습니다'));}catch(err){toast('본부 프로그램에 연결하지 못했습니다');}schedule();return;}
   if(a==='openColl'){fetch('/api/results/open?hq=1',{method:'POST'}).then(r=>r.json()).then(j=>toast(j.ok?'폴더를 열었습니다 · '+j.dir:'폴더: '+(j.dir||''))).catch(()=>toast('폴더를 열지 못했습니다'));return;}
@@ -2831,7 +2837,7 @@ async function sendAll(){P.lanes=(P.lanes||[]).map(lateOrder);
       try{const rows=rowsFor(app,list),times={};list.forEach(({it,k})=>times[divName(it,k)]=hm(it.s));await postJ('/api/hq/push',{court:L,app,name:'대회 운영표',divs:list.length,rows,from:'본부 운영표',sim:SEND.sim&&!ISLIVE(),times,homeDraw:HOMEDRAW()});SENT[L+'|'+app]={n:list.length,u:list.reduce((a,y)=>a+y.it.g.units,0),names:list.map(({it,k})=>divName(it,k))};out.push(`${APPN[app]} ${rows.length-1}건 ✓`);ok++;}
       catch(e){out.push(`${APPN[app]} ✕ ${e.message}`);bad++;}}
     SEND.res[L]=out.join(' · ');draw();}
-  if(kyShared&&KYN.size){try{await postJ('/api/hq/claim',{app:'kyorugi',op:'list',divs:[...KYN]});}catch(e){}}
+  if(kyShared&&KYN.size){try{await postJ('/api/hq/claim',{app:'kyorugi',op:'list',divs:[...KYN],assign:KYAS});}catch(e){}}
   if(ok){P.sent={at:Date.now(),by:SENT,homeAt:(P.home&&P.home.at)||0,sig:planSig()};save();}
   SEND.busy=false;draw();toast(bad?`보냄 ${ok}건 · 실패 ${bad}건 (표에서 확인)`:`모든 코트로 보냈습니다${SEND.sim?' · 코트 노트북 운영석에서 명단이 바로 바뀝니다':''}`);
 }
