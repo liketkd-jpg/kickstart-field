@@ -954,7 +954,7 @@ function courtSeq(){
   /* v1.8.95 라운드별 진행: 이 코트 배정 조의 4강 → 결승, 그다음 다른 코트 배정 조도 4강 → 결승 (코트가 잡은 조라고 결승이 앞으로 오지 않게 · 코트 한 대로 시험할 때도 같음) */
   /* v1.8.80 「⏸ 나중에」 체급은 같은 라운드(체급별 진행이면 전체)의 맨 뒤로 */
   /* 왕중왕전은 조별 경기를 모두 마친 뒤에 */
-  out.sort(mode==='round'?(a,b)=>a.kg-b.kg||(AS?a.home-b.home:0)||b.size-a.size||a.own-b.own||a.lt-b.lt||a.di-b.di||a.no-b.no:(a,b)=>a.kg-b.kg||a.own-b.own||a.lt-b.lt||a.di-b.di||a.no-b.no);
+  out.sort(mode==='round'?(a,b)=>a.kg-b.kg||(AS?a.home-b.home:0)||b.size-a.size||a.lt-b.lt||(a.no||1e9)-(b.no||1e9)||a.own-b.own||a.di-b.di:(a,b)=>a.kg-b.kg||a.own-b.own||a.lt-b.lt||a.di-b.di||a.no-b.no);
   out.forEach((m,i)=>m.seq=i+1);return out;
 }
 const stageName=(m,mode)=>mode==='div'?m.divName:m.rn;
@@ -4752,7 +4752,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
   if(b.dataset.inb==='addnow'){try{const RI=window.KS_REGIMPORT,U=g('ui');U.importRows=null;await RI.feed(RI.toFile(doc.rows,`왕중왕전_${APPN}_명단.xlsx`));
       for(let i=0;i<60&&!(U.importRows&&U.importRows.length);i++)await new Promise(r=>setTimeout(r,100));
       if(!(U.importRows&&U.importRows.length))throw new Error('명단을 읽지 못했습니다');
-      await g('ACT').importAdd();const st=g('store'),{_id,id,...rest}=doc;await st.put('inbox/roster',{...rest,done:true,takenAt:Date.now()});
+      const sim0=window.KS_SIM_IMPORT;window.KS_SIM_IMPORT=true; /* 본부가 보낸 왕중왕전 추가는 선수 수 제한 없이 (조별 명단은 이미 받은 상태) */
+      try{await g('ACT').importAdd();}finally{window.KS_SIM_IMPORT=sim0;}const st=g('store'),{_id,id,...rest}=doc;await st.put('inbox/roster',{...rest,done:true,takenAt:Date.now()});
       if(BAN){BAN.remove();BAN=null;}say(`👑 본부에서 온 대진 ${doc.divs||''}개 부문을 더했습니다 · 「경기 진행」 순서 맨 뒤에 있습니다`);location.hash='admin-run';}
     catch(err){say(err.message||'명단을 더하지 못했습니다');b.disabled=false;}return;}
   try{location.hash='admin-players';await new Promise(r=>setTimeout(r,400));
