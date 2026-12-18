@@ -2549,7 +2549,7 @@ function towerHtml(TL,tgt){let L=[],CS=[],SL={};try{L=window.KS_HQLANES?KS_HQLAN
 /* v1.8.29 타임라인: 🔍 돋보기(1~8배)로 길게 늘여 보기 · 블록을 눌러 고르고(여러 개) 끌어서 다른 코트·다른 시각 자리로 옮기기 */
 let TLSPAN={st:0,span:1},TLZ=1;try{TLZ=Math.max(1,Math.min(8,Number(localStorage.getItem('ks_tlz'))||1));}catch(e){}const TLSEL=new Set();
 /* v1.9.10 왕중왕전 블록: 본부에서 추첨해 보낸 왕중왕전을 코트 줄 맨 뒤에 (기본 코트 · 잡은 코트가 있으면 그 코트) */
-function kingTL(TL){let K=null;try{K=JSON.parse(localStorage.getItem('ks_kingTL')||'null');}catch(e){}if(!K||!Array.isArray(K.items)||!K.items.length)return TL.map(()=>[]);
+function kingTL(TL){let K=null;try{K=JSON.parse(localStorage.getItem('ks_kingTL')||'null');}catch(e){}{const h=Math.max(+new Date(P.homeAt||0)||0,+new Date((P.home&&P.home.at)||0)||0);if(K&&h&&(+K.at||0)<h){K=null;try{localStorage.removeItem('ks_kingTL');}catch(e){}}} /* 새 명단을 받기 전에 보낸 왕중왕전(어제 시험 등)은 지움 */if(!K||!Array.isArray(K.items)||!K.items.length)return TL.map(()=>[]);
   const cl=(((window.KS_CLM&&KS_CLM.t.kyorugi)||{}).claims)||{},per=perOf('겨루기'),out=TL.map(()=>[]);
   K.items.forEach(it=>{const c=cl[it.name],court=(c&&c.court)||it.court,i=L8.indexOf(court);if(i<0||i>=TL.length)return;out[i].push({...it,st:c?c.st:'',court});});
   out.forEach((arr,i)=>{let t=(TL[i].end||toMin(P.start))+5;arr.forEach(b=>{b.s=t;b.e=t+Math.max(per*2,b.n*per);t=b.e+1;});});return out;}
