@@ -4759,6 +4759,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
   if(b.dataset.inb==='addnow'){try{const RI=window.KS_REGIMPORT,U=g('ui');U.importRows=null;await RI.feed(RI.toFile(doc.rows,`왕중왕전_${APPN}_명단.xlsx`));
       for(let i=0;i<60&&!(U.importRows&&U.importRows.length);i++)await new Promise(r=>setTimeout(r,100));
       if(!(U.importRows&&U.importRows.length))throw new Error('명단을 읽지 못했습니다');
+      /* v1.9.8 다시 추첨해서 온 왕중왕전: 예전에 받은 왕중왕전 가운데 아직 한 경기도 안 한 것은 지우고 새로 넣음 (경기를 한 것은 그대로) */
+      {const SS=g('S'),newN=new Set((doc.rows||[]).slice(1).map(r=>String(r[r.length-1]||'')));const old=SS.divs.filter(d=>/^왕중왕/.test(String(d.name||'').replace(/^\d{1,3}\s+/,''))&&!Object.values(SS.results).some(r=>r.divId===d.id));
+        if(old.length){const keepIds=new Set(SS.divs.filter(d=>!old.includes(d)).flatMap(d=>d.order||[]));const gone=new Set(old.flatMap(d=>d.order||[]).filter(id=>!keepIds.has(id)));
+          await g('saveDivs')(SS.divs.filter(d=>!old.includes(d)));if(gone.size)await g('saveRoster')(SS.roster.filter(a=>!gone.has(a.id)));await new Promise(r=>setTimeout(r,400));}}
       const sim0=window.KS_SIM_IMPORT;window.KS_SIM_IMPORT=true; /* 본부가 보낸 왕중왕전 추가는 선수 수 제한 없이 (조별 명단은 이미 받은 상태) */
       try{await g('ACT').importAdd();}finally{window.KS_SIM_IMPORT=sim0;}const st=g('store'),{_id,id,...rest}=doc;await st.put('inbox/roster',{...rest,done:true,takenAt:Date.now()});
       if(BAN){BAN.remove();BAN=null;}say(`👑 본부에서 온 대진 ${doc.divs||''}개 부문을 더했습니다 · 「경기 진행」 순서 맨 뒤에 있습니다`);location.hash='admin-run';}
