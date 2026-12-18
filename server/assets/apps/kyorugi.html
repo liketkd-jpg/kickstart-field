@@ -1308,13 +1308,16 @@ const kingGrade0=n=>String(n||'').replace(/^\d{1,3}\s+/,'').replace(/\s*·\s*\d+
 /* v1.8.86 홈페이지 「왕중왕전 묶음표」(초등 1~6학년 × 남·여 → 묶음 글자): 같은 글자끼리 한 왕중왕전 · 실력 단계는 묶음 안에서 섞임
    묶음 이름은 그 안의 학년·성별로 지음 (예: 「초등부 2·3학년 여자」, 「초등부 1학년 남녀」) */
 const kingBucket=n=>{const t=String(n||'');if(!/초등/.test(t))return '';const g=(/([1-6])\s*학년/.exec(t)||[])[1],x=/(^|\s)(남자|남)(\s|$)/.test(t)?'남':/(^|\s)(여자|여)(\s|$)/.test(t)?'여':'';return g&&x?g+x:'';};
-function kingGrade(n){if(SET().divMap&&/초등/.test(String(n||'')))return String(n||'').replace(/^\d{1,3}\s+/,'').replace(/\s*·\s*\d+조$/,'').replace(/\s*[1-4]단계$/,'').replace(/\s+/g,' ').trim(); /* v1.8.87 부문 묶음표: 왕중왕전 = 그 부문 그대로 (1~4단계 조 우승자끼리) */
-  const M=SET().kingMap,b=kingBucket(n);if(!M||!b||!M[b])return kingGrade0(n).replace(/\s*[1-4]단계$/,'');
+/* v1.9.4 본부 겨루기에 규칙이 안 들어와 있어도 왕중왕전 묶음은 본부 규칙(홈페이지 묶음표)을 직접 읽어서 씀 */
+let KRULE={};const kDivMap=()=>SET().divMap||KRULE.divMap||null,kKingMap=()=>SET().kingMap||KRULE.king||null;
+function kingGrade(n){if(kDivMap()&&/초등/.test(String(n||'')))return String(n||'').replace(/^\d{1,3}\s+/,'').replace(/\s*·\s*\d+조$/,'').replace(/\s*[1-4]단계$/,'').replace(/\s+/g,' ').trim(); /* v1.8.87 부문 묶음표: 왕중왕전 = 그 부문 그대로 (1~4단계 조 우승자끼리) */
+  const M=kKingMap(),b=kingBucket(n);if(!M||!b||!M[b])return String(n||'').replace(/^\d{1,3}\s+/,'').replace(/^겨루기\s+/,'').replace(/\s*·\s*\d+조$/,'').replace(/\s*[1-4]단계$/,'').replace(/\s+/g,' ').trim()||'전체'; /* 묶음표가 없거나 학년·성별을 못 읽으면: 조 이름 그대로(단계만 뺌) — 남녀·학년을 함부로 섞지 않음 */
   const mem=Object.keys(M).filter(k=>M[k]===M[b]).sort(),gs=[...new Set(mem.map(k=>k[0]))].sort(),xs=[...new Set(mem.map(k=>k[1]))];
   return `초등부 ${gs.join('·')}학년 ${xs.length>1?'남녀':xs[0]==='남'?'남자':'여자'}`;}
 const kingOn=()=>!!(window.KS_FIELD&&KS_FIELD.role==='hq'&&KS_FIELD.status);
 async function kingCollect(){KING.busy=true;KING.err='';render();
-  try{const r=await fetch('/api/hq/courtresults?app=kyorugi',{cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'결과를 가져오지 못했습니다');
+  try{try{const rr=await (await fetch('/api/rules',{cache:'no-store'})).json();const K=((rr&&(rr.rules||rr))||{}).kyorugi||{};KRULE={king:K.king||null,divMap:K.divMap||null};}catch(e){}
+    const r=await fetch('/api/hq/courtresults?app=kyorugi',{cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'결과를 가져오지 못했습니다');
     const G=new Map(),gOf=k=>{if(!G.has(k))G.set(k,{grade:k,total:0,winners:[],seen:new Set()});return G.get(k);};
     let names=S.divs.filter(d=>!/^왕중왕/.test(d.name)).map(d=>d.name);
     if(!names.length){try{const t=await (await fetch('/api/hq/claim?app=kyorugi',{cache:'no-store'})).json();const T=t.table||t;names=[...new Set([...(T.divs||[]),...Object.keys(T.claims||{})])].filter(n=>!/^왕중왕/.test(n));}catch(e){}}
@@ -1345,9 +1348,9 @@ function kingPanel(){if(!kingOn())return '';const L=KING.list,sent=SET().kingSen
       ${g.winners.length<2?`<span class="small">우승자가 ${g.winners.length}명이라 왕중왕전을 하지 않습니다${g.winners.length?' (그 선수가 1위)':''}</span>`:`${!full&&!sd?`<span class="small" style="color:var(--warn,#B7791F)">⚠ 조 결승 ${g.winners.length}/${g.total} — 아직 안 끝난 조의 우승자는 빠집니다 (두 번 눌러야 보냅니다)</span>`:''}
       <div class="row"><button class="btn ${sd?'sm':'primary'}" data-act="${full&&!sd?'kingGo':'armed'}" data-do="kingGo" data-i="${i}" ${KING.busy?'disabled':''}>${sd?'↻ 다시 추첨해서 보내기':'🎲 추첨하고 모든 코트로 보내기'}</button></div>`}</div>`;}).join(''):'';
   const nGo=L?L.filter(g=>g.winners.length>=2&&!sent[g.grade]).length:0;
-  return `<div class="panel" style="margin-bottom:14px;border:2px solid #C9A35A;gap:10px"><div class="row between"><h3 style="margin:0">👑 왕중왕전 (${SET().divMap?'홈페이지 부문 묶음표대로':SET().kingMap?'홈페이지 묶음표대로':'학년별 · 남녀 통합'})</h3>
+  return `<div class="panel" style="margin-bottom:14px;border:2px solid #C9A35A;gap:10px"><div class="row between"><h3 style="margin:0">👑 왕중왕전 (${kDivMap()?'홈페이지 부문 묶음표대로':kKingMap()?'홈페이지 왕중왕전 묶음표대로':'⚠ 묶음표 없음 · 조 이름대로'})</h3>
     <button class="btn primary" data-act="kingCollect" ${KING.busy?'disabled':''}>${KING.busy?'모으는 중…':L?'↻ 우승자 다시 모으기':'🏆 모든 코트에서 조 우승자 모으기'}</button></div>
-    <span class="small muted">모든 코트의 조 결승이 끝나면 ${SET().divMap?'홈페이지 「부문 묶음표」로 묶은 부문마다 (1~4단계 조 우승자끼리)':SET().kingMap?'홈페이지 「왕중왕전 묶음표」에서 같은 글자로 묶은 학년·성별끼리':'학년마다'} 우승자를 모아 추첨합니다 (실력 단계는 섞임). 「왕중왕전 ○학년」 대진이 모든 코트에 똑같이 더해지고, 비어 있는 코트가 잡아서 진행합니다.${KING.at?` · 모은 시각 ${new Date(KING.at).toLocaleTimeString('ko-KR')}`:''}</span>
+    <span class="small muted">모든 코트의 조 결승이 끝나면 ${kDivMap()?'홈페이지 「부문 묶음표」로 묶은 부문마다 (1~4단계 조 우승자끼리)':kKingMap()?'홈페이지 「왕중왕전 묶음표」에서 같은 글자로 묶은 학년·성별끼리':'조 이름(학년·성별)마다'} 우승자를 모아 추첨합니다 (실력 단계는 섞임). 「왕중왕전 ○학년」 대진이 모든 코트에 똑같이 더해지고, 비어 있는 코트가 잡아서 진행합니다.${KING.at?` · 모은 시각 ${new Date(KING.at).toLocaleTimeString('ko-KR')}`:''}</span>
     ${KING.err?`<div class="alert warn">${esc(KING.err)}</div>`:''}
     ${L&&nGo>1?`<div class="row"><button class="btn primary" style="font-size:17px" data-act="armed" data-do="kingGoAll" ${KING.busy?'disabled':''}>🎲 ${nGo}개 학년 한 번에 추첨하고 모든 코트로 보내기</button><span class="small muted">두 번 누르면 보냅니다 · 학년마다 따로 보내려면 아래 단추</span></div>`:''}
     ${L&&!L.length?`<div class="alert warn">모은 조 우승자가 없습니다. 코트에서 조 결승이 끝났는지, 코트 노트북이 본부에 연결되어 있는지 확인한 뒤 「↻ 우승자 다시 모으기」를 눌러 주세요.</div>`:''}
