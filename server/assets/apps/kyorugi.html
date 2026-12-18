@@ -1349,7 +1349,7 @@ async function kingSend(grades){const N=SET().courts||3,C='ABCDEFGH'.slice(0,N).
   divs.slice().sort((a,b)=>b.order.length-a.order.length).forEach(d=>{const c=C.slice().sort((x,y)=>load[x]-load[y]||C.indexOf(x)-C.indexOf(y))[0];AS[d.name]=c;load[c]+=Math.max(1,d.order.length-1);});
   KING.busy=true;render();const out=await KS_COURT.pushShared(C,divs,true,AS);KING.busy=false;
   divs.forEach(d=>sent[d.name.replace(/^왕중왕전 /,'')]={at:Date.now(),names:d.order.map(aName),court:AS[d.name]});
-  {const KD=(SET().kingDivs||[]).filter(x=>!divs.some(d=>d.name===x.name));divs.forEach(d=>KD.push({id:'king_'+rid('k'),name:d.name,order:d.order.slice(),court:AS[d.name]}));await saveSettings({...SET(),kingSent:sent,kingDivs:KD,kingGn:KING.gn||SET().kingGn||0});}await saveSettings({...SET(),kingSent:sent});
+  {const KD=(SET().kingDivs||[]).filter(x=>!divs.some(d=>d.name===x.name));divs.forEach(d=>KD.push({id:'king_'+rid('k'),name:d.name,order:d.order.slice(),court:AS[d.name]}));await saveSettings({...SET(),kingSent:sent,kingDivs:KD,kingGn:KING.gn||SET().kingGn||0});try{localStorage.setItem('ks_kingTL',JSON.stringify({at:Date.now(),items:KD.map(d=>({name:d.name,court:d.court||'',n:(d.order||[]).length}))}));}catch(e){} /* 본부 운영표 타임라인에 왕중왕전 블록 */}await saveSettings({...SET(),kingSent:sent});
   addLog('왕중왕전 추첨·보내기',divs.map(d=>d.name).join(', '),out.join(' · '));toast('👑 '+out.join(' · ')+' · 각 코트에서 「👑 대진 추가하기」를 눌러 주세요');render();}
 function kingPanel(){if(!kingOn())return '';const L=KING.list,sent=SET().kingSent||{};
   const rows=L?L.map((g,i)=>{const full=g.total>0&&g.winners.length>=g.total,sd=sent[g.grade];
@@ -2121,7 +2121,7 @@ const ACT={
   regen:()=>regenerateDivs(),
   kingCollect:()=>kingCollect(),
   kingClear0:()=>kingClear(false),kingClearAll:()=>kingClear(true),
-  kingReset:async()=>{await saveSettings({...SET(),kingSent:{},kingDivs:[],kingGn:0});KING.list=null;toast('왕중왕전 보낸 기록을 비웠습니다 (코트에 이미 들어간 대진은 그대로)');},
+  kingReset:async()=>{await saveSettings({...SET(),kingSent:{},kingDivs:[],kingGn:0});try{localStorage.removeItem('ks_kingTL');}catch(e){}KING.list=null;toast('왕중왕전 보낸 기록을 비웠습니다 (코트에 이미 들어간 대진은 그대로)');},
   kingPdf:()=>{const KD=SET().kingDivs||[];if(!KD.length)return toast('보낸 왕중왕전 대진이 없습니다');
     /* 코트와 같은 경기 번호: 조별 경기 다음 번호부터, 왕중왕전끼리 라운드(큰 라운드 먼저)·이름 순 */
     const nk=d=>String(d.name||'').replace(/^\d{1,3}\s+/,''),L=KD.map(x=>({...x,round1:buildRound1(x.order)})).sort((a,b)=>nk(a).localeCompare(nk(b),'ko',{numeric:true}));

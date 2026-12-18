@@ -543,7 +543,7 @@ async function tgAct(a,b){
   }catch(e){toast(e.message||String(e));}finally{TG.busy=false;schedule();}}
 /* v1.8.82 공유 코트 조 현황 (모든 코트에 같은 명단 · 코트에서 조를 잡아 진행)
    회색 = 아직 안 잡은 조 · 파랑 = 진행 중 (어느 코트) · 초록 ✓ = 끝난 조 */
-const CLM={t:{},arm:''};
+const CLM={t:{},arm:''};window.KS_CLM=CLM;
 async function clmPoll(){let ch=false;for(const app of ['kyorugi','poomsae','gyeokpa']){try{const r=await fetch('/api/hq/claim?app='+app,{cache:'no-store'});if(!r.ok)continue;const j=await r.json();
   const js=JSON.stringify(j.table||{});if(js!==JSON.stringify(CLM.t[app]||{})){CLM.t[app]=j.table||{};ch=true;}}catch(e){}}if(ch&&route()==='admin')schedule();}
 setInterval(clmPoll,3000);setTimeout(clmPoll,800);
@@ -2542,8 +2542,13 @@ function towerHtml(TL,tgt){let L=[],CS=[],SL={};try{L=window.KS_HQLANES?KS_HQLAN
     <div class="tw-foot"><span><i class="led ok"></i>정상</span><span><i class="led warn"></i>10분↑ 지연</span><span><i class="led bad"></i>25분↑ 지연·멈춤·끊김</span><span><i class="led done"></i>완료</span><span class="tw-mu">5초마다 새로 고침 · 자세한 순서는 🗂 카드, 시간 흐름은 📊 타임라인</span></div></div>`;}
 /* v1.8.29 타임라인: 🔍 돋보기(1~8배)로 길게 늘여 보기 · 블록을 눌러 고르고(여러 개) 끌어서 다른 코트·다른 시각 자리로 옮기기 */
 let TLSPAN={st:0,span:1},TLZ=1;try{TLZ=Math.max(1,Math.min(8,Number(localStorage.getItem('ks_tlz'))||1));}catch(e){}const TLSEL=new Set();
-function timelineHtml(TL,O,tgt,lateEnd,earlyEnd){TLLAST=[O,tgt,lateEnd,earlyEnd];const PG=liveProg(TL);
-  const st=toMin(P.start),B=breaks(),end=Math.max(tgt,...TL.map(x=>x.end),...B.map(b=>b.e),st+60)+15,span=end-st;TLSPAN={st,span};
+/* v1.9.10 왕중왕전 블록: 본부에서 추첨해 보낸 왕중왕전을 코트 줄 맨 뒤에 (기본 코트 · 잡은 코트가 있으면 그 코트) */
+function kingTL(TL){let K=null;try{K=JSON.parse(localStorage.getItem('ks_kingTL')||'null');}catch(e){}if(!K||!Array.isArray(K.items)||!K.items.length)return TL.map(()=>[]);
+  const cl=(((window.KS_CLM&&KS_CLM.t.kyorugi)||{}).claims)||{},per=perOf('겨루기'),out=TL.map(()=>[]);
+  K.items.forEach(it=>{const c=cl[it.name],court=(c&&c.court)||it.court,i=L8.indexOf(court);if(i<0||i>=TL.length)return;out[i].push({...it,st:c?c.st:'',court});});
+  out.forEach((arr,i)=>{let t=(TL[i].end||toMin(P.start))+5;arr.forEach(b=>{b.s=t;b.e=t+Math.max(per*2,b.n*per);t=b.e+1;});});return out;}
+function timelineHtml(TL,O,tgt,lateEnd,earlyEnd){TLLAST=[O,tgt,lateEnd,earlyEnd];const PG=liveProg(TL);const KB=kingTL(TL);
+  const st=toMin(P.start),B=breaks(),end=Math.max(tgt,...TL.map(x=>x.end),...KB.flat().map(b=>b.e),...B.map(b=>b.e),st+60)+15,span=end-st;TLSPAN={st,span};
   const X=v=>((v-st)/span*100).toFixed(3)+'%',W=d=>(d/span*100).toFixed(3)+'%',ticks=[];for(let v=Math.ceil(st/30)*30;v<=end;v+=30)ticks.push(v);
   const nd=new Date(),nm=nd.getHours()*60+nd.getMinutes(),showNow=nm>st&&nm<end,MV=homeMoved();
   return `<div class="pl-tl" style="--z:${TLZ}"><div class="pl-tlz"><span>🔍</span><button class="btn sm" data-tlz="-1" aria-label="줄이기">−</button><input type="range" min="1" max="8" step="0.5" value="${TLZ}" data-tlzr aria-label="타임라인 확대"><button class="btn sm" data-tlz="1" aria-label="늘이기">＋</button><b>${TLZ}배</b><span class="small">${TLSEL.size?`${TLSEL.size}개 골랐습니다 · 끌어서 옮기세요 · <a href="#" data-tlsel="0">고르기 풀기</a>`:'블록을 누르면 골라지고, 끌어서 다른 코트·다른 시각으로 옮깁니다'}</span></div><div class="pl-tlr ax"><span class="pl-tlh"></span><div class="pl-tlt">${ticks.map(v=>`<i style="left:${X(v)}" class="${v%60?'':'h'}">${hm(v)}</i>`).join('')}</div></div>
@@ -2553,8 +2558,9 @@ function timelineHtml(TL,O,tgt,lateEnd,earlyEnd){TLLAST=[O,tgt,lateEnd,earlyEnd]
         ${ticks.map(v=>`<em style="left:${X(v)}" class="${v%60?'':'h'}"></em>`).join('')}
         ${B.map(b=>`<u style="left:${X(b.s)};width:${W(b.e-b.s)}" title="${b.l} ${hm(b.s)}~${hm(b.e)}"><span>${b.ic}</span></u>`).join('')}
         ${x.items.map((it,k)=>`<a class="pl-blk ${O.by[it.g.id]?'ovl':''} ${MV.has(it.g.id)?'hmv':''} ${TLSEL.has(it.g.id)?'sel':''} ${g?(k<g.ci?'pg-done':k===g.ci?'pg-cur':''):''}" data-gid="${esc(it.g.id)}" style="left:${X(it.s)};width:${W(Math.max(1,it.e-it.s))};--c:${evColor(it.g.ev)};${g&&k===g.ci?`--p:${(g.part*100).toFixed(1)}%`:''}" title="${hm(it.s)}~${hm(it.e)} · ${esc(it.g.ev)} ${esc(it.g.div)} ${esc(it.g.grp)} ${esc(it.g.sex)} · ${isTeam(it.g.ev)?it.g.units+'팀':it.g.people+'명'}${it.g.gev?' · '+esc(gevL(it.g)):''}${O.by[it.g.id]?' · ⚠ 선수 겹침':''}"><span class="pl-bt"><b>${esc(TLZ>=3?fullDiv({...it.g,gev:''}):shortDiv({...it.g,gev:''}))}</b><small>${esc(it.g.gev?gevS(it.g):String(it.g.ev).replace('개인 ','').replace('팀 ',''))} · ${hm(it.s)} · ${isTeam(it.g.ev)?it.g.units+'팀':it.g.people+'명'}</small></span></a>`).join('')}
+        ${(KB[i]||[]).map(b=>`<a class="pl-blk ${b.st==='done'?'pg-done':b.st==='run'?'pg-cur':''}" style="left:${X(b.s)};width:${W(b.e-b.s)};--c:#C9A35A;${b.st==='run'?'--p:50%':''}" title="👑 ${esc(b.name)} · ${b.n}명 · 기본 ${esc(b.court)}코트 · ${b.st==='done'?'끝':b.st==='run'?'진행 중':'대기'} · 예상 ${hm(b.s)}~${hm(b.e)}"><span class="pl-bt"><b>👑 ${esc(String(b.name).replace(/^왕중왕전\s*/,'').replace(/^초등부\s*/,'초 '))}</b><small>왕중왕전 · ${hm(b.s)} · ${b.n}명${b.st==='done'?' · ✓':''}</small></span></a>`).join('')}
         <s class="pl-tgt" style="left:${X(tgt)}" title="목표 종료 ${hm(tgt)}"></s>${g&&g.f<1?`<s class="pl-pos ${lv}" style="left:${X(g.pos)}" title="${esc(g.court)}코트 지금 여기 · ${g.done}/${g.total}경기"><b>${esc(g.court)}</b></s>`:''}${showNow?`<s class="pl-now" style="left:${X(nm)}" title="지금 ${hm(nm)}"></s>`:''}</div></div>`;}).join('')}
-    <div class="pl-tlleg">${events().map(e=>`<span class="pl-leg" style="--c:${evColor(e)}"><i></i>${esc(e)}</span>`).join('')}<span class="pl-leg"><i class="hatch"></i>쉬는 시간</span><span class="pl-leg"><i class="tg"></i>목표 종료 ${hm(tgt)}</span>${showNow?'<span class="pl-leg"><i class="nw"></i>지금</span>':''}<span class="pl-leg"><i class="ov"></i>선수 겹침</span>${MV.size?`<span class="pl-leg"><i class="mv"></i>그날 본부에서 옮긴 것 ${MV.size}개 (↩ 홈페이지 편성으로 되돌리기 가능)</span>`:''}${PG.some(Boolean)?'<span class="pl-leg"><i class="pd"></i>끝난 경기</span><span class="pl-leg"><i class="pp"></i>지금 위치 (초록 계획대로 · 노랑 10분↑ 늦음 · 빨강 25분↑)</span>':''}<span class="small muted">· 순서를 바꾸려면 「🗂 카드」 보기에서 끌어 옮기세요</span></div></div>`;
+    <div class="pl-tlleg">${events().map(e=>`<span class="pl-leg" style="--c:${evColor(e)}"><i></i>${esc(e)}</span>`).join('')}<span class="pl-leg"><i class="hatch"></i>쉬는 시간</span><span class="pl-leg"><i class="tg"></i>목표 종료 ${hm(tgt)}</span>${KB.flat().length?'<span class="pl-leg" style="--c:#C9A35A"><i></i>👑 왕중왕전</span>':''}${showNow?'<span class="pl-leg"><i class="nw"></i>지금</span>':''}<span class="pl-leg"><i class="ov"></i>선수 겹침</span>${MV.size?`<span class="pl-leg"><i class="mv"></i>그날 본부에서 옮긴 것 ${MV.size}개 (↩ 홈페이지 편성으로 되돌리기 가능)</span>`:''}${PG.some(Boolean)?'<span class="pl-leg"><i class="pd"></i>끝난 경기</span><span class="pl-leg"><i class="pp"></i>지금 위치 (초록 계획대로 · 노랑 10분↑ 늦음 · 빨강 25분↑)</span>':''}<span class="small muted">· 순서를 바꾸려면 「🗂 카드」 보기에서 끌어 옮기세요</span></div></div>`;
 }
 /* ---------- v1.7.36 👥 인원 맞추기 · 다시 보내기 알림 ----------
    홈페이지 접수(본부로 보낼 때 센 줄 수) ↔ 본부 운영표 명단 ↔ 코트 배정 ↔ 각 코트 노트북이 받은 명단(코트 운영석이 알려 주는 부문별 인원)
