@@ -180,6 +180,12 @@ func handleMoveReports(addr, court string, apps map[string]json.RawMessage) {
 			continue
 		}
 		for id, rep := range a.Moves {
+			if strings.HasPrefix(id, "la_") { // v1.9.16 본부 「현장 추가 접수」: 코트마다 넣었는지(taken) · 못 넣었는지(err)
+				laMu.Lock()
+				laRep[id] = map[string]any{"court": court, "state": rep.State, "err": rep.Err, "n": rep.N}
+				laMu.Unlock()
+				continue
+			}
 			moveMu.Lock()
 			m := moves[id]
 			if m == nil || m.App != app {
@@ -378,4 +384,20 @@ func cancelMove(w http.ResponseWriter, id string) {
 		_, _ = postJSON(src, "/api/inbox/move", map[string]any{"id": cp.ID, "app": cp.App, "div": cp.Div, "from": cp.From, "to": cp.To, "state": "cancel", "err": cp.Err}, 5*time.Second)
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// v1.9.16 본부 「현장 추가 접수」 결과 보기  GET /api/hq/lastatus
+var (
+	laMu  sync.Mutex
+	laRep = map[string]map[string]any{}
+)
+
+func handleLAStatus(w http.ResponseWriter, r *http.Request) {
+	laMu.Lock()
+	out := map[string]any{}
+	for k, v := range laRep {
+		out[k] = v
+	}
+	laMu.Unlock()
+	writeJSON(w, 200, map[string]any{"ok": true, "rep": out})
 }

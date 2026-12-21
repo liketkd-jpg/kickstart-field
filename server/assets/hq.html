@@ -2224,6 +2224,8 @@ button.pl-kpi{cursor:pointer}button.pl-kpi:hover{border-color:var(--gold)}
 .pl-swap{cursor:grab;user-select:none;touch-action:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;border:1px solid var(--line2);margin-right:6px;font-weight:900;color:var(--gold,#E8C77D)}.pl-swap.on{background:#E8C77D;color:#111}
 .pl-lane.swover{outline:3px dashed #E8C77D;outline-offset:-3px}.pl-lane.dragging{opacity:.55}.pl-swgh{position:fixed;z-index:90;pointer-events:none;background:#E8C77D;color:#111;font-weight:900;padding:8px 14px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .pl-mask{position:fixed;inset:0;z-index:75;background:rgba(3,4,6,.7);display:grid;place-items:center;padding:16px;backdrop-filter:blur(3px)}
+.la-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;max-height:52vh;overflow:auto;padding:2px}
+.la-c{text-align:left;background:#1A1E27;border:1px solid var(--line2,#333);border-radius:12px;padding:9px 11px;color:inherit;cursor:pointer;font:inherit}.la-c:hover{border-color:#C9A35A}.la-c.on{border:2px solid #F0C75E;background:#2A2416;box-shadow:0 0 0 3px rgba(240,199,94,.18)}.la-c.st{opacity:.45;cursor:not-allowed}
 .pl-modal{width:min(860px,100%);max-height:calc(100vh - 32px);overflow:auto;background:linear-gradient(180deg,#171A21,#111318);border:1px solid var(--line2);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.6);padding:20px;display:flex;flex-direction:column;gap:12px}
 .pl-modal h3{margin:0;font-size:20px;color:var(--gold)}.pl-modal table{font-size:14px;width:100%}.pl-modal td,.pl-modal th{vertical-align:middle;border-color:var(--line)}
 .pl-modal .opt{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-weight:700;font-size:14px}
@@ -2630,7 +2632,7 @@ function draw(){
       <span class="pl-seg"><button class="${UNDO.length?'':'off'}" data-p="undo" ${UNDO.length?'':'disabled'} title="되돌리기 (Ctrl+Z)">↶</button><button data-p="redo" ${REDO.length?'':'disabled'} title="다시 실행 (Ctrl+Y)">↷</button></span>
       <span class="pl-seg"><button class="${VIEW.mode==='tower'?'on':''}" data-p="vTower">🛫 관제탑</button><button class="${VIEW.mode==='card'?'on':''}" data-p="vCard">🗂 카드</button><button class="${VIEW.mode==='time'?'on':''}" data-p="vTime">📊 타임라인</button></span>
       <button class="btn ${VIEW.set?'on':''}" data-p="vSet" title="설정 줄 보이기·숨기기">⚙️ 설정</button>
-      <span class="sp"></span><button class="btn" data-p="send" ${has?'':'disabled'}>📡 코트로 보내기 · 🧪 가상 경기</button><button class="btn" data-p="swapOpen" ${has?'':'disabled'} title="두 코트의 순서 전체를 통째로 맞바꿉니다">⇄ 코트 바꾸기</button><button class="btn" data-p="assoc" ${has?'':'disabled'} title="협회에 보낼 일정 요청 시트 내보내기 · 채운 시트 불러오기">📨 협회 시트</button><button class="btn" data-p="printDay" ${has?'':'disabled'} title="A4 한 장에 A~E 코트를 나란히">🖨 하루 일정표</button><button class="btn" data-p="dojang" ${has?'':'disabled'}>🏫 도장별 시간표</button><button class="btn primary" data-p="xlsx" ${has?'':'disabled'}>📊 엑셀</button><button class="btn" data-p="close" title="닫기">✕</button></div>
+      <span class="sp"></span><button class="btn" data-p="send" ${has?'':'disabled'}>📡 코트로 보내기 · 🧪 가상 경기</button><button class="btn" data-p="laOpen" ${has&&P.roster.some(laIsKy)?'':'disabled'} title="접수 안 한 겨루기 선수를 오늘 조에 넣고 모든 코트로 보냄">➕ 현장 추가 접수</button><button class="btn" data-p="swapOpen" ${has?'':'disabled'} title="두 코트의 순서 전체를 통째로 맞바꿉니다">⇄ 코트 바꾸기</button><button class="btn" data-p="assoc" ${has?'':'disabled'} title="협회에 보낼 일정 요청 시트 내보내기 · 채운 시트 불러오기">📨 협회 시트</button><button class="btn" data-p="printDay" ${has?'':'disabled'} title="A4 한 장에 A~E 코트를 나란히">🖨 하루 일정표</button><button class="btn" data-p="dojang" ${has?'':'disabled'}>🏫 도장별 시간표</button><button class="btn primary" data-p="xlsx" ${has?'':'disabled'}>📊 엑셀</button><button class="btn" data-p="close" title="닫기">✕</button></div>
     <div class="pl-top">${VIEW.set?`<div class="pl-g" title="시간"><span class="pl-cap">⏱</span><label>코트 <select data-f="courts">${Array.from({length:10},(_,i)=>`<option ${P.courts===i+1?'selected':''}>${i+1}</option>`).join('')}</select></label>
         <label>시작 <input type="time" data-f="start" value="${esc(P.start)}"></label><label>목표 <input type="time" data-f="target" value="${esc(P.target)}"></label>
         <label title="부문과 부문 사이 준비 시간">사이 <input type="number" min="0" max="15" step="0.5" data-f="gap" value="${esc(P.gap)}">분</label><label title="여러 종목에 나가는 선수의 두 출전 사이에 둘 최소 시간">겹침 여유 <input type="number" min="0" max="60" step="1" data-f="buf" value="${esc(P.buf)}">분</label></div>
@@ -2660,6 +2662,7 @@ function draw(){
             <div class="row between"><span class="t">${hm(it.s)}~${hm(it.e)}</span>${O.by[it.g.id]?`<span class="pl-ov">⚠ ${O.by[it.g.id]}</span>`:''}</div><div class="n">${esc(it.g.div)} ${esc(it.g.grp)}${it.g.sex?' '+esc(it.g.sex):''}</div>
             <div class="m">${it.g.gev?`<b style="color:var(--c,#fff)">${esc(gevL(it.g))}</b>`:esc(it.g.ev)} · ${isTeam(it.g.ev)?it.g.units+'팀':it.g.people+'명'} · ${Math.round(dur(it.g))}분</div></div>`).join('')}</div></div>`;}).join('')}</div>`}`;
   if(SEND.open&&has)r.insertAdjacentHTML('beforeend',sendHtml(TL));
+  if(LA.open&&has)r.insertAdjacentHTML('beforeend',laHtml());
   if(OVL&&has)r.insertAdjacentHTML('beforeend',ovlHtml(O));
   if(CHK&&has)r.insertAdjacentHTML('beforeend',chkHtml(TL));
   if(ASSOC.open&&has)r.insertAdjacentHTML('beforeend',assocHtml());
@@ -2670,7 +2673,7 @@ function draw(){
 /* 대회 중: 실제 진행 줄만 10초마다 새로 */
 setInterval(()=>{if(!OPEN||(D&&D.on))return;const TL=timeline();const slot=document.querySelector('#ksplan .pl-live-slot');if(slot){const h=liveHtml(TL);if(slot.innerHTML!==h)slot.innerHTML=h;}
   {const tw=document.querySelector('#ksplan .pl-tower');if(tw){const w=document.createElement('div');w.innerHTML=towerHtml(TL,toMin(P.target));const n=w.firstElementChild;if(n&&n.outerHTML!==tw.outerHTML)tw.replaceWith(n);}}
-  if(VIEW.mode==='card'&&!TLMQ&&!RLD&&document.querySelector('#ksplan .pl-board')&&liveProg(TL).some(Boolean)){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('#ksplan')&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))&&!SEND.open)draw();}
+  if(VIEW.mode==='card'&&!TLMQ&&!RLD&&document.querySelector('#ksplan .pl-board')&&liveProg(TL).some(Boolean)){const ae=document.activeElement;if(!(ae&&ae.closest&&ae.closest('#ksplan')&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))&&!SEND.open&&!LA.open)draw();}
   const tl=document.querySelector('#ksplan .pl-tl');if(tl&&TLLAST){const w=document.createElement('div');w.innerHTML=timelineHtml(TL,...TLLAST);const n=w.firstElementChild;if(n&&n.outerHTML!==tl.outerHTML&&!TLDRAG&&!TLMQ){const sl=tl.scrollLeft,stp=tl.scrollTop;tl.replaceWith(n);n.scrollLeft=sl;n.scrollTop=stp;}}},5000);
 
 /* ---------- 조작 ---------- */
@@ -2702,6 +2705,10 @@ function bind(r){
     else if(a==='dojang')exportDojang();
     else if(a==='goMove'){close();if(window.KS_HQOPEN)KS_HQOPEN('move');}
     else if(a==='send'){SEND.open=true;SEND.res={};draw();}
+    else if(a==='laOpen'){LA.open=true;LA.res=null;LA.pick='';LA.T=null;draw();laLoad();}
+    else if(a==='laX'){LA.open=false;draw();}
+    else if(a==='laPick'){LA.pick=b.dataset.dn||'';LA.res=null;laRedraw();}
+    else if(a==='laGo'){laGo();}
     else if(a==='sendX'){SEND.open=false;draw();}
     else if(a==='sendGo')sendAll();
     else if(a==='simSp'){SEND.speed=Number(b.dataset.v)||30;draw();if(SEND.simOn)simCtl(true);}
@@ -2819,6 +2826,68 @@ function sendHtml(TL){
       ${SEND.simOn!=null?`<span class="small"><b>${SEND.simOn?'▶ 진행 중':'⏸ 멈춤'}</b> · ${esc(SEND.simMsg||'')}</span>`:''}</div>`}
   </div></div>`;}
 async function postJ(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j;}
+
+/* v1.9.16 겨루기 「➕ 현장 추가 접수」: 접수 안 한 선수가 당일 와서 하고 싶다고 하면 — 학년·성별·단계로 맞는 조를 찾아(아직 시작 안 한 조 중 인원이 가장 적은 조 추천)
+   본부 명단에 넣고 모든 코트에 바로 보냄 (코트가 자동으로 그 조에 넣고 그 조 대진만 새로 짬 · 이미 시작한 조는 넣지 않음) */
+const LA={open:false,name:'',team:'',sex:'남',gr:'',wt:'',pick:'',all:false,T:null,busy:false,res:null,id:''};
+const laIsKy=r=>r&&(r.ev==='겨루기'||/^겨루기/.test(String(r.hdDiv||'')));
+const laDn=r=>String(r.hdDiv||'').replace(/^겨루기\s+/,'').trim();
+function laGroups(){const M={};P.roster.forEach((r,i)=>{if(!laIsKy(r)||!r.hdDiv)return;const dn=laDn(r);const g=M[dn]||(M[dn]={dn,idx:[],sex:new Set(),gr:new Set(),wt:new Set()});g.idx.push(i);if(r.sex)g.sex.add(r.sex);if(r.gr)g.gr.add(String(r.gr));if(r.wt)g.wt.add(String(r.wt));});return Object.values(M);}
+function laState(dn){const T=LA.T||{},c=(T.claims||{})[dn];return {started:!!(c&&(c.st==='run'||c.st==='done')),st:c&&c.st,court:(c&&c.court)||((T.assign||{})[dn])||''};}
+const laMatch=g=>{const sx=LA.sex;if(sx&&g.sex.size&&!g.sex.has(sx)&&!/혼성/.test(g.dn))return false;if(LA.gr&&g.gr.size&&!g.gr.has(LA.gr))return false;
+  if(LA.wt){const w=LA.wt.replace(/\s+/g,'');if(![...g.wt].some(x=>String(x).replace(/\s+/g,'')===w)&&!g.dn.replace(/\s+/g,'').includes(w))return false;}return true;};
+function laCands(){const G=laGroups().filter(g=>!/^왕중왕/.test(g.dn));const m=G.filter(laMatch).map(g=>({g,s:laState(g.dn)}));
+  const rec=m.filter(x=>!x.s.started).sort((a,b)=>a.g.idx.length-b.g.idx.length||a.g.dn.localeCompare(b.g.dn,'ko',{numeric:true}))[0];
+  return {G,m,rec:rec?rec.g.dn:''};}
+function laHtml(){const ky=P.roster.filter(laIsKy),grs=[...new Set(ky.map(r=>String(r.gr||'')).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true})),wts=[...new Set(ky.map(r=>String(r.wt||'')).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}));
+  const opt=(arr,cur,all)=>`<option value="">${all}</option>`+arr.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('');
+  return `<div class="pl-mask"><div class="pl-modal" style="width:min(1000px,100%)">
+    <div class="row between"><h3>➕ 겨루기 현장 추가 접수</h3><button class="btn" data-p="laX">닫기 ✕</button></div>
+    <p class="small muted" style="margin:4px 0 10px">접수하지 않은 선수가 오늘 와서 하고 싶다고 할 때 — 학년 · 성별 · 단계를 고르면 맞는 조를 찾아 <b>아직 시작하지 않은 조 가운데 인원이 가장 적은 조</b>를 추천합니다. 다른 조 카드를 눌러 바꿀 수 있습니다. 「이 조에 넣기」를 누르면 <b>모든 코트에 바로</b> 들어가고, 그 조 대진만 새로 짭니다.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <label class="small">이름<br><input data-la="name" value="${esc(LA.name)}" placeholder="선수 이름" style="width:130px"></label>
+      <label class="small">소속(도장)<br><input data-la="team" value="${esc(LA.team)}" placeholder="도장 이름" style="width:170px"></label>
+      <label class="small">성별<br><select data-la="sex"><option${LA.sex==='남'?' selected':''}>남</option><option${LA.sex==='여'?' selected':''}>여</option></select></label>
+      <label class="small">학년<br><select data-la="gr">${opt(grs,LA.gr,'모든 학년')}</select></label>
+      <label class="small">단계(체급)<br><select data-la="wt">${opt(wts,LA.wt,'모든 단계')}</select></label>
+      <label class="small" style="align-self:center"><input type="checkbox" data-la="all"${LA.all?' checked':''}> 맞지 않는 조도 모두 보기</label>
+    </div>
+    <div id="laList" style="margin-top:10px">${laListHtml()}</div></div></div>`;}
+function laListHtml(){if(!LA.T)return '<p class="muted">조 현황을 불러오는 중…</p>';
+  const {G,m,rec}=laCands();if(!LA.pick||!G.some(g=>g.dn===LA.pick))LA.pick=rec;
+  const list=(LA.all?G.map(g=>({g,s:laState(g.dn)})):m).sort((a,b)=>(a.s.started?1:0)-(b.s.started?1:0)||a.g.dn.localeCompare(b.g.dn,'ko',{numeric:true}));
+  const card=({g,s})=>{const on=LA.pick===g.dn,names=g.idx.map(i=>P.roster[i]).sort((a,b)=>(a.drawNo||1e6)-(b.drawNo||1e6)).map(r=>`${esc(r.name)} <span class="muted">${esc(r.dojang||'')}</span>`).join(' · ');
+    return `<button type="button" class="la-c${on?' on':''}${s.started?' st':''}" data-p="laPick" data-dn="${esc(g.dn)}" ${s.started?'disabled':''}>
+      <div class="row between"><b>${esc(g.dn)}</b><span>${s.started?(s.st==='done'?'✓ 끝남':'● 시작함'):g.dn===rec?'⭐ 추천':''}</span></div>
+      <div class="small">${g.idx.length}명 → <b>${g.idx.length+1}명</b>${s.court?` · ${esc(s.court)}코트`:''}</div><div class="small" style="margin-top:3px;line-height:1.5">${names}</div></button>`;};
+  const sel=LA.pick?laState(LA.pick):null,can=LA.name.trim()&&LA.pick&&sel&&!sel.started&&!LA.busy;
+  const R=LA.res?`<div class="alert" style="margin-top:8px">${LA.res}</div>`:'';
+  return `<div class="small muted" style="margin-bottom:6px">${LA.all?`모든 겨루기 조 ${G.length}개`:`맞는 조 ${m.length}개`} · 시작한 조는 넣을 수 없습니다</div>
+    <div class="la-g">${list.map(card).join('')||'<p class="muted">맞는 조가 없습니다 — 학년·단계를 바꾸거나 「맞지 않는 조도 모두 보기」를 눌러 고르세요</p>'}</div>
+    <div class="row" style="gap:8px;margin-top:10px;align-items:center"><button class="btn primary" data-p="laGo" ${can?'':'disabled'}>➕ ${LA.pick?`「${esc(LA.pick)}」에 넣기`:'조를 골라 주세요'}</button>
+      <span class="small muted">${!LA.name.trim()?'이름을 적어 주세요 · ':''}그 조의 경기 번호와 그 뒤 번호가 조금 밀릴 수 있습니다 (인쇄한 대진표와 다를 수 있음)</span></div>${R}`;}
+const laRedraw=()=>{const el=document.getElementById('laList');if(el)el.innerHTML=laListHtml();};
+async function laLoad(){try{const j=await (await fetch('/api/hq/claim?app=kyorugi',{cache:'no-store'})).json();LA.T=(j&&j.table)||{};}catch(e){LA.T={};}laRedraw();}
+document.addEventListener('input',e=>{const t=e.target,k=t&&t.dataset&&t.dataset.la;if(!k||!LA.open)return;LA[k]=t.type==='checkbox'?t.checked:t.value;if(k!=='name'&&k!=='team')LA.pick='';LA.res=null;laRedraw();});
+document.addEventListener('change',e=>{const t=e.target,k=t&&t.dataset&&t.dataset.la;if(!k||!LA.open||t.tagName==='INPUT'&&t.type!=='checkbox')return; /* 글자 칸은 input 으로 — 칸을 떠날 때 다시 그리면 「넣기」 누른 것이 사라짐 */LA[k]=t.type==='checkbox'?t.checked:t.value;if(k!=='name'&&k!=='team')LA.pick='';laRedraw();});
+async function laGo(){const dn=LA.pick,name=LA.name.trim(),team=LA.team.trim();if(!dn||!name)return;LA.busy=true;LA.res='넣는 중…';laRedraw();
+  try{await laLoad();if(laState(dn).started)throw new Error(`「${dn}」 조는 그사이 경기를 시작해서 넣을 수 없습니다`);
+    const g=laGroups().find(x=>x.dn===dn);if(!g)throw new Error('조를 찾지 못했습니다');
+    const n0=(s=>String(s||'').replace(/\s+/g,''));if(g.idx.some(i=>n0(P.roster[i].name)===n0(name)&&n0(P.roster[i].dojang)===n0(team)))throw new Error(`${name} 선수는 이미 이 조에 있습니다`);
+    const sib=P.roster[g.idx[0]],mx=Math.max(0,...P.roster.map(r=>+r.drawNo||0));
+    const nr={...sib,name,dojang:team,sex:LA.sex||sib.sex,coach:'',drawNo:mx+1,live:Date.now()};['birth','age','phone','uid','pid','id','memo'].forEach(k=>{delete nr[k];});
+    const wasOk=(sendState()||{}).k==='ok';commit(()=>{P.roster.push(nr);rebuild();});if(wasOk&&P.sent){P.sent.sig=planSig();save();}
+    const row=[name,nr.sex||'','','',team,'',sib.div||'',sib.gr||'',sib.wt||'','','','',dn];const rows=[['이름','성별','생년','나이','소속','지도자','부별','학년','체급','공인/자유','종목','팀원','부문'],row];
+    const T=LA.T||{},CS=new Set(Object.values(T.assign||{}).filter(c=>/^[A-H]$/.test(c)));Object.values(COURTS).forEach(c=>{if(c&&c.court&&c.online)CS.add(c.court);});
+    const id='la_'+Date.now().toString(36),out={},ids={};
+    for(const L of [...CS].sort()){const mid=id+'_'+L;ids[L]=mid;try{await postJ('/api/hq/push',{court:L,app:'kyorugi',name:'현장 추가 접수',divs:1,rows,from:'본부',move:{id:mid,from:'본부',div:dn}});out[L]='보냄';}catch(e){out[L]='✗ '+(e.message||'못 보냄');}}
+    const show=()=>`<b>${esc(name)}</b> → 「${esc(dn)}」 · 본부 명단에 넣었습니다<br>`+Object.keys(out).map(L=>`${L}코트: ${esc(out[L])}`).join(' · ');
+    LA.res=show();LA.busy=false;LA.name='';LA.team='';document.querySelectorAll('[data-la=name],[data-la=team]').forEach(i=>i.value='');laRedraw();
+    for(let k=0;k<16;k++){await new Promise(r=>setTimeout(r,1500));let rep={};try{rep=(await (await fetch('/api/hq/lastatus',{cache:'no-store'})).json()).rep||{};}catch(e){}
+      let pend=0;for(const L in ids){const x=rep[ids[L]];if(x)out[L]=x.state==='taken'?'✓ 넣음':x.state==='err'?'✗ '+(x.err||'못 넣음'):out[L];if(out[L]==='보냄')pend++;}
+      LA.res=show()+(pend?' <span class="muted">(코트가 넣는 중…)</span>':'');laRedraw();if(!pend)break;}
+    toast(`${name} 선수를 「${dn}」에 넣었습니다`);}
+  catch(e){LA.busy=false;LA.res='✗ '+esc(e.message||e);laRedraw();}}
 async function sendAll(){P.lanes=(P.lanes||[]).map(lateOrder);
   if(!(window.KS_FIELD&&KS_FIELD.status))return toast('코트로 보내기는 현장 모드(본부 노트북 프로그램)에서만 됩니다');
   const ST0=sendState(),FRESH=!!(ST0&&(ST0.k==='never'||ST0.k==='home')); /* v1.9.14 홈페이지에서 새로 받은 명단을 처음 보낼 때: 예전에 잡은 조 기록을 지움 */

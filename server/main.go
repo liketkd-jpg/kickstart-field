@@ -31,7 +31,7 @@ import (
 //go:embed assets
 var assets embed.FS
 
-var version = "1.9.15" // 빌드할 때 -ldflags "-X main.version=…" 로 바꿀 수 있음
+var version = "1.9.16" // 빌드할 때 -ldflags "-X main.version=…" 로 바꿀 수 있음
 
 type appInfo struct {
 	Key   string `json:"key"`
@@ -300,6 +300,9 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	case p == "/api/hq/push" && r.Method == http.MethodPost:
 		handleHQPush(w, r)
+		return
+	case p == "/api/hq/lastatus":
+		handleLAStatus(w, r)
 		return
 	case p == "/api/hq/move" && r.Method == http.MethodPost:
 		handleHQMove(w, r)
