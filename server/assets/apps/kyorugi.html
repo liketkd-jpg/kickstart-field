@@ -1192,6 +1192,8 @@ function linkStrip(){
 /* v1.8.81 시간 직접 넣기 (초) — 초등부 40초·45초 같은 시간도 */
 const fmtSec=v=>{v=Math.round(+v||0);const m=Math.floor(v/60),x=v%60;return m&&x?`${m}분 ${x}초`:m?`${m}분`:`${x}초`;};
 function secBox(key,cur,opts){const preset=opts.some(([v])=>+v===+cur);return `<span class="row" style="gap:6px;align-items:center;margin-top:6px"><span class="small muted">직접</span><input type="number" min="10" max="900" step="5" inputmode="numeric" data-on="secSet" data-k="${key}" value="${+cur||''}" style="width:90px${preset?'':';border-color:var(--gold,#C9A262);box-shadow:0 0 0 2px rgba(201,162,98,.35)'}"> <span class="small muted">초${preset?'':` · 지금 ${fmtSec(cur)}`}</span></span>`;}
+let IMPADD_BUSY=false;
+function athDupKey(a){let d='';try{d=divKey(a);}catch(e){d=a.division||'';}const n=x=>String(x||'').replace(/\s+/g,'').toLowerCase();return [n(a.name),n(a.team),n(a.gender),n(String(d).replace(/^\d{1,3}\s+/,''))].join('|');}
 function segBtns(key,opts,cur){return `<div class="seg">${opts.map(([v,l])=>`<button class="${String(cur)===String(v)?'on':''}" data-act="setOpt" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;}
 function aSettings(){
   const s=SET(),N=s.refs;
@@ -2158,13 +2160,18 @@ const ACT={
   unlockVoice:()=>{actx();render();},
   // 선수
   template:()=>downloadTemplate(),
-  importAdd:async()=>{const rows=ui.importRows;ui.importRows=null;rosterSnap(`불러오기 ${rows.length}명 추가`);await setRoster([...S.roster,...rows]);addLog('명단 불러오기',rows.length+'명 추가','');toast(`${rows.length}명을 추가했습니다 · 잘못 불러왔으면 「↩ 되돌리기」를 누르세요`);await regenerateDivs();render();},
+  importAdd:async()=>{if(IMPADD_BUSY)return;const all=ui.importRows||[];ui.importRows=null;if(!all.length)return;IMPADD_BUSY=true;try{
+    /* v1.9.15 같은 명단을 두 번 누르거나 다시 받아도 이미 있는 선수(이름·소속·성별·부문이 같음)는 넣지 않음 */
+    const have=new Set(S.roster.map(athDupKey)),seen=new Set(),rows=[];let dup=0;all.forEach(r=>{const k=athDupKey(r);if(have.has(k)||seen.has(k)){dup++;return;}seen.add(k);rows.push(r);});
+    if(!rows.length){toast(`${dup}명 모두 이미 명단에 있습니다 · 같은 명단이라 더하지 않았습니다`,6000);render();return;}
+    rosterSnap(`불러오기 ${rows.length}명 추가`);await setRoster([...S.roster,...rows]);addLog('명단 불러오기',rows.length+'명 추가',dup?`이미 있는 ${dup}명은 뺌`:'');toast(`${rows.length}명을 추가했습니다${dup?` · 이미 있는 ${dup}명은 빼고 넣었습니다`:''} · 잘못 불러왔으면 「↩ 되돌리기」를 누르세요`,dup?7000:undefined);await regenerateDivs();render();}finally{IMPADD_BUSY=false;}},
   importReplace:async()=>{const rows=ui.importRows;ui.importRows=null;rosterSnap(`명단 교체 ${rows.length}명`);await setRoster(rows);addLog('명단 교체',rows.length+'명','');toast(`명단을 ${rows.length}명으로 바꿨습니다 · 잘못 불러왔으면 「↩ 되돌리기」를 누르세요`);await regenerateDivs();render();},
   clearRoster:async()=>{const n=S.roster.length;rosterSnap(`전체 지우기 ${n}명`);await setRoster([]);addLog('명단 전체 지우기',n+'명','');toast(`명단 ${n}명을 지웠습니다 · 「↩ 되돌리기」로 되살릴 수 있습니다`);await regenerateDivs();render();},
   undoRoster:async()=>{const u=undoInfo();if(!u)return toast('되돌릴 내용이 없습니다');const prev=u.prev;undoClear();await setRoster(prev);addLog('명단 되돌리기',u.label,`${prev.length}명으로 복구`);toast(`「${u.label}」 이전 명단 ${prev.length}명으로 되돌렸습니다`);await regenerateDivs();render();},
   importCancel:()=>{ui.importRows=null;render();},
   addAth:async()=>{const v=id=>($('#'+id)?.value||'').trim();const name=v('pName');if(!name)return toast('이름을 적어 주세요');
     if(!v('pGroup')&&!v('pDiv'))return toast('부별을 골라 주세요');ui.lastGroup=v('pGroup');
+    {const nw={name,team:v('pTeam'),gender:v('pGender')||'남',group:v('pGroup'),grade:'',weight:v('pWeight'),division:v('pDiv')};const k=athDupKey(nw);if(S.roster.some(x=>athDupKey(x)===k))return toast(`${name}(${nw.team||'소속 없음'}) 선수는 같은 부문에 이미 있습니다 · 두 번 넣지 않았습니다`,6000);}
     await saveRoster([...S.roster,{id:rid('a'),name,team:v('pTeam'),coach:v('pCoach'),gender:v('pGender')||'남',group:v('pGroup'),grade:'',weight:v('pWeight'),division:v('pDiv')}]);
     ['pName','pWeight','pDiv'].forEach(id=>{const el=$('#'+id);if(el)el.value='';});toast(`${name} 추가`);},
   delAth:async b=>{ui.editAth=null;const a=athlete(b.dataset.id);if(!a)return;const k=divKey(a);rosterSnap(`${a.name} 삭제`);await setRoster(S.roster.filter(x=>x.id!==a.id));addLog('선수 삭제',a.name,athScored(a.id)?'경기 결과 있는 선수':'');toast(`${a.name}을(를) 지웠습니다 · 「↩ 되돌리기」로 되살릴 수 있습니다`);await regenAfterRoster([k]);render();},
@@ -5437,6 +5444,13 @@ const FX=(()=>{
       for(let k=0;k<5+pw;k++){const tt=t+.03+Math.random()*.45,cl=noise(c,.03),hp=c.createBiquadFilter(),cg=c.createGain();hp.type='highpass';hp.frequency.value=3000;env(cg,tt,.001,.6,.03);cl.connect(hp).connect(cg).connect(out);cl.start(tt);}},
     boom(pw){const c=ac(),t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(38,t+.5);env(g,t,.004,.9,.7+pw*.05);o.connect(g).connect(c.destination);o.start(t);o.stop(t+1.2);
       const n=noise(c,.3),lp=c.createBiquadFilter(),ng=c.createGain();lp.type='lowpass';lp.frequency.value=900;env(ng,t,.002,.7,.25);n.connect(lp).connect(ng).connect(c.destination);n.start(t);},
+    /* v1.9.15 1점·2점: 「뿅」 대신 묵직한 타격음 — 1점 「탁!」, 2점 「퍽! 쿵」 (3·4·6점 「찌지직 쾅」은 그대로) */
+    hit(pw){const c=ac(),t=c.currentTime,big=pw>=2,out=c.createGain();out.gain.value=big?.95:.8;out.connect(c.destination);
+      const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(big?170:210,t);o.frequency.exponentialRampToValueAtTime(big?48:70,t+(big?.32:.2));env(g,t,.003,1,big?.42:.24);o.connect(g).connect(out);o.start(t);o.stop(t+.6);
+      const n=noise(c,.12),bp=c.createBiquadFilter(),ng=c.createGain();bp.type='bandpass';bp.Q.value=.9;bp.frequency.setValueAtTime(big?2600:3200,t);bp.frequency.exponentialRampToValueAtTime(big?700:1100,t+.1);env(ng,t,.001,big?1:.85,big?.11:.07);n.connect(bp).connect(ng).connect(out);n.start(t);
+      const cl=noise(c,.02),hp=c.createBiquadFilter(),cg=c.createGain();hp.type='highpass';hp.frequency.value=4500;env(cg,t,.0005,.7,.018);cl.connect(hp).connect(cg).connect(out);cl.start(t);
+      if(big){const t2=t+.075,o2=c.createOscillator(),g2=c.createGain();o2.type='triangle';o2.frequency.setValueAtTime(120,t2);o2.frequency.exponentialRampToValueAtTime(40,t2+.35);env(g2,t2,.004,.75,.4);o2.connect(g2).connect(out);o2.start(t2);o2.stop(t2+.6);
+        const n2=noise(c,.25),lp=c.createBiquadFilter(),n2g=c.createGain();lp.type='lowpass';lp.frequency.value=700;env(n2g,t2,.002,.6,.22);n2.connect(lp).connect(n2g).connect(out);n2.start(t2);}},
     pen(){const c=ac(),t=c.currentTime;[0,.16].forEach(d=>{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=440;env(g,t+d,.005,.18,.12);o.connect(g).connect(c.destination);o.start(t+d);o.stop(t+d+.2);});},
     win(){const c=ac(),t=c.currentTime,out=c.createGain(),lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;out.gain.value=.32;out.connect(lp).connect(c.destination);
       [[0,523.25],[.14,659.25],[.28,783.99],[.46,1046.5]].forEach(([d,f],i)=>{[1,1.005,.5].forEach(m=>{const o=c.createOscillator(),g=c.createGain();o.type=m===.5?'triangle':'sawtooth';o.frequency.value=f*m;env(g,t+d,.02,i===3?.5:.35,i===3?1.6:.35);o.connect(g).connect(out);o.start(t+d);o.stop(t+d+2);});});
@@ -5522,7 +5536,7 @@ const FX=(()=>{
       for(let i=0;i<2+Math.min(3,pts-2);i++)setTimeout(()=>bolt(px+(Math.random()-.5)*e*24,0,x+(Math.random()-.5)*e*8,y,col,e*.22,22),i*70);
       flash(k==='blue'?'rgba(120,160,255,.9)':'rgba(255,110,140,.9)',.85);shake();burst(x,y,col,60+pts*10,1.6,'spark');burst(x,y,'#fff',20,1,'spark');
       {const pn=b.querySelector(`.ks-side.${k} .ks-pn`),[cx0,cy0]=pn?at(pn,.5,.5):[x,y];pop('+'+pts,'',cx0,cy0,'grow big '+k);}play('zap',pts);setTimeout(()=>play('boom',pts),60);}
-    else{burst(x,y,col,30,1.1,'spark');const pn=b.querySelector(`.ks-side.${k} .ks-pn`),[cx0,cy0]=pn?at(pn,.5,.5):[x,y];pop('+'+pts,'',cx0,cy0,'grow '+k);play('tick');}}
+    else{burst(x,y,col,30,1.1,'spark');const pn=b.querySelector(`.ks-side.${k} .ks-pn`),[cx0,cy0]=pn?at(pn,.5,.5):[x,y];pop('+'+pts,'',cx0,cy0,'grow '+k);play('hit',pts);}}
   function kyWin(b,k,nm){const s=b.querySelector(`.ks-side.${k} .ks-pn`);if(!s)return;const [x,y]=at(s,.5,.45),e=em();
     rays(x,y);flash('rgba(246,227,174,.95)',.9);shake();burst(x,y,'#F6E3AE',160,2,'gold');burst(x,y,'#fff',40,1.4,'spark');
     for(let i=0;i<6;i++)setTimeout(()=>bolt(x+(Math.random()-.5)*e*30,0,x+(Math.random()-.5)*e*14,y,'#F6E3AE',e*.2,18),i*90);
@@ -5586,7 +5600,7 @@ const FX=(()=>{
         const key=[(L.blue||{}).name,(L.red||{}).name,L.divName,L.label].join('|'),now={key,b:+sc.blue||0,r:+sc.red||0,gb:+gj.blue||0,gr:+gj.red||0,win:((g('shownRes')||(x=>x.result))(L)||{}).side||''};
         const p=AK;AK=now;if(!p||p.key!==key)return;
         if(now.gb>p.gb||now.gr>p.gr)play('pen');
-        const d=Math.max(now.b-p.b,now.r-p.r);if(d>=3){play('zap',d);setTimeout(()=>play('boom',d),60);}else if(d>0)play('tick');
+        const d=Math.max(now.b-p.b,now.r-p.r);if(d>=3){play('zap',d);setTimeout(()=>play('boom',d),60);}else if(d>0)play('hit',d);
         if(now.win&&!p.win)play('win');return;}
       const st=g('ST')(),cur=g('curOf')();if(!cur){AK=null;return;}const key=(cur.callId||cur.perfId||'')+'#'+(st.epoch||0),rec=st.rec||{};
       const br=rec.broken!=null?Number(rec.broken)||0:(Number(rec.fist)||0)+(Number(rec.knife)||0)+(Number(rec.back)||0)+(Number(rec.elbow)||0);

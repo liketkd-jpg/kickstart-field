@@ -3034,6 +3034,9 @@ function commPanel(){
 /* v1.8.55 현장에서 이름·소속을 고치면 이미 나온 결과(전광판·결과·상장·홈페이지로 보내는 자료)도 같이 고침 */
 async function fixResNames(id,name,team){let n=0;for(const r of Object.values(S.results||{})){if(!r||r.athleteId!==id)continue;if(r.name===name&&(r.team||'')===(team||''))continue;
   const c={...r};delete c._id;delete c._pending;c.name=name;c.team=team;try{await store.put('results/'+(r._id||r.perfId),c);n++;}catch(e){}}return n;}
+/* v1.9.15 같은 명단을 두 번 눌러도 똑같은 줄(번호만 다른)은 다시 넣지 않음 */
+const rowDupKey=r=>{const o={};Object.keys(r||{}).sort().forEach(k=>{if(k==='id'||k[0]==='_'||k==='at'||k==='addedAt')return;const v=r[k];if(v===''||v==null)return;o[k]=typeof v==='string'?v.replace(/\s+/g,' ').trim():v;});return JSON.stringify(o);};
+const dedupRows=rows=>{const have=new Set(S.roster.map(rowDupKey)),seen=new Set(),out=[];let dup=0;(rows||[]).forEach(r=>{const k=rowDupKey(r);if(have.has(k)||seen.has(k)){dup++;return;}seen.add(k);out.push(r);});return {rows:out,dup};};
 const ACT={
   sepSet:b=>sepSet(b.dataset.v==='1'),
   commSet:b=>commSet({[b.dataset.k]:b.dataset.k==='comm'?b.dataset.v==='1':b.dataset.v}),
@@ -3156,7 +3159,7 @@ const ACT={
   },
   resetAll:async()=>{await ACT.resetScores();await deleteAll('seats');await saveRoster([]);await saveDivs([]);addLog('전체 초기화','전체','명단·부문·점수를 모두 지움');toast('전체 데이터를 지웠습니다');},
   template:()=>downloadTemplate(),
-  importAdd:async()=>{const rows=ui.importRows;ui.importRows=null;rosterSnap(`불러오기 ${rows.length}건 추가`);await saveRoster([...S.roster,...rows]);addLog('명단 불러오기',rows.length+'건 추가','');toast(`${rows.length}건을 추가했습니다 · 잘못 불러왔으면 「↩ 되돌리기」를 누르세요`);await regenerateDivs();},
+  importAdd:async()=>{const D0=dedupRows(ui.importRows);const rows=D0.rows;ui.importRows=null;if(!rows.length){toast(`${D0.dup}건 모두 이미 명단에 있습니다 · 같은 명단이라 더하지 않았습니다`,6000);render();return;}if(D0.dup)setTimeout(()=>toast(`이미 있는 ${D0.dup}건은 빼고 넣었습니다`,6000),1500);rosterSnap(`불러오기 ${rows.length}건 추가`);await saveRoster([...S.roster,...rows]);addLog('명단 불러오기',rows.length+'건 추가','');toast(`${rows.length}건을 추가했습니다 · 잘못 불러왔으면 「↩ 되돌리기」를 누르세요`);await regenerateDivs();},
   importReplace:async()=>{const rows=ui.importRows;ui.importRows=null;rosterSnap(`명단 교체 ${rows.length}건`);await saveRoster(rows);addLog('명단 교체',rows.length+'건','');toast(`명단을 ${rows.length}건으로 교체했습니다 · 잘못 불러왔으면 「↩ 되돌리기」를 누르세요`);await regenerateDivs();},
   clearRoster:async()=>{const n=S.roster.length;rosterSnap(`전체 지우기 ${n}명`);await saveRoster([]);addLog('명단 전체 지우기',n+'명','');toast(`명단 ${n}명을 지웠습니다 · 「↩ 되돌리기」로 되살릴 수 있습니다`);await regenerateDivs();},
   undoRoster:async()=>{const u=undoInfo();if(!u)return toast('되돌릴 내용이 없습니다');const prev=u.prev;undoClear();await saveRoster(prev);addLog('명단 되돌리기',u.label,`${prev.length}명으로 복구`);toast(`「${u.label}」 이전 명단 ${prev.length}명으로 되돌렸습니다`);await regenerateDivs();},
