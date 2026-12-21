@@ -37,6 +37,7 @@ type claimReq struct {
 	Force  bool              `json:"force,omitempty"`
 	Divs   []string          `json:"divs,omitempty"`
 	Assign map[string]string `json:"assign,omitempty"`
+	Fresh  bool              `json:"fresh,omitempty"` // v1.9.14 새 명단(홈페이지에서 새로 받음) → 예전에 잡은 조(어제 시험 등)를 모두 지움
 }
 
 var claimMu sync.Mutex
@@ -100,6 +101,15 @@ func handleHQClaim(w http.ResponseWriter, r *http.Request) {
 	case "list", "add": // 본부 경기 앱이 공유 명단을 보낼 때 조 이름을 알려 줌
 		if q.Op == "list" {
 			t.Divs = nil
+			// v1.9.14 어제 시험 때 잡은 조가 남아 있으면 오늘 그 조가 엉뚱한 코트로 감 → 새 명단이면 모두 지우고, 아니어도 14시간 넘은 것은 지움
+			if q.Fresh {
+				t.Claims = map[string]*claimEntry{}
+			}
+			for d, c := range t.Claims {
+				if c == nil || now-c.At > 14*3600*1000 {
+					delete(t.Claims, d)
+				}
+			}
 		}
 		seen := map[string]bool{}
 		for _, d := range t.Divs {
@@ -259,6 +269,13 @@ func handleClaim(w http.ResponseWriter, r *http.Request) {
 	cached := func() json.RawMessage {
 		claimCMu.Lock()
 		defer claimCMu.Unlock()
+		if len(claimC[app]) <= 2 { // v1.9.14 코트 프로그램을 다시 켜도 마지막으로 받은 표(맡은 조·잡은 조)를 씀
+			if s := stores["hq"]; s != nil {
+				if b := s.rawDoc("claimcache/" + app); len(b) > 2 {
+					claimC[app] = b
+				}
+			}
+		}
 		return claimC[app]
 	}
 	if c.Role != "court" {
@@ -300,8 +317,12 @@ func handleClaim(w http.ResponseWriter, r *http.Request) {
 	_ = json.Unmarshal(body, &out)
 	if len(out.Table) > 2 {
 		claimCMu.Lock()
+		chg := !bytes.Equal(claimC[app], out.Table)
 		claimC[app] = out.Table
 		claimCMu.Unlock()
+		if s := stores["hq"]; s != nil && chg {
+			s.setDoc("claimcache/"+app, out.Table)
+		}
 	}
 	writeJSON(w, 200, map[string]any{"ok": resp.StatusCode == 200 && out.Ok, "online": true, "court": c.Court, "table": json.RawMessage(nonEmpty(out.Table)), "error": out.Error})
 }

@@ -66,7 +66,7 @@
           if(C.std==='comm'&&m)p.typePoom.recognized=+m[1];else if(C.std==='comm'&&/^[12]$/.test(String(rc.pstage||'')))p.typePoom.recognized=+rc.pstage;}
         else if(APPK==='gyeokpa'){const G=R.gyeokpa||{};['judges','preMin','grpSize','finalN'].forEach(k=>{if(G[k]!=null&&G[k]!=='')p[k]=num(G[k],set[k]);});if(G.jView)p.jView=G.jView;}
         else if(APPK==='kyorugi'){const K=R.kyorugi||{};['refs','roundSec','restSec'].forEach(k=>{if(K[k]!=null&&K[k]!=='')p[k]=num(K[k],set[k]);});if(K.system)p.system=K.system;
-          p.order=K.order==='div'?'div':'round'; /* v1.8.93 경기 진행 순서는 본부(홈페이지) 규칙이 모든 코트에 — 기본 라운드별 */
+          p.order=K.order==='div'?'div':'round';p.winShow=K.winShow==='manual'?'manual':'auto'; /* v1.9.14 승자 표시: 3초 뒤 자동 / 기록원이 누르면 */ /* v1.8.93 경기 진행 순서는 본부(홈페이지) 규칙이 모든 코트에 — 기본 라운드별 */
           /* v1.8.85 홈페이지 「겨루기 학년별 (생활체육)」: 체급 없이 부별·학년·남녀 → n명 1조 토너먼트 (아직 경기 결과가 없을 때만 다시 편성) */
           p.kingMap=K.by==='grade'&&K.king&&typeof K.king==='object'?K.king:null; /* v1.8.86 홈페이지 왕중왕전 묶음표 */
           p.divMap=K.by==='grade'&&K.divMap&&typeof K.divMap==='object'?K.divMap:null; /* v1.8.87 홈페이지 부문 묶음표 (5·6학년 여자 통합 등) */

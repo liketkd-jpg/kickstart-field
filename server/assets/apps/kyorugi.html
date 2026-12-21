@@ -741,6 +741,14 @@ html body .btn.wdb{background:transparent!important;border:1.5px solid #E5484D!i
 .kcnt .kwhy{text-align:center;color:#facc15;font-size:min(1.4vw,2.2vh);margin-top:.4vh}.kcnt .hk{background:#facc15;color:#111!important;border-radius:.6vh}
 .decide .kcnt{position:static;transform:none;margin:6px 0;display:inline-block}.decide .kcnt th,.decide .kcnt td{font-size:15px;padding:2px 10px}.decide .kcnt tr:first-child th{font-size:12px}
 .sbrk{font-size:12px}
+/* v1.9.14 코트 전체 경기 한눈에 */
+.ovg{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;align-items:start}
+.ovc{gap:5px;padding:10px 12px}.ovc.on{border:2px solid #3D6BFF;box-shadow:0 0 0 3px rgba(61,107,255,.15)}.ovc.dn{opacity:.62}
+.ovp{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:13px;line-height:1.45}.ovp .hl{background:#FFF3B0;border-radius:4px;padding:0 3px}
+.ovm{display:flex;flex-direction:column;gap:2px;border-top:1px dashed var(--line,#D5D9E2);padding-top:5px;font-size:12.5px}
+.ovm>div{display:flex;gap:6px;align-items:baseline}.ovm>div.cur{background:rgba(61,107,255,.28);border-radius:5px;outline:1px solid #3D6BFF}
+.ovm .no{min-width:2.4em;text-align:right;font-weight:800}.ovm .rn{min-width:3.2em;color:#6B7280}.ovm .b{flex:1}.ovm i{font-style:normal}.ovm i.w{font-weight:800;color:#0E7A3F}.ovm i.w::after{content:" ✓"}.ovm .sc{font-weight:700;color:#6B7280}
+@media print{body.ovprint *{visibility:hidden}body.ovprint .ovg,body.ovprint .ovg *{visibility:visible}body.ovprint .ovg{position:absolute;left:0;top:0;width:100%;grid-template-columns:repeat(3,1fr);gap:6px}body.ovprint .ovc{break-inside:avoid;border:1px solid #999;box-shadow:none;opacity:1}}
 </style>
 
 <header class="bar">
@@ -951,8 +959,14 @@ function kyOtherBar(){const kc=KC(),A=kyAssign();if(!kc||!A)return '';const me=k
   const op=!!ui.kyOth;return `<div class="card" style="margin:6px 0;padding:8px 10px"><button class="btn sm" data-act="kyOthT">${op?'▾':'▸'} 다른 코트가 맡은 조 ${L.length}개 (아직 시작 안 함)</button><span class="small muted"> · 이 코트가 먼저 끝났으면 가져와서 진행할 수 있습니다</span>
     ${op?`<div class="stack" style="gap:4px;margin-top:6px">${L.map(d=>`<div class="row between" style="gap:6px"><span><b>${esc(A[d.name])}코트</b> · ${esc(d.name)} · ${(d.order||[]).length}명</span><button class="btn sm primary" data-act="armed" data-do="kyPull" data-n="${esc(d.name)}">↪ 이 코트로 가져오기</button></div>`).join('')}</div>`:''}</div>`;}
 /* v1.9.11 조마다 맡은 코트: 본부(조 현황)가 정한 것이 먼저, 없으면 받은 명단에 적힌 것 */
-const kyAssign=()=>{const kc=KC();if(!kc)return null;try{const A=kc.assign&&kc.assign();if(A&&Object.keys(A).length)return A;}catch(e){}
+const kyAssign0=()=>{const kc=KC();if(!kc)return null;try{const A=kc.assign&&kc.assign();if(A&&Object.keys(A).length)return A;}catch(e){}
   const IN=(window.KS_COURT&&KS_COURT.inbox&&KS_COURT.inbox())||null;return IN&&IN.shared&&IN.assign&&typeof IN.assign==='object'&&Object.keys(IN.assign).length?IN.assign:null;};
+/* v1.9.14 조 이름이 본부와 조금 달라도(앞 번호 · 「 · 1조」 · 띄어쓰기 · 「겨루기 」) 맡은 코트를 찾음 — 이름이 안 맞으면 모든 코트에 그 조가 나오던 문제 */
+const kyNorm=n=>String(n||'').replace(/^\d{1,3}\s+/,'').replace(/^겨루기\s+/,'').replace(/ · \d+조$/,'').replace(/\s+/g,' ').trim();
+let KYAS_C={k:null,r:null};
+const kyAssign=()=>{const A=kyAssign0();if(!A)return null;const key=JSON.stringify(A)+'|'+S.divs.map(d=>d.name).join('\n');if(KYAS_C.k===key)return KYAS_C.r;
+  const R={...A},N={};Object.keys(A).forEach(k=>{const b=kyNorm(k);if(!(b in N))N[b]=A[k];});S.divs.forEach(d=>{if(!R[d.name]){const c=N[kyNorm(d.name)];if(c)R[d.name]=c;}});
+  KYAS_C={k:key,r:R};return R;};
 function courtSeq(){
   const mode=SET().order==='div'?'div':'round',out=[],kc=KC();
   /* v1.8.90 본부가 조마다 기본 코트를 정해 보냈으면: 이 코트가 잡은 조 → 이 코트 배정 조 → 다른 코트 배정 조 (배정 조를 먼저 다 끝냄) */
@@ -1211,6 +1225,7 @@ function aSettings(){
   <div class="panel"><h2>경기 진행 순서</h2>
     <div class="field">${segBtns('order',[['round','라운드별 (협회 방식)'],['div','체급별']],s.order==='div'?'div':'round')}
       <span class="small muted"><b>라운드별</b>: 모든 체급의 16강을 체급 순서대로 마친 뒤 → 모든 체급의 8강 → 준결승 → 결승. 라운드가 바뀔 때 전광판·본부에 「이제부터 8강 경기를 시작합니다」가 나옵니다.<br><b>체급별</b>: 한 체급을 결승까지 마치고 다음 체급으로 넘어갑니다.</span></div>
+    <div class="field"><span class="label">승자 표시 (WIN)</span>${segBtns('winShow',[['auto','3초 뒤 자동'],['manual','기록원이 누르면']],s.winShow==='manual'?'manual':'auto')}<span class="small muted">본부 규칙이 있으면 본부 설정이 모든 코트에 적용됩니다</span></div>
   </div>
   <div class="panel"><h2>경기 시간</h2>
     <div class="field"><span class="label">회전 시간</span>${segBtns('roundSec',[[45,'45초'],[60,'1분'],[90,'1분 30초'],[120,'2분']],s.roundSec)}${secBox('roundSec',s.roundSec,[[45],[60],[90],[120]])}</div>
@@ -1345,7 +1360,7 @@ async function kingCollect(){KING.busy=true;KING.err='';render();
   catch(e){KING.err=e.message||String(e);}KING.busy=false;render();}
 async function kingSend(grades){
   /* v1.9.12 왕중왕전을 보낼 코트: 본부에 연결된 코트 모두 (설정의 코트 수가 2로 남아 있어 C코트가 빠지던 문제) */
-  let C=(KING.courts||[]).slice();try{const t=await (await fetch('/api/hq/claim?app=kyorugi',{cache:'no-store'})).json();Object.values(((t.table||{}).assign)||{}).forEach(c=>{if(/^[A-H]$/.test(c)&&!C.includes(c))C.push(c);});}catch(e){}
+  let C=(KING.courts||[]).slice(),AS0={};try{const t=await (await fetch('/api/hq/claim?app=kyorugi',{cache:'no-store'})).json();AS0={...(((t.table||{}).assign)||{})};Object.values(((t.table||{}).assign)||{}).forEach(c=>{if(/^[A-H]$/.test(c)&&!C.includes(c))C.push(c);});}catch(e){}
   if(!C.length)C='ABCDEFGH'.slice(0,Math.max(3,SET().courts||3)).split('');C.sort();
   const sent={...(SET().kingSent||{})},divs=[],bad=[];
   /* v1.8.96 본부 노트북 겨루기에 선수 명단이 없어도: 조 우승자를 본부 명단에 넣고 추첨 */
@@ -1359,7 +1374,7 @@ async function kingSend(grades){
   /* v1.9.5 왕중왕전도 처음엔 코트마다 나눠 맡김(경기 수가 고르게) — 모든 코트에 전체가 들어가 있어 빈 코트가 다른 코트 것을 먼저 해도 됨 */
   const load={};C.forEach(c=>load[c]=0);const AS={};
   divs.slice().sort((a,b)=>b.order.length-a.order.length).forEach(d=>{const c=C.slice().sort((x,y)=>load[x]-load[y]||C.indexOf(x)-C.indexOf(y))[0];AS[d.name]=c;load[c]+=Math.max(1,d.order.length-1);});
-  KING.busy=true;render();const out=await KS_COURT.pushShared(C,divs,true,AS);KING.busy=false;
+  KING.busy=true;render();const out=await KS_COURT.pushShared(C,divs,true,{...AS0,...AS}) /* v1.9.14 조별 경기의 맡은 코트도 함께 보냄 (코트가 본부 표를 못 받을 때 왕중왕전 배정만 남아 모든 조가 섞이던 문제) */;KING.busy=false;
   divs.forEach(d=>sent[d.name.replace(/^왕중왕전 /,'')]={at:Date.now(),names:d.order.map(aName),court:AS[d.name]});
   {const KD=(SET().kingDivs||[]).filter(x=>!divs.some(d=>d.name===x.name));divs.forEach(d=>KD.push({id:'king_'+rid('k'),name:d.name,order:d.order.slice(),court:AS[d.name]}));await saveSettings({...SET(),kingSent:sent,kingDivs:KD,kingGn:KING.gn||SET().kingGn||0});try{localStorage.setItem('ks_kingTL',JSON.stringify({at:Date.now(),items:KD.map(d=>({name:d.name,court:d.court||'',n:(d.order||[]).length}))}));}catch(e){} /* 본부 운영표 타임라인에 왕중왕전 블록 */}await saveSettings({...SET(),kingSent:sent});
   addLog('왕중왕전 추첨·보내기',divs.map(d=>d.name).join(', '),out.join(' · '));toast('👑 '+out.join(' · ')+' · 각 코트에서 「👑 대진 추가하기」를 눌러 주세요');render();}
@@ -1382,10 +1397,12 @@ function kingPanel(){if(!kingOn())return '';const L=KING.list,sent=SET().kingSen
     ${L&&!L.length?`<div class="alert warn">모은 조 우승자가 없습니다. 코트에서 조 결승이 끝났는지, 코트 노트북이 본부에 연결되어 있는지 확인한 뒤 「↻ 우승자 다시 모으기」를 눌러 주세요.</div>`:''}
     ${L?`<div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${rows}</div>`:''}</div>`;}
 function aDraw(){
+  if(ui.kyOv&&S.divs.length)return kyOverview();
+  const ovBtn=S.divs.length?`<div class="row" style="margin-bottom:8px"><button class="btn primary" data-act="kyOv">📋 코트 전체 경기 한눈에 보기</button><span class="small muted">코트마다 맡은 조 · 명단 · 경기 번호를 한 화면에</span></div>`:'';
   if(!S.divs.length&&kingOn())return kingPanel(); /* v1.8.96 본부 노트북 겨루기에 조가 없어도 왕중왕전 추첨은 보이게 */
   if(!S.divs.length)return `<div class="empty">체급이 없습니다. 선수 등록 화면에서 "체급별 대진 편성"을 눌러 주세요.</div>`;
-  if(kingOn())return kingPanel()+aDraw0();
-  return kingClearBar()+aDraw0();}
+  if(kingOn())return ovBtn+kingPanel()+aDraw0();
+  return ovBtn+kingClearBar()+aDraw0();}
 /* v1.9.9 코트에서 왕중왕전 대진 지우기 — 잘못 보낸 것 정리용 */
 function kingClearBar(){const K=S.divs.filter(d=>/^왕중왕/.test(String(d.name||'').replace(/^\d{1,3}\s+/,'')));if(!K.length)return '';const n0=K.filter(d=>!divHasResults(d)).length;
   return `<div class="card row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><b>👑 왕중왕전 대진 ${K.length}개</b><span class="small muted">잘못 받은 왕중왕전을 지웁니다 · 조별 경기는 그대로</span>
@@ -1396,6 +1413,30 @@ async function kingClear(all){const K=S.divs.filter(d=>/^왕중왕/.test(String(
   if(all){const ids=new Set(K.map(d=>d.id));for(const r of Object.values(S.results)){if(ids.has(r.divId)){try{await store.del('results/'+(r._id||r.matchId));}catch(e){}}}}
   const keep=new Set(S.divs.filter(d=>!K.includes(d)).flatMap(d=>d.order||[])),gone=new Set(K.flatMap(d=>d.order||[]).filter(id=>!keep.has(id)));
   await saveDivs(S.divs.filter(d=>!K.includes(d)));if(gone.size)await saveRoster(S.roster.filter(a=>!gone.has(a.id)));toast(`왕중왕전 대진 ${K.length}개를 지웠습니다`);}
+/* v1.9.14 코트 전체 경기 한눈에: 코트를 고르면 그 코트가 맡은 조를 경기 순서대로 카드로 — 조 명단 · 경기 번호 · 대진 · 결과 */
+function ovCourtOf(d){const kc=KC();const o=kc&&kc.owner?kc.owner(d.name):null;if(o&&o.court)return o.court;const A=kyAssign();return (A&&A[d.name])||d.court||'';}
+function ovCourts(){const set=new Set();S.divs.forEach(d=>{const c=ovCourtOf(d);if(c)set.add(c);});return [...set].sort();}
+function kyOverview(){const kc=KC(),me=kc&&kc.court?kc.court():'',CS=ovCourts();
+  if(ui.ovC===undefined)ui.ovC=me&&CS.includes(me)?me:'';if(ui.ovC&&!CS.includes(ui.ovC))ui.ovC='';
+  const pick=ui.ovC,L=live(),q=(ui.ovQ||'').trim();
+  let ds=S.divs.filter(d=>!pick||ovCourtOf(d)===pick);
+  const info=ds.map(d=>{const ms=allMatchesOf(d),done=ms.filter(m=>m.res||m.winner).length,nos=ms.map(m=>m.no).filter(Boolean);return {d,ms,done,lo:nos.length?Math.min(...nos):1e9,hi:nos.length?Math.max(...nos):0};});
+  info.sort((a,b)=>(/^왕중왕/.test(a.d.name)?1:0)-(/^왕중왕/.test(b.d.name)?1:0)||a.lo-b.lo||a.d.name.localeCompare(b.d.name,'ko',{numeric:true}));
+  const hit=x=>!q||x.d.name.includes(q)||(x.d.order||[]).some(id=>{const a=athlete(id)||{};return String(a.name||'').includes(q)||String(a.team||'').includes(q);});
+  const shown=info.filter(hit),tot=info.reduce((a,x)=>a+x.ms.length,0),dn=info.reduce((a,x)=>a+x.done,0),ppl=info.reduce((a,x)=>a+(x.d.order||[]).length,0);
+  const nm=id=>id?esc(aName(id)):'<span class="muted">(앞 경기 승자)</span>';
+  const card=x=>{const d=x.d,all=x.ms.length&&x.done>=x.ms.length,run=L&&L.divId===d.id,st=all?'<span class="kclk done">✓ 끝</span>':run?'<span class="kclk run">● 지금 경기 중</span>':x.done?`<span class="kclk run">진행 ${x.done}/${x.ms.length}</span>`:'<span class="kclk">대기</span>';
+    const c=ovCourtOf(d);
+    return `<div class="panel ovc${run?' on':''}${all?' dn':''}"><div class="row between" style="gap:6px;align-items:flex-start"><b style="font-size:15.5px">${esc(d.name)}</b>${st}</div>
+      <span class="small muted">${(d.order||[]).length}명${x.hi?` · ${x.lo===x.hi?`${x.lo}번`:`${x.lo}~${x.hi}번`} 경기`:''}${!pick&&c?` · <b>${esc(c)}코트</b>`:''}</span>
+      <div class="ovp">${(d.order||[]).map((id,i)=>{const a=athlete(id)||{};const hl=q&&(String(a.name||'').includes(q)||String(a.team||'').includes(q));return `<span${hl?' class="hl"':''}>${i+1}. <b>${esc(a.name||'?')}</b> <span class="muted">${esc(a.team||'')}</span></span>`;}).join('')}</div>
+      <div class="ovm">${x.ms.map(m=>{const w=m.res?m.res.winner:m.winner,cur=L&&L.matchId===m.id;const sd=t=>m[t]&&w===m[t]?' class="w"':'';
+        return `<div${cur?' class="cur"':''}><span class="no">${m.no||''}</span><span class="rn">${esc(m.rn)}</span><span class="b"><i${sd('blue')}>${nm(m.blue)}</i> <span class="muted">vs</span> <i${sd('red')}>${nm(m.red)}</i></span>${m.res&&m.res.score?`<span class="sc">${m.res.score.blue}:${m.res.score.red}</span>`:''}</div>`;}).join('')||'<span class="small muted">경기 없음 (부전승)</span>'}</div></div>`;};
+  return `<div class="stack"><div class="row between" style="flex-wrap:wrap;gap:8px"><div class="row" style="gap:6px;flex-wrap:wrap"><b style="font-size:17px">📋 코트 전체 경기</b>
+      <div class="seg">${CS.map(c=>`<button class="${pick===c?'on':''}" data-act="ovC" data-v="${c}">${c}코트${c===me?' (이 코트)':''}</button>`).join('')}<button class="${pick?'':'on'}" data-act="ovC" data-v="">전체</button></div></div>
+    <div class="row" style="gap:6px"><input type="text" id="ovQ" placeholder="조 · 선수 · 소속 찾기" value="${esc(ui.ovQ||'')}" data-on="ovQ" style="min-width:200px"><button class="btn" data-act="ovPrint">🖨 인쇄</button><button class="btn primary" data-act="kyOv">✕ 닫기</button></div></div>
+    <span class="small muted">${pick?`${pick}코트`:'모든 코트'} · ${info.length}개 조 · 선수 ${ppl}명 · 경기 ${dn}/${tot} 끝 · 경기 번호 순서 (맡은 코트는 본부 배정 · 옮기면 바로 바뀜)</span>
+    <div class="ovg">${shown.map(card).join('')||'<div class="empty">찾는 조나 선수가 없습니다</div>'}</div></div>`;}
 function aDraw0(){
   if(!ui.drawDiv||!S.divs.find(d=>d.id===ui.drawDiv))ui.drawDiv=S.divs[0].id;
   const d=S.divs.find(x=>x.id===ui.drawDiv),has=divHasResults(d);
@@ -1441,7 +1482,7 @@ function aRun(){
     ${qrBtn()}${fieldPill()}<span class="bh-now" data-now></span><button class="btn ${BMAX?'':'primary'}" data-act="bFull">${BMAX?'⤡ 기본 화면':'⤢ 전체 화면'}</button></div>`;
   const left=`<div class="col"><div class="panel bp"><label class="field"><span class="label">체급</span><select data-on="runDiv">${divOptions(ui.div)}</select></label>
       <span class="small muted">경기 ${ms.filter(m=>m.res).length}/${ms.length} 완료</span></div>
-    <div class="panel bp grow"><div class="row between"><h3>경기 순서</h3>${(()=>{const all=ui.seqAll!==false;return `<div class="seg"><button class="${all?'on':''}" data-act="seqAll" data-v="1">코트 전체 순서</button><button class="${all?'':'on'}" data-act="seqAll" data-v="0">이 체급만</button></div>`;})()}</div>
+    <div class="panel bp grow"><div class="row between"><h3>경기 순서 <button class="btn sm" data-act="kyOv" title="코트마다 맡은 조 · 명단 · 경기 번호를 한 화면에">📋 전체 한눈에</button></h3>${(()=>{const all=ui.seqAll!==false;return `<div class="seg"><button class="${all?'on':''}" data-act="seqAll" data-v="1">코트 전체 순서</button><button class="${all?'':'on'}" data-act="seqAll" data-v="0">이 체급만</button></div>`;})()}</div>
     ${ui.seqAll!==false?`<div class="row" style="gap:6px;margin:6px 0 4px"><input type="text" id="seqQ" data-on="seqQ" value="${esc(ui.seqQ||'')}" placeholder="🔍 찾기: 15번(경기 번호) · 12조 · 3학년 여자 · 선수 · 도장" style="flex:1;min-width:0">${ui.seqQ?'<button class="btn sm" data-act="seqClr">✕</button>':''}<button class="btn sm ${ui.seqLeft?'primary':''}" data-act="seqLeft">${ui.seqLeft?'✓ ':''}남은 경기만</button></div>`:''}<div class="scroll"><div class="blist">${ui.seqAll!==false?seqList(L):ms.length?ms.map(m=>{const isCur=L&&L.matchId===m.id;
       return `<div class="bitem ${isCur?'cur':''} ${m.res?'done':''}"><div class="bmain"><span class="small muted">${esc(m.label)}${m.res?' · '+esc(m.res.how):''}</span>
         <b class="blue">청 ${esc(aName(m.blue))}${!m.res&&m.blue&&isOut(div.name,aName(m.blue),(athlete(m.blue)||{}).team)?' <span class="chip kout">미출석</span>':''}${m.res?` ${m.res.score.blue}`:''}</b><b class="red">홍 ${esc(aName(m.red))}${!m.res&&m.red&&isOut(div.name,aName(m.red),(athlete(m.red)||{}).team)?' <span class="chip kout">미출석</span>':''}${m.res?` ${m.res.score.red}`:''}</b></div>
@@ -1462,6 +1503,11 @@ function judgeMonitor(L){
     return `<tr><td><b>${j}</b></td><td>${list.map(e=>`<span class="ev ${e.side} ${E.status[e._id]||'wait'}" title="${E.status[e._id]==='ok'?'인정':E.status[e._id]==='no'?'미인정(다른 부심과 불일치)':E.status[e._id]==='stop'?'미인정(갈려 중에 누름)':'확인 중'}">${sideName(e.side)} ${KINDS[e.k].v}</span>`).join('')||'<span class="small muted">—</span>'}</td></tr>`;}).join('')}</table>
     <span class="small muted">초록=인정, 줄 그음=다른 부심과 불일치로 미인정</span>`;
 }
+/* v1.9.14 승자 표시(WIN): 「3초 뒤 자동」은 경기가 끝나고 마지막 점수를 3초 보여 준 뒤 · 「기록원이 누르면」은 운영석 「🏆 승자 표시」를 누른 뒤 */
+const WIN_DELAY=3000;
+function winMode(){return SET().winShow==='manual'?'manual':'auto';}
+function resAt(L){if(!L||!L.result)return 0;return winMode()==='manual'?(L.winShownAt||0):(L.endedAt||0)+WIN_DELAY;}
+function shownRes(L){const r=L&&L.result;if(!r)return null;const at=resAt(L);if(!at)return null;const el=Date.now()-at;if(el<0){setTimeout(schedule,-el+40);return null;}return r;}
 function winFlash(at){const el=Date.now()-(at||0);if(!at||el>=2700)return {c:'',s:''};setTimeout(schedule,2750-el);return {c:'flash',s:`animation-delay:-${el}ms`};}
 function runCenter(L){
   const set=SET(),E=eng(),sc=shownScore(L,E),gj=shownGj(L,E),t=L.timer||{},ph=L.phase;
@@ -1494,6 +1540,7 @@ function runCenter(L){
   const rlog=(L.roundLog||[]).map(x=>`<span class="${x.side||''}">${roundLabel(x.r)} ${x.side?sideName(x.side)+' 승':'—'} ${x.b}:${x.rr}${x.basis?' · '+esc(x.basis):''}</span>`).join('');
   const special=`<details><summary class="small" style="cursor:pointer;font-weight:800">특수 판정 (기권·실격·주심직권·반칙)</summary><div class="row" style="margin-top:6px">${['주심직권승','기권승','실격승','반칙승'].map(h=>`<span class="row" style="gap:4px"><span class="small">${h}</span><button class="btn sm bl" data-act="armed" data-do="special" data-s="blue" data-h="${h}">청</button><button class="btn sm rd" data-act="armed" data-do="special" data-s="red" data-h="${h}">홍</button></span>`).join('')}</div></details>`;
   const endBox=res?`<div class="decide" style="border-color:var(--green);background:var(--green-soft)"><b style="font-size:18px">${sideName(res.side)} ${esc(L[res.side].name)} 승 · ${esc(res.how)}${res.basis?' ('+esc(res.basis)+')':''}</b>
+      ${winMode()==='manual'?(L.winShownAt?'<span class="chip ok" style="margin-bottom:4px">🏆 전광판에 승자 표시함</span>':`<button class="btn primary big" data-act="winShow" style="margin-bottom:6px;background:#C9A35A;border-color:#C9A35A;color:#1A1306">🏆 승자 표시 (전광판 WIN)</button>`):''}
       <div class="row"><button class="btn primary big" data-act="nextMatch">다음 경기 호출 →</button><button class="btn sm danger" data-act="armed" data-do="reopen">결과 취소하고 이어서</button></div></div>`:'';
   return `<div class="col"><div class="panel bp grow" style="overflow:auto">
     <div class="row between"><span class="label">${esc(L.divName)} · ${esc(L.label)}</span><span class="row" style="gap:6px"><span class="chip ${ph==='fight'?'live':ph==='decide'||ph==='break'?'warn':''}">${PHASE[ph]||ph}</span></span></div>
@@ -1650,13 +1697,13 @@ function vDisplay(){
   const needTap=voiceHere('display')&&navigator.userActivation&&!navigator.userActivation.hasBeenActive;
   const ctl=`<div class="dctl">${KIOSK?'':'<button data-act="go" data-r="admin-run">← 운영석</button>'}<button data-act="fullscreen">전체 화면</button></div>${vc&&vAge<1600&&VOICE_BIG[vc.k]?`<div class="cmdov"><span>${VOICE_BIG[vc.k]}</span></div>`:''}${needTap?'<button class="tapv" data-act="unlockVoice">🔊 화면을 한 번 눌러 소리를 켜 주세요</button>':''}`;
   if(!L)return `<div class="board" style="grid-template-rows:auto auto 1fr">${ctl}<div class="dband"></div><div class="dhead"><span>${esc(set.name||'겨루기 대회')}</span></div><div style="display:grid;place-items:center;font-weight:900;font-size:min(6vw,10vh)">곧 경기가 시작됩니다</div></div>`;
-  const E=eng(),sc=shownScore(L,E),gj=shownGj(L,E),res=L.result,ph=L.phase;
-  const side=s=>{const f=res&&res.side===s?winFlash(L.endedAt):{c:'',s:''};
+  const E=eng(),sc=shownScore(L,E),gj=shownGj(L,E),res=shownRes(L),ph=L.phase;
+  const side=s=>{const f=res&&res.side===s?winFlash(resAt(L)):{c:'',s:''};
     return `<div class="dside ${s} ${res&&res.side===s?'win':''} ${f.c}" style="${f.s}"><div class="dname">${esc(L[s].name)}</div><div class="dteam">${esc(L[s].team||'')}</div>
       <div class="dscore">${sc[s]}</div>
       <div class="dfoot"><span class="row" style="gap:.6vw">감점 ${gj[s]} <span class="gjd">${Array.from({length:set.system==='bo3'&&L.round<4?5:10},(_,i)=>`<i class="${i<gj[s]?'on':''}"></i>`).join('')}</span></span>
         ${set.system==='bo3'?`<span class="wins">${[0,1].map(i=>`<i class="${i<(L.roundWins||{})[s]?'on':''}"></i>`).join('')}</span>`:''}</div></div>`;};
-  const phaseTxt=res?`${sideName(res.side)} 승`:ph==='break'?'갈려':ph==='rest'?'휴식':ph==='decide'?'우세 판정':ph==='ready'?'준비':L.round===4?'골든라운드':'';
+  const phaseTxt=res?`${sideName(res.side)} 승`:ph==='end'?'경기 종료':ph==='break'?'갈려':ph==='rest'?'휴식':ph==='decide'?'우세 판정':ph==='ready'?'준비':L.round===4?'골든라운드':'';
   const rl=(L.roundLog||[]).map(x=>`<span class="${x.side||''}">${roundLabel(x.r)} ${x.b}:${x.rr}${x.side?' '+sideName(x.side):''}</span>`).join('');
   return `<div class="board">${ctl}<div class="dband"></div>
     <div class="dhead"><span>${esc(L.divName)} · ${esc(L.label)}</span><span>${SYSTEMS[set.system]}</span></div>
@@ -2133,6 +2180,10 @@ const ACT={
   regen:()=>regenerateDivs(),
   kingCollect:()=>kingCollect(),
   kyOthT:()=>{ui.kyOth=!ui.kyOth;render();},
+  winShow:async()=>{const L=live();if(!L||!L.result||L.winShownAt)return;await saveState({...L,winShownAt:Date.now()});},
+  kyOv:()=>{ui.kyOv=!ui.kyOv;if(ui.kyOv&&!routeNow().startsWith('admin-draw'))location.hash='admin-draw';render();window.scrollTo(0,0);},
+  ovC:b=>{ui.ovC=b.dataset.v||'';render();},
+  ovPrint:()=>{document.body.classList.add('ovprint');setTimeout(()=>{window.print();setTimeout(()=>document.body.classList.remove('ovprint'),500);},50);},
   kyPull:async b=>{const kc=KC();if(!kc)return;const n=b.dataset.n;const r=await kc.pull(n);if(!r.ok)return toast('🔒 '+r.error);await kc.poll();toast(`✓ 「${n}」를 이 코트로 가져왔습니다 · 경기 순서에 들어갔습니다`);render();},
   kingClear0:()=>kingClear(false),kingClearAll:()=>kingClear(true),
   kingReset:async()=>{await saveSettings({...SET(),kingSent:{},kingDivs:[],kingGn:0});try{localStorage.removeItem('ks_kingTL');}catch(e){}KING.list=null;toast('왕중왕전 보낸 기록을 비웠습니다 (코트에 이미 들어간 대진은 그대로)');},
@@ -2228,6 +2279,7 @@ const ON={
   secSet:el=>{const k=el.dataset.k,v=Math.round(Number(el.value));if(!v||v<10||v>900){toast('10초에서 900초 사이로 넣어 주세요');render();return;}saveSettings({...SET(),[k]:v});addLog('시간 설정',k==='roundSec'?'회전 시간':k==='restSec'?'휴식':'골든라운드',fmtSec(v));toast(`${k==='roundSec'?'회전 시간':k==='restSec'?'휴식 시간':'골든라운드 시간'}을 ${fmtSec(v)}로 정했습니다 · 다음 경기부터 적용`);},
   setName:el=>{clearTimeout(ON._n);ON._n=setTimeout(()=>saveSettings({...SET(),name:el.value.trim()}),500);},
   search:el=>{ui.search=el.value;render();},
+  ovQ:el=>{ui.ovQ=el.value;render();},
   seqQ:el=>{ui.seqQ=el.value;render();},
   runDiv:el=>{ui.div=el.value;render();}, drawDiv:el=>{ui.drawDiv=el.value;render();}, resDiv:el=>{ui.resDiv=el.value;render();},
   xlsFile:el=>readExcel(el.files&&el.files[0]), restoreFile:el=>readBackup(el.files&&el.files[0]),
@@ -4168,9 +4220,9 @@ function info(){
   try{
     if(APP==='kyorugi'){
       const L=g('live')();if(!L)return o;const E=g('eng')(),sc=g('shownScore')(L,E),gj=(()=>{try{return g('shownGj')(L,E)||{};}catch(e){return {};}})();
-      o.dv=L.divName||'';o.stage=L.label||'';o.div=`${o.dv} · ${o.stage}`;o.timer=g('mmss')(g('remain')(L.timer));o.note=g('roundLabel')(L.round)||'';
-      o.sides=['blue','red'].map(s=>({color:s,name:L[s]&&L[s].name||'',team:L[s]&&L[s].team||'',score:String(sc[s]??''),gj:Number(gj[s])||0,win:!!(L.result&&L.result.side===s)}));
-      if(L.result)o.note=`${g('sideName')(L.result.side)} 승`;
+      const RS=(g('shownRes')||(x=>x.result))(L);o.dv=L.divName||'';o.stage=L.label||'';o.div=`${o.dv} · ${o.stage}`;o.timer=g('mmss')(g('remain')(L.timer));o.note=g('roundLabel')(L.round)||'';
+      o.sides=['blue','red'].map(s=>({color:s,name:L[s]&&L[s].name||'',team:L[s]&&L[s].team||'',score:String(sc[s]??''),gj:Number(gj[s])||0,win:!!(RS&&RS.side===s)}));
+      if(RS)o.note=`${g('sideName')(RS.side)} 승`;else if(L.phase==='end')o.note='경기 종료';
       return o;
     }
     const cur=g('curOf')();if(!cur)return o;const S=g('S'),stt=g('ST')(),rev=stt.status==='revealed';
@@ -5084,16 +5136,16 @@ function kyBoard(orig){
   const KIOSK=g('KIOSK'),VB=g('VOICE_BIG')||{},vh=g('voiceHere');
   const needTap=vh&&vh('display')&&navigator.userActivation&&!navigator.userActivation.hasBeenActive;
   const ctl=`<div class="dctl">${KIOSK?'':'<button data-act="go" data-r="admin-run">← 운영석</button>'}<button data-act="fullscreen">전체 화면</button>${swBtn()}</div>${vc&&vAge<1600&&VB[vc.k]?`<div class="cmdov"><span>${VB[vc.k]}</span></div>`:''}${needTap?'<button class="tapv" data-act="unlockVoice">🔊 화면을 한 번 눌러 소리를 켜 주세요</button>':''}`;
-  const EN=g('eng')(),sc=g('shownScore')(L,EN),gj=g('shownGj')(L,EN),res=L.result,ph=L.phase,bo3=set.system==='bo3';
+  const EN=g('eng')(),sc=g('shownScore')(L,EN),gj=g('shownGj')(L,EN),res=(g('shownRes')||(x=>x.result))(L),ph=L.phase,bo3=set.system==='bo3';
   const mmss=g('mmss'),remain=g('remain'),rl=g('roundLabel'),sn=g('sideName')||(s=>s==='blue'?'청':'홍'),wf=g('winFlash')||(()=>({c:'',s:''}));
   /* v1.8.38 에너지 게이지 (오락실 격투 게임처럼): 상대가 점수를 내면 내 에너지가 줄어듦 · 흰 띠가 뒤따라 줄어드는 「맞은 자국」 */
   const cap=Math.max(20,sc.blue||0,sc.red||0)*1.2,w={blue:Math.max(0,100-(sc.red||0)/cap*100),red:Math.max(0,100-(sc.blue||0)/cap*100)},d=(sc.blue||0)-(sc.red||0);
   const gauge=s=>{const from=GW[s]==null||GW[s]===0&&w[s]===100?w[s]:GW[s];GW[s]=w[s];const hit=w[s]<from-0.01;
     return `<div class="kg ${s} ${w[s]<30?'low':''}"><em style="width:${from.toFixed(2)}%" data-w="${w[s].toFixed(2)}"></em><i style="width:${from.toFixed(2)}%" data-w="${w[s].toFixed(2)}"></i>${hit?'<u></u>':''}</div>`;};
-  const phaseTxt=res?`${sn(res.side)} 승`:ph==='break'?'갈려':ph==='rest'?'휴식':ph==='decide'?'우세 판정':ph==='ready'?'준비':L.round===4?'골든라운드':'경기 중';
+  const phaseTxt=res?`${sn(res.side)} 승`:ph==='end'?'경기 종료':ph==='break'?'갈려':ph==='rest'?'휴식':ph==='decide'?'우세 판정':ph==='ready'?'준비':L.round===4?'골든라운드':'경기 중';
   const pcls=res?'win':ph==='fight'?'on':ph==='break'||ph==='decide'?'brk':'';
   const nGj=bo3&&L.round<4?5:10;
-  const side=s=>{const p=L[s]||{},f=res&&res.side===s?wf(L.endedAt):{c:'',s:''};
+  const side=s=>{const p=L[s]||{},f=res&&res.side===s?wf((g('resAt')||(x=>x.endedAt))(L)):{c:'',s:''};
     return `<div class="ks-side ${s} ${res&&res.side===s?'win':''} ${res&&res.side!==s?'lose':''} ${f.c}" style="${f.s}"><div class="ks-pn"></div>
       <div class="ks-who"><div class="ks-cl">${s==='blue'?'BLUE CORNER · 청':'홍 · RED CORNER'}</div><div class="ks-nm">${E(p.name||'')}</div><div class="ks-tm">${E(p.team||'')}</div></div>
       ${bo3?`<div class="ks-rw">${[0,1].map(i=>`<i class="${i<((L.roundWins||{})[s]||0)?'on':''}"></i>`).join('')}</div>`:''}
@@ -5531,7 +5583,7 @@ const FX=(()=>{
   let AK=null;
   function adminCheck(){if(!isAdmin()||!soundHere())return;const app=APP();
     try{if(app==='kyorugi'){const L=g('live')();if(!L){AK=null;return;}const E=g('eng')(),sc=g('shownScore')(L,E)||{},gj=(()=>{try{return g('shownGj')(L,E)||{};}catch(e){return {};}})();
-        const key=[(L.blue||{}).name,(L.red||{}).name,L.divName,L.label].join('|'),now={key,b:+sc.blue||0,r:+sc.red||0,gb:+gj.blue||0,gr:+gj.red||0,win:L.result&&L.result.side||''};
+        const key=[(L.blue||{}).name,(L.red||{}).name,L.divName,L.label].join('|'),now={key,b:+sc.blue||0,r:+sc.red||0,gb:+gj.blue||0,gr:+gj.red||0,win:((g('shownRes')||(x=>x.result))(L)||{}).side||''};
         const p=AK;AK=now;if(!p||p.key!==key)return;
         if(now.gb>p.gb||now.gr>p.gr)play('pen');
         const d=Math.max(now.b-p.b,now.r-p.r);if(d>=3){play('zap',d);setTimeout(()=>play('boom',d),60);}else if(d>0)play('tick');

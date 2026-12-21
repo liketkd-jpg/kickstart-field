@@ -703,7 +703,8 @@ function vRules(){let mbody='';const R=RDRAFT||rulesNow(),list=courtList().filte
     else if(k==='kyorugi'){const K=R.kyorugi;f=`<div class="rrow"><b>부심 수</b>${seg('kyorugi.refs',[[1,'1부심'],[2,'2부심'],[3,'3부심']],K.refs)}</div>
       <div class="rrow"><b>경기 방식</b>${seg('kyorugi.system',[['bo3','3전 다승제'],['sum','3회전 점수 합산']],K.system)}</div>
       <div class="rrow"><b>회전 시간</b>${numIn('kyorugi.roundSec',K.roundSec)} 초 · 휴식 ${numIn('kyorugi.restSec',K.restSec,70)} 초</div>
-      <div class="rrow"><b>경기 진행 순서</b>${seg('kyorugi.order',[['round','라운드별 (모든 조 4강 → 결승)'],['div','체급별 (한 조씩 결승까지)']],K.order==='div'?'div':'round')}<span class="small muted">모든 코트에 같이 적용 · 경기 번호(4강 먼저, 결승은 뒤 번호)는 그대로</span></div>`;}
+      <div class="rrow"><b>경기 진행 순서</b>${seg('kyorugi.order',[['round','라운드별 (모든 조 4강 → 결승)'],['div','체급별 (한 조씩 결승까지)']],K.order==='div'?'div':'round')}<span class="small muted">모든 코트에 같이 적용 · 경기 번호(4강 먼저, 결승은 뒤 번호)는 그대로</span></div>
+      <div class="rrow"><b>승자 표시 (WIN)</b>${seg('kyorugi.winShow',[['auto','3초 뒤 자동'],['manual','기록원이 누르면']],K.winShow==='manual'?'manual':'auto')}<span class="small muted">경기가 끝나면 마지막 점수를 보여 준 뒤 전광판에 승자 · 「기록원이 누르면」은 운영석 「🏆 승자 표시」 단추로</span></div>`;}
     mbody=`<div class="rmodal" data-a="rBack"><div class="rmbox" data-stop><div class="rmh"><span class="ic">${ic}</span><h3>${nm}</h3><button class="btn" data-a="rBack">닫기 ✕</button></div><div class="rmc">${f}</div><div class="rmf">${foot}</div></div></div>`;}
   body=`<div class="rrow"><b>이번 대회 종목</b>${REV.map(([k,ic,nm])=>`<button class="rchk ${E[k]?'on':''}" data-a="rEv" data-k="${k}">${E[k]?'☑':'☐'} ${ic} ${nm}</button>`).join('')}</div>
     <div class="rrow"><b>설정 방법</b>${seg('common.apply',[['hq','🏢 본부 설정으로 일괄'],['court','🖥 코트별 설정']],C.apply||'hq')}<span class="small muted">${(C.apply||'hq')==='court'?'코트 노트북에서 각자 경기 규칙을 정합니다 (본부 규칙을 보내지 않음)':'저장하면 모든 코트가 똑같이 따르고, 코트에서는 바꿀 수 없게 잠깁니다'}</span></div>
@@ -2820,6 +2821,7 @@ function sendHtml(TL){
 async function postJ(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j;}
 async function sendAll(){P.lanes=(P.lanes||[]).map(lateOrder);
   if(!(window.KS_FIELD&&KS_FIELD.status))return toast('코트로 보내기는 현장 모드(본부 노트북 프로그램)에서만 됩니다');
+  const ST0=sendState(),FRESH=!!(ST0&&(ST0.k==='never'||ST0.k==='home')); /* v1.9.14 홈페이지에서 새로 받은 명단을 처음 보낼 때: 예전에 잡은 조 기록을 지움 */
   SEND.busy=true;SEND.res={};draw();const TL=timeline();let ok=0,bad=0;const SENT={};
   const KYALL=TL.slice(0,8).flatMap(x=>laneApps(x).kyorugi||[]),kyShared=SEND.kyAll&&KYALL.length>0;
   const KYN=new Set(),nLanes=Math.min(8,TL.length),KYAS={};
@@ -2837,7 +2839,7 @@ async function sendAll(){P.lanes=(P.lanes||[]).map(lateOrder);
       try{const rows=rowsFor(app,list),times={};list.forEach(({it,k})=>times[divName(it,k)]=hm(it.s));await postJ('/api/hq/push',{court:L,app,name:'대회 운영표',divs:list.length,rows,from:'본부 운영표',sim:SEND.sim&&!ISLIVE(),times,homeDraw:HOMEDRAW()});SENT[L+'|'+app]={n:list.length,u:list.reduce((a,y)=>a+y.it.g.units,0),names:list.map(({it,k})=>divName(it,k))};out.push(`${APPN[app]} ${rows.length-1}건 ✓`);ok++;}
       catch(e){out.push(`${APPN[app]} ✕ ${e.message}`);bad++;}}
     SEND.res[L]=out.join(' · ');draw();}
-  if(kyShared&&KYN.size){try{await postJ('/api/hq/claim',{app:'kyorugi',op:'list',divs:[...KYN],assign:KYAS});}catch(e){}}
+  if(kyShared&&KYN.size){try{await postJ('/api/hq/claim',{app:'kyorugi',op:'list',divs:[...KYN],assign:KYAS,...(FRESH?{fresh:true}:{})});}catch(e){}}
   if(ok){P.sent={at:Date.now(),by:SENT,homeAt:(P.home&&P.home.at)||0,sig:planSig()};save();}
   SEND.busy=false;draw();toast(bad?`보냄 ${ok}건 · 실패 ${bad}건 (표에서 확인)`:`모든 코트로 보냈습니다${SEND.sim?' · 코트 노트북 운영석에서 명단이 바로 바뀝니다':''}`);
 }
